@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -136,5 +137,85 @@ describe("runner execution facts", () => {
     const result = await examine(file, ["pytest/xunit2.xml", "pytest/integration.xml"]);
     expect(result.ruleFacts?.map((rule) => rule.executed)).toEqual(["unknown", "yes", "no", null]);
     expect(result.notExecuted?.map(({ id }) => id)).toEqual(["INV-112"]);
+  });
+});
+
+const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+function cli(root: string, ...args: string[]) {
+  return spawnSync(process.execPath, [bin, "check", ...args], { cwd: root, encoding: "utf8", timeout: 10_000 });
+}
+
+describe("check --report on the built CLI", () => {
+  it("[INV-08] reports an executed failure as a warning and deduplicates report paths", () => {
+    const { root } = project(["INV-102"], {
+      "tests/included-outcomes.test.js": vitestFiles["tests/included-outcomes.test.js"]!
+        .replace(/\[INV-(?!102)\d+\] /g, ""),
+    });
+    const report = join(fixtures, "vitest/full.json");
+    const run = cli(root, "--report", report, "--report", dirname(report) + "/./full.json", "--report-root", primaryRoot, "--json");
+    expect(run.status, run.stderr).toBe(0);
+    const result = JSON.parse(run.stdout);
+    expect(result.reports).toHaveLength(1);
+    expect(result.ruleFacts).toEqual([{ id: "INV-102", path: "/rules/0", linked: true, executed: "yes" }]);
+    expect(result.warnings.map((warning: { code: string }) => warning.code)).toContain("report-test-failed");
+  });
+
+  it("[INV-08] fails for linked tests that did not execute and counts them in the human summary", () => {
+    const { root } = project(vitestIds, vitestFiles);
+    const flags = ["--report-root", primaryRoot, "--report", join(fixtures, "vitest/full.json")];
+    const human = cli(root, ...flags);
+    expect(human.status).toBe(1);
+    expect(human.stderr).toContain("5 problem(s)");
+    expect(human.stderr).toMatch(/INV-108: linked but not executed: .*absent from reports/);
+    const json = cli(root, ...flags, "--json");
+    expect(json.status).toBe(1);
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, notExecuted: [
+      { id: "INV-105", path: "/rules/4" }, { id: "INV-106", path: "/rules/5" }, { id: "INV-108", path: "/rules/7" },
+    ] });
+  });
+
+  it("[INV-08] preserves coverage for an empty report and adds fields only with reports", () => {
+    const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
+    writeFileSync(join(root, "empty.json"), '{"testResults":[]}');
+    const without = cli(root, "--json");
+    const withReport = cli(root, "--report", "empty.json", "--json");
+    expect(without.status).toBe(0);
+    expect(JSON.parse(without.stdout)).not.toHaveProperty("reports");
+    expect(withReport.status).toBe(0);
+    expect(JSON.parse(withReport.stdout)).toMatchObject({
+      ok: true, reports: [{ path: "empty.json", entries: 0 }],
+      ruleFacts: [{ executed: "unknown" }], warnings: [{ code: "report-empty" }],
+    });
+  });
+
+  it("[INV-08] returns exit 2 without JSON for usage, unreadable, malformed and unmapped reports", () => {
+    const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
+    writeFileSync(join(root, "bad.xml"), "<!DOCTYPE testsuite><testsuite/>");
+    const cases = [
+      { args: ["--report-root", "."], message: "requires --report" },
+      { args: Array.from({ length: 33 }, () => ["--report", "bad.xml"]).flat(), message: "at most 32" },
+      { args: ["--report", "nonexistent.json"], message: "nonexistent.json" },
+      { args: ["--report", "bad.xml"], message: "DOCTYPE" },
+      { args: ["--report", join(fixtures, "vitest/full.json")], message: "10 entries, none maps to a scanned test file; check --report-root" },
+    ];
+    for (const { args, message } of cases) {
+      const result = cli(root, "--json", ...args);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain(message);
+      expect(result.stdout).toBe("");
+    }
+  });
+
+  it("[INV-08] reads the registry before reports and parses reports before validating the registry", () => {
+    const { root, file } = project(["INV-101"], {});
+    writeFileSync(file, "invalid");
+    writeFileSync(join(root, "empty.json"), '{"testResults":[]}');
+    const missing = cli(root, "missing.yaml", "--report", "missing.json", "--json");
+    expect(missing.status).toBe(2);
+    expect(missing.stderr).toContain("File not found: missing.yaml");
+    expect(cli(root, "--report", "missing.json", "--json").status).toBe(2);
+    const invalid = cli(root, "--report", "empty.json", "--json");
+    expect(invalid.status).toBe(1);
+    expect(JSON.parse(invalid.stdout)).toMatchObject({ reports: [{ path: "empty.json" }], notExecuted: [], ruleFacts: [] });
   });
 });
