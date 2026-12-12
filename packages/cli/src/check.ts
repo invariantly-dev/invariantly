@@ -24,6 +24,7 @@ export interface TestLink {
   via?: "marker" | "registry";
   /** The test's identifier, `<file>::<name>`; absent for a vitest test whose title (or a suite's) is not a string literal. */
   ref?: string;
+  execution?: TestExecution;
 }
 
 /** A registry link that resolves to no test, or to more than one. Changes `ok` and the exit code. */
@@ -62,6 +63,16 @@ export interface CheckResult {
   warnings: Warning[];
   /** Human output only, not in `--json`: why a link was not found, by `linkProblems[].path` (e.g. "names a suite, not a test"). */
   linkNotes: Map<string, string>;
+  reports?: ReportSummary[];
+  notExecuted?: RuleLocation[];
+  ruleFacts?: RuleFact[];
+}
+
+type TestExecution = "passed" | "failed" | "skipped" | "absent" | "out-of-scope" | "unmatchable";
+interface RuleLocation { id: string; path: string }
+interface RuleFact extends RuleLocation {
+  linked: boolean;
+  executed: "yes" | "no" | "unknown" | null;
 }
 
 /**
@@ -107,6 +118,7 @@ const MARKER = /\[(INV-[0-9]{2,})\]/g;
 export interface CheckOptions {
   /** Receives diagnostics that do not change the result: lexical faults, configuration problems, `skipif` coverage. */
   warn?: (message: string) => void;
+  runnerReports?: { reports: RunnerReport[]; roots: string[] };
 }
 
 /**
@@ -146,7 +158,13 @@ export async function checkRegistryText(
   };
   const registry = validateText(text, schema, file);
   const empty = { testFileCount: 0, untested: [], unknownMarkers: [], links: [], linkProblems: [], warnings, linkNotes: new Map<string, string>() };
-  if (!registry.ok) return { result: { ...registry, ...empty } };
+  if (!registry.ok) {
+    const reports = options.runnerReports?.reports.map((report) => {
+      if (!report.entries.length) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
+      return { path: report.path, format: report.format, entries: report.entries.length, families: [], matched: 0, ambiguous: 0 };
+    });
+    return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [] } : {}) } };
+  }
 
   const rules = (parse(text) as { rules: { id: string; tests?: string[] }[] }).rules;
   const ids = new Set(rules.map((r) => r.id));
@@ -288,17 +306,23 @@ export async function checkRegistryText(
     untested.push({ id: rule.id, path: `/rules/${index}`, skipped });
   });
 
+  const knownLinks = [...links.filter((l) => ids.has(l.id)), ...registryLinks];
+  const evidence = options.runnerReports
+    ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn)
+    : undefined;
+  const reportFacts = evidence ? applyRunnerEvidence(evidence, rules, index, knownLinks, warn) : undefined;
   return {
     result: {
       ...registry,
-      ok: untested.length === 0 && unknownMarkers.length === 0 && linkProblems.length === 0,
+      ok: untested.length === 0 && unknownMarkers.length === 0 && linkProblems.length === 0 && !reportFacts?.notExecuted.length,
       testFileCount: found.js.length + pyFiles.length,
       untested,
       unknownMarkers,
-      links: [...links.filter((l) => ids.has(l.id)), ...registryLinks],
+      links: knownLinks,
       linkProblems,
       warnings,
       linkNotes,
+      ...reportFacts,
     },
     scan: { index, inTestSet, faulted },
   };
@@ -677,6 +701,58 @@ export function matchRunnerReports(
     return { path: report.path, format: report.format, families: [...covered], entries, matched, ambiguous: ambiguousCount };
   });
   return { summaries, families, states, ambiguous };
+}
+
+function applyRunnerEvidence(
+  evidence: ReturnType<typeof matchRunnerReports>, rules: readonly { id: string }[], index: TestIndex,
+  links: TestLink[], warn: (warning: Warning) => void,
+): { reports: ReportSummary[]; ruleFacts: RuleFact[]; notExecuted: RuleLocation[] } {
+  const testsByRule = new Map<string, Set<TestExecution>>();
+  const warned = new Set<string>();
+  for (const link of links) {
+    const tests = link.ref === undefined ? [] : index.tests(link.ref);
+    const test = tests.find((candidate) => candidate.line === link.line && candidate.file === link.file);
+    const status = test === undefined ? undefined : evidence.states.get(test);
+    const didRun = status === "passed" || status === "failed";
+    const note = (code: string, message: string): void => {
+      const key = `${code}\0${link.id}\0${link.file}\0${link.line}\0${link.test}`;
+      if (warned.has(key)) return;
+      warned.add(key);
+      warn({ code, message: `${link.id}: ${message}: ${link.ref ?? link.file + ":" + link.line}`, path: link.file, line: link.line });
+    };
+    if (!link.active) {
+      if (didRun && !test?.deselected) note("report-contradicts-source", "source-skipped test appears to have run");
+      continue;
+    }
+
+    const family = isJsTestPath(link.file) ? "javascript" : "python";
+    let execution: TestExecution;
+    if (didRun) {
+      execution = status;
+      if (status === "failed") note("report-test-failed", "linked test failed in a report");
+    } else if (status !== undefined) {
+      execution = "skipped";
+    } else if (test === undefined || test.parameterized || tests.length > 1 || evidence.ambiguous.has(test)) {
+      execution = "unmatchable";
+      if (evidence.families.has(family)) note("report-test-unmatchable", "linked test cannot be matched to report entries");
+    } else {
+      execution = evidence.families.has(family) ? "absent" : "out-of-scope";
+    }
+    link.execution = execution;
+    let states = testsByRule.get(link.id);
+    if (!states) testsByRule.set(link.id, states = new Set());
+    states.add(execution);
+  }
+  const ruleFacts: RuleFact[] = rules.map(({ id }, index) => {
+    const states = testsByRule.get(id);
+    let executed: RuleFact["executed"] = null;
+    if (states?.has("passed") || states?.has("failed")) executed = "yes";
+    else if (states?.has("unmatchable") || states?.has("out-of-scope")) executed = "unknown";
+    else if (states) executed = "no";
+    return { id, path: `/rules/${index}`, linked: states !== undefined, executed };
+  });
+  const notExecuted = ruleFacts.filter((fact) => fact.executed === "no").map(({ id, path }) => ({ id, path }));
+  return { reports: evidence.summaries, ruleFacts, notExecuted };
 }
 
 export function isJsxPath(path: string): boolean {
