@@ -1,13 +1,20 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { expectCheckGolden } from "./check-golden.js";
 
 // Runs the built CLI (the test script builds first), exactly as `npx invariantly` would.
 const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
-const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { encoding: "utf8" });
+const run = (...args: string[]) => {
+  if (args[0] === "check") {
+    const file = args.find((arg) => arg.startsWith(tmpdir() + sep));
+    expectCheckGolden(args.slice(1).filter((arg) => arg !== "--json"), file ? dirname(file) : process.cwd(), process.cwd());
+  }
+  return spawnSync(process.execPath, [bin, ...args], { encoding: "utf8" });
+};
 
 const write = (text: string) => {
   const file = join(mkdtempSync(join(tmpdir(), "invariantly-")), "invariants.yaml");
@@ -276,7 +283,10 @@ rules:
       writeFileSync(join(dir, "registry.test.ts"), `it("[INV-01] holds", () => {});\n`);
       return dir;
     };
-    const runIn = (dir: string, ...args: string[]) => spawnSync(process.execPath, [bin, ...args], { encoding: "utf8", cwd: dir });
+    const runIn = (dir: string, ...args: string[]) => {
+      if (args[0] === "check") expectCheckGolden(args.slice(1).filter((arg) => arg !== "--json"), dir);
+      return spawnSync(process.execPath, [bin, ...args], { encoding: "utf8", cwd: dir });
+    };
 
     it("check and validate ignore invariants.proposed.yaml unless it is named", () => {
       const dir = setupDir();

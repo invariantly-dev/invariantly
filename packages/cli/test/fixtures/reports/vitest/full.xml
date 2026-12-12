@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="8" failures="1" errors="0" time="0.005175782">
+    <testsuite name="tests/included-outcomes.test.js" timestamp="2026-12-12T19:17:45.672Z" hostname="cezar-vm" tests="6" failures="1" errors="0" skipped="4" time="0.003921108">
+        <testcase classname="tests/included-outcomes.test.js" name="arithmetic &gt; addition &gt; [INV-101] adds two numbers" time="0.000744297">
+        </testcase>
+        <testcase classname="tests/included-outcomes.test.js" name="arithmetic &gt; addition &gt; [INV-102] reports an assertion failure" time="0.002448807">
+            <failure message="expected 2 to be 3 // Object.is equality" type="AssertionError">
+AssertionError: expected 2 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 2
+
+ ❯ tests/included-outcomes.test.js:12:21
+            </failure>
+        </testcase>
+        <testcase classname="tests/included-outcomes.test.js" name="arithmetic &gt; [INV-103] is explicitly skipped" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/included-outcomes.test.js" name="arithmetic &gt; [INV-104] is planned" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/included-outcomes.test.js" name="arithmetic &gt; [INV-105] is conditionally skipped" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/included-outcomes.test.js" name="arithmetic &gt; [INV-106] skips at runtime" time="0.000085459">
+            <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/included-parameters.test.js" timestamp="2026-12-12T19:17:45.674Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="0" time="0.001254674">
+        <testcase classname="tests/included-parameters.test.js" name="[INV-107] doubles 1" time="0.000662671">
+        </testcase>
+        <testcase classname="tests/included-parameters.test.js" name="[INV-107] doubles 2" time="0.000069959">
+        </testcase>
+    </testsuite>
+</testsuites>

@@ -1,0 +1,22 @@
+import { describe, expect, test } from "vitest";
+
+const condition = true;
+
+describe("arithmetic", () => {
+  describe("addition", () => {
+    test("[INV-101] adds two numbers", () => {
+      expect(1 + 1).toBe(2);
+    });
+
+    test("[INV-102] reports an assertion failure", () => {
+      expect(1 + 1).toBe(3);
+    });
+  });
+
+  test.skip("[INV-103] is explicitly skipped", () => {});
+  test.todo("[INV-104] is planned");
+  test.skipIf(condition)("[INV-105] is conditionally skipped", () => {});
+  test("[INV-106] skips at runtime", (ctx) => {
+    ctx.skip();
+  });
+});

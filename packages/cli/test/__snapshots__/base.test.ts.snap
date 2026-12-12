@@ -1,0 +1,3532 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`check --base on the CLI > [INV-05] check --base changes no file, ref or index entry 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "⚑ contract-change since main: 2 reason(s)
+  contract-path  src/core/x.ts  matches src/core/**
+  skip-added     test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      },
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-08] exits 1 for an invalid registry even with --base, still listing contract paths 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 3 problem(s)
+  /rules/0  missing required field "statement"
+  /rules/0  missing required field "source"
+  /rules/0  missing required field "rationale"
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"statement\\""
+    },
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"source\\""
+    },
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"rationale\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-08] exits 2 for an unknown ref, --base with validate, or a ref starting with - 1`] = `
+[
+  {
+    "status": 2,
+    "stderr": "base ref not found: nope (ref not found: nope); fetch it first, e.g. git fetch origin nope
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "base ref not found: nope (ref not found: nope); fetch it first, e.g. git fetch origin nope
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-08] exits 2 for an unknown ref, --base with validate, or a ref starting with - 2`] = `
+[
+  {
+    "status": 2,
+    "stderr": "invalid base ref: -x
+
+invariantly 0.0.7
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "invalid base ref: -x
+
+invariantly 0.0.7
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-08] exits 2 outside a git repository 1`] = `
+[
+  {
+    "status": 2,
+    "stderr": "no git repository found at or above <fixture>
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "no git repository found at or above <fixture>
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-09] a contract change is advisory: exit 0 when every rule has an active test 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  contract-path  src/core/x.ts  matches src/core/**
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-09] says so when there is no contract change, and gives changed: false in JSON 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base on the CLI > [INV-09] says so when there is no contract change, and gives changed: false in JSON 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base on the CLI > names the matched glob only on contract-path lines 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  registry       invariants.yaml
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with markers only: characterization > [INV-09] pins every reason kind, in order, and reports nothing for a moved test 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 3 problem(s) (3 test file(s))
+  INV-01  no active test (1 skipped or todo)
+  INV-02  no active test
+  INV-04  no active test
+",
+    "stdout": "⚑ contract-change since main: 6 reason(s)
+  contract-path   invariants.yaml  matches invariants.yaml
+  contract-path   src/core/x.ts  matches src/core/**
+  registry        invariants.yaml  INV-01
+  marker-removed  test/a.test.ts  INV-02
+  marker-removed  test/d.test.ts  INV-04
+  skip-added      test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    },
+    {
+      "id": "INV-04",
+      "path": "/rules/3",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/moved.test.ts",
+      "line": 1,
+      "test": "[INV-03] c",
+      "active": true,
+      "via": "marker",
+      "ref": "test/moved.test.ts::[INV-03] c"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-02"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/d.test.ts",
+        "ruleId": "INV-04"
+      },
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with markers only: characterization > [INV-09] pins the human and --json report of a marker-only change 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 3 problem(s) (3 test file(s))
+  INV-01  no active test (1 skipped or todo)
+  INV-02  no active test
+  INV-04  no active test
+",
+    "stdout": "⚑ contract-change since main: 6 reason(s)
+  contract-path   invariants.yaml  matches invariants.yaml
+  contract-path   src/core/x.ts  matches src/core/**
+  registry        invariants.yaml  INV-01
+  marker-removed  test/a.test.ts  INV-02
+  marker-removed  test/d.test.ts  INV-04
+  skip-added      test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    },
+    {
+      "id": "INV-04",
+      "path": "/rules/3",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/moved.test.ts",
+      "line": 1,
+      "test": "[INV-03] c",
+      "active": true,
+      "via": "marker",
+      "ref": "test/moved.test.ts::[INV-03] c"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-02"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/d.test.ts",
+        "ruleId": "INV-04"
+      },
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with markers only: characterization > [INV-09] pins the human and --json report of a marker-only change 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 3 problem(s) (3 test file(s))
+  INV-01  no active test (1 skipped or todo)
+  INV-02  no active test
+  INV-04  no active test
+",
+    "stdout": "⚑ contract-change since main: 6 reason(s)
+  contract-path   invariants.yaml  matches invariants.yaml
+  contract-path   src/core/x.ts  matches src/core/**
+  registry        invariants.yaml  INV-01
+  marker-removed  test/a.test.ts  INV-02
+  marker-removed  test/d.test.ts  INV-04
+  skip-added      test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    },
+    {
+      "id": "INV-04",
+      "path": "/rules/3",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/moved.test.ts",
+      "line": 1,
+      "test": "[INV-03] c",
+      "active": true,
+      "via": "marker",
+      "ref": "test/moved.test.ts::[INV-03] c"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-02"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/d.test.ts",
+        "ruleId": "INV-04"
+      },
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] a link rewritten after a rename is link-removed; the new entry is not reported on its own 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  link-removed   invariants.yaml  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ships after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ships after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "link-removed",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] a removed rule reports its links as link-removed next to the registry reason 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 3 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  registry       invariants.yaml  INV-01
+  link-removed   invariants.yaml  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "link-removed",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 2 problem(s) (3 test file(s))
+  INV-01  no active test
+  INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  linked-test-removed  test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/0",
+      "test": "test/a.test.ts::orders > ship after payment"
+    }
+  ],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "linked-test-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (3 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  link-removed   invariants.yaml  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/moved.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/moved.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "link-removed",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] invents no link reason from a lexical fault, an unchanged file or a file outside the test set 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ test/a.test.ts:5:11: unterminated template literal; this file supplies no coverage
+✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-01  no active test
+",
+    "stdout": "✔ no contract change since main
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "lexical-fault",
+      "message": "test/a.test.ts:5:11: unterminated template literal; this file supplies no coverage",
+      "path": "test/a.test.ts",
+      "line": 5
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] invents no link reason from a lexical fault, an unchanged file or a file outside the test set 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] invents no link reason from a lexical fault, an unchanged file or a file outside the test set 3`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ INV-01: linked test src/helpers.ts::orders > ship after payment is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage
+✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-01  no active test
+",
+    "stdout": "✔ no contract change since main
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "link-outside-test-set",
+      "message": "INV-01: linked test src/helpers.ts::orders > ship after payment is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
+      "path": "src/helpers.ts"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] on the CLI: a deleted linked test is linked-test-removed and check exits 1 for link-not-found 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (2 test file(s))
+  INV-01  no active test
+  INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  linked-test-removed  test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/0",
+      "test": "test/a.test.ts::orders > ship after payment"
+    }
+  ],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "linked-test-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] on the CLI: a deleted linked test is linked-test-removed and check exits 1 for link-not-found 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (2 test file(s))
+  INV-01  no active test
+  INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  linked-test-removed  test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/0",
+      "test": "test/a.test.ts::orders > ship after payment"
+    }
+  ],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "linked-test-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] reports link-removed for a tests entry removed from a rule, with the registry path and rule id 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-01  no active test
+",
+    "stdout": "⚑ contract-change since main: 2 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  link-removed   invariants.yaml  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "link-removed",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] reports linked-test-removed for an unchanged link whose vitest or pytest test was deleted or renamed 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 3 problem(s) (2 test file(s))
+  INV-01  no active test
+  INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
+  INV-02  linked test not found: tests/test_b.py::TestOrders::test_paid  [/rules/1/tests/0]
+",
+    "stdout": "⚑ contract-change since main: 2 reason(s)
+  linked-test-removed  test/a.test.ts  INV-01
+  linked-test-removed  tests/test_b.py  INV-02
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/0",
+      "test": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "code": "link-not-found",
+      "id": "INV-02",
+      "path": "/rules/1/tests/0",
+      "test": "tests/test_b.py::TestOrders::test_paid"
+    }
+  ],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "linked-test-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "linked-test-removed",
+        "path": "tests/test_b.py",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] reports linked-test-removed for an unchanged link whose vitest or pytest test was deleted or renamed 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-02  linked test not found: tests/test_b.py::TestOrders::test_paid  [/rules/1/tests/0]
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  linked-test-removed  tests/test_b.py  INV-02
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-02",
+      "path": "/rules/1/tests/0",
+      "test": "tests/test_b.py::TestOrders::test_paid"
+    }
+  ],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "linked-test-removed",
+        "path": "tests/test_b.py",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] reports skip-added for a registry-linked pytest test that gains a mark deselected by -m 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  skip-added  tests/test_b.py  INV-02
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 5,
+      "test": "TestOrders::test_paid",
+      "active": false,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "tests/test_b.py",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] reports skip-added for a registry-linked vitest or pytest test that became inactive 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "⚑ contract-change since main: 2 reason(s)
+  skip-added  test/a.test.ts  INV-01
+  skip-added  tests/test_b.py  INV-02
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": false,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 5,
+      "test": "TestOrders::test_paid",
+      "active": false,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "skip-added",
+        "path": "tests/test_b.py",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > [INV-09] reports the test file relative to the repository root for a registry in a subdirectory 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 2 problem(s) (2 test file(s))
+  INV-01  no active test
+  INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  linked-test-removed  app/test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/0",
+      "test": "test/a.test.ts::orders > ship after payment"
+    }
+  ],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "linked-test-removed",
+        "path": "app/test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] ignores a removed pytest marker outside unchanged testpaths 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] ignores edits to source and rationale, but reports a changed contract_paths list 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  contract-path  src/core/x.ts  matches src/core/**
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] ignores edits to source and rationale, but reports a changed contract_paths list 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 3 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  contract-path  src/core/x.ts  matches src/core/**
+  registry       invariants.yaml
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] invents no marker reason from a JS lexical fault at HEAD 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ test/a.test.ts:2:11: unterminated template literal; this file supplies no coverage
+✖ <fixture>/invariants.yaml: 2 problem(s) (1 test file(s))
+  INV-01  no active test
+  INV-02  no active test
+",
+    "stdout": "✔ no contract change since main
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "lexical-fault",
+      "message": "test/a.test.ts:2:11: unterminated template literal; this file supplies no coverage",
+      "path": "test/a.test.ts",
+      "line": 2
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] invents no marker reason from a JS lexical fault at the base that HEAD fixes 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] invents no marker reason from a lexical fault at HEAD 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ tests/test_b.py:5:9: unterminated string; this file supplies no coverage
+",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "lexical-fault",
+      "message": "tests/test_b.py:5:9: unterminated string; this file supplies no coverage",
+      "path": "tests/test_b.py",
+      "line": 5
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reads an -m conjunction of \`not NAME\` terms: a guard that gains any deselected mark is marker-removed 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 3 rule(s), each with an active test (4 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  marker-removed  tests/test_a.py  INV-01
+  marker-removed  tests/test_b.py  INV-02
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 3,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    },
+    {
+      "id": "INV-03",
+      "file": "tests/test_c.py",
+      "line": 5,
+      "test": "test_a",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/test_c.py::test_a"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "marker-removed",
+        "path": "tests/test_a.py",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "tests/test_b.py",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a changed contract path and nothing for other code 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  contract-path  src/core/x.ts  matches src/core/**
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a deleted or renamed-away guarding test as marker-removed 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-02  no active test
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  marker-removed  test/a.test.ts  INV-02
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "marker-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a deleted or renamed-away guarding test as marker-removed 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-02  no active test
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  marker-removed  test/a.test.ts  INV-02
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/c.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/c.test.ts::[INV-01] a"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "marker-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a guarding test newly skipped by it.runIf(false) like it.skip (issue #77) 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  skip-added  test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a guarding test newly skipped by it.skipIf(true) like it.skip (issue #77) 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  skip-added  test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a guarding test that is moved and skipped in one change 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (3 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  skip-added  test/b.test.ts  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/b.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/b.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/other.test.ts",
+      "line": 1,
+      "test": "[INV-01] elsewhere",
+      "active": true,
+      "via": "marker",
+      "ref": "test/other.test.ts::[INV-01] elsewhere"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test/b.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a newly skipped vitest test and a newly skipped pytest test 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "⚑ contract-change since main: 2 reason(s)
+  skip-added  test/a.test.ts  INV-01
+  skip-added  tests/test_b.py  INV-02
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": false,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 5,
+      "test": "test_b",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/test_b.py::test_b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "skip-added",
+        "path": "tests/test_b.py",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a re-worded or re-statused rule with its id 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 3 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  registry       invariants.yaml  INV-01
+  registry       invariants.yaml  INV-02
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a removed pytest guard when another configured root survives 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  marker-removed  tests_a/test_guard.py  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "marker-removed",
+        "path": "tests_a/test_guard.py",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports a skipped pytest guard when a changed ignored directory matches testpaths 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  skip-added  test_guard.py  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_guard.py",
+      "line": 3,
+      "test": "test_guard",
+      "active": false,
+      "via": "marker",
+      "ref": "test_guard.py::test_guard"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test_guard.py",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports an added and a removed rule 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+⚑ contract-change since main: 4 reason(s)
+  contract-path   invariants.yaml  matches invariants.yaml
+  registry        invariants.yaml  INV-01
+  registry        invariants.yaml  INV-03
+  marker-removed  test/a.test.ts  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-03] c",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-03] c"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01"
+      },
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-03"
+      },
+      {
+        "kind": "marker-removed",
+        "path": "test/a.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports marker-removed when an added Python marker is outside testpaths 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  marker-removed  test/js.test.ts  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "marker-removed",
+        "path": "test/js.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports no contract change for code outside contract paths 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports nothing when a guarding test moves between files 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/moved.test.ts",
+      "line": 1,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/moved.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] reports skip-added when an added Python marker is outside testpaths 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  skip-added  test/js.test.ts  INV-01
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/js.test.ts",
+      "line": 1,
+      "test": "[INV-01] guard",
+      "active": false,
+      "via": "marker",
+      "ref": "test/js.test.ts::[INV-01] guard"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "skip-added",
+        "path": "test/js.test.ts",
+        "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > [INV-09] with an invalid HEAD registry, reports contract paths only 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  /contract_paths/2  must be string
+",
+    "stdout": "⚑ contract-change since main: 2 reason(s)
+  contract-path  invariants.yaml  matches invariants.yaml
+  contract-path  src/core/x.ts  matches src/core/**
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [
+    {
+      "path": "/contract_paths/2",
+      "message": "must be string"
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "invariants.yaml"
+      },
+      {
+        "kind": "contract-path",
+        "path": "src/core/x.ts"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > compares an empty range for --base HEAD 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+✔ no contract change since HEAD
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] a"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-02] b"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > rejects a ref expression such as HEAD~1 without a fetch hint 1`] = `
+[
+  {
+    "status": 2,
+    "stderr": "invalid base ref: HEAD~1 (use a branch, tag or remote ref name, or a full 40-character commit id)
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "invalid base ref: HEAD~1 (use a branch, tag or remote ref name, or a full 40-character commit id)
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > resolves paths for a registry in a subdirectory against the registry's directory 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 2 problem(s) (0 test file(s))
+  INV-01  no active test
+  INV-02  no active test
+",
+    "stdout": "⚑ contract-change since main: 1 reason(s)
+  contract-path  app/src/core/x.ts  matches src/core/**
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 0,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "contract-path",
+        "path": "app/src/core/x.ts"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > throws BaseRefError naming an unknown ref, with a fetch hint 1`] = `
+[
+  {
+    "status": 2,
+    "stderr": "base ref not found: origin/release-9 (ref not found: origin/release-9); fetch it first, e.g. git fetch origin release-9
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "base ref not found: origin/release-9 (ref not found: origin/release-9); fetch it first, e.g. git fetch origin release-9
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`check --base: contract-change reasons > throws BaseRefError naming an unknown ref, with a fetch hint 2`] = `
+[
+  {
+    "status": 2,
+    "stderr": "base ref not found: origin/release-9 (ref not found: origin/release-9); fetch it first, e.g. git fetch origin release-9
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "base ref not found: origin/release-9 (ref not found: origin/release-9); fetch it first, e.g. git fetch origin release-9
+",
+    "stdout": "",
+  },
+]
+`;

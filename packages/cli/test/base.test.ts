@@ -5,12 +5,18 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BaseRefError, compareWithBase, matchContractPath, type ContractReason } from "../src/base.js";
+import { expectCheckGolden } from "./check-golden.js";
+import { BaseRefError, compareWithBase as compareRegistryWithBase, matchContractPath, type ContractReason } from "../src/base.js";
 import { QUIET_GIT_ENV } from "./quiet-git.js";
 
 // Fixture repositories are built with the real git binary; `check --base` itself never runs git.
 const schema = JSON.parse(readFileSync(new URL("../../../schema/invariants.v0.schema.json", import.meta.url), "utf8")) as object;
 const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+
+const compareWithBase: typeof compareRegistryWithBase = (file, schema, baseRef) => {
+  expectCheckGolden([file, "--base", baseRef], dirname(file));
+  return compareRegistryWithBase(file, schema, baseRef);
+};
 
 const env = {
   ...process.env,
@@ -303,7 +309,10 @@ describe("check --base: contract-change reasons", () => {
 });
 
 describe("check --base on the CLI", () => {
-  const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
+  const run = (cwd: string, ...args: string[]) => {
+    if (args[0] === "check") expectCheckGolden(args.slice(1).filter((arg) => arg !== "--json"), cwd);
+    return spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
+  };
 
   it("[INV-09] a contract change is advisory: exit 0 when every rule has an active test", () => {
     const root = fixture(baseFiles, { "src/core/x.ts": "2" });
@@ -398,7 +407,10 @@ describe("check --base with markers only: characterization", () => {
 
   it("[INV-09] pins the human and --json report of a marker-only change", () => {
     const root = fixture(base, change);
-    const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+    const run = (...args: string[]) => {
+      if (args[0] === "check") expectCheckGolden(args.slice(1).filter((arg) => arg !== "--json"), root);
+      return spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+    };
     const human = run("check", "invariants.yaml", "--base", "main");
     expect(human.status).toBe(1);
     expect(human.stdout.split("\n")).toEqual([
@@ -556,7 +568,10 @@ describe("check --base with registry links", () => {
 
   it("[INV-09] on the CLI: a deleted linked test is linked-test-removed and check exits 1 for link-not-found", () => {
     const root = fixture(linkedBase, { "test/a.test.ts": `describe("orders", () => {\n  it("refund", () => {});\n});\n` });
-    const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+    const run = (...args: string[]) => {
+      if (args[0] === "check") expectCheckGolden(args.slice(1).filter((arg) => arg !== "--json"), root);
+      return spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+    };
     const json = run("check", "invariants.yaml", "--base", "main", "--json");
     expect(json.status).toBe(1);
     const doc = JSON.parse(json.stdout);

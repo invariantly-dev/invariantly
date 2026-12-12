@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import type { BaseComparison } from "./base.js";
 import type { CheckResult } from "./check.js";
@@ -84,6 +85,8 @@ async function main(argv: string[]): Promise<number> {
       options: {
         json: { type: "boolean", default: false },
         base: { type: "string" },
+        report: { type: "string", multiple: true },
+        "report-root": { type: "string", multiple: true },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "v", default: false },
       },
@@ -100,8 +103,28 @@ async function main(argv: string[]): Promise<number> {
   }
   const [command, file = "invariants.yaml", ...extra] = positionals;
   if (values.help || command === undefined) {
-    console.log(HELP);
+    // Existing usage errors include the original help text and keep their output unchanged.
+    console.log(values.help ? HELP.replace("  invariantly doctor", `    --report <path>                      Read a Vitest/Jest JSON or JUnit XML runner report.
+                                         Repeat up to 32 times. A linked rule that did not run
+                                         exits 1. A bad or unmapped report exits 2.
+    --report-root <dir>                  Declare a runner path prefix or relative project root.
+                                         Repeat as needed. Requires --report.
+  invariantly doctor`) : HELP);
     return values.help ? 0 : 2;
+  }
+  const reportPaths = values.report ?? [];
+  const roots = values["report-root"] ?? [];
+  if (reportPaths.length || roots.length) {
+    const message = command !== "check" ? "--report and --report-root work only with check"
+      : !reportPaths.length ? "--report-root requires --report"
+      : reportPaths.length > 32 ? "--report may be given at most 32 times"
+      : reportPaths.some((path) => !path) ? "--report requires a non-empty path"
+      : roots.some((root) => !root || root.split(/[\\/]/).includes("..")) ? "--report-root requires a directory without '..' segments"
+      : undefined;
+    if (message) {
+      console.error(message);
+      return 2;
+    }
   }
   if (command === "doctor") {
     if (positionals.length > 1 || values.json || values.base !== undefined) {
@@ -154,7 +177,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // Loaded here, not at startup, so `doctor` opens no file outside the package (INV-11).
-  const [{ BaseRefError, compareWithBase }, { checkFile }, { GitError }, { validateFile }] = await Promise.all([
+  const [{ BaseRefError, compareWithBase }, { checkFile, checkRegistryText, UnmappedReportError }, { GitError }, { validateFile }] = await Promise.all([
     import("./base.js"),
     import("./check.js"),
     import("./git.js"),
@@ -167,28 +190,43 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
 
-  // The comparison runs first, so a missing ref prints no report at all.
   let comparison: BaseComparison | undefined;
-  if (ref !== undefined) {
-    try {
-      comparison = await compareWithBase(file, schema, ref);
-    } catch (error) {
-      if (error instanceof BaseRefError || error instanceof GitError) {
-        console.error(error.message);
-        return 2;
-      }
-      const err = error as NodeJS.ErrnoException;
-      console.error(err.code === "ENOENT" ? `File not found: ${err.path ?? file}` : `Cannot read ${err.path ?? file}: ${err.message}`);
-      return 2;
-    }
-  }
-
   let result: Result | CheckResult;
   try {
-    result = command === "check"
+    // Preserve the legacy comparison order. With reports, validate report input before
+    // comparison and send no output until all inputs have been accepted.
+    if (ref !== undefined && !reportPaths.length) comparison = await compareWithBase(file, schema, ref);
+    if (reportPaths.length) {
+      const text = await readFile(file, "utf8");
+      const { readReport, ReportError } = await import("./report.js");
+      const seen = new Set<string>();
+      const reports = [];
+      for (const path of reportPaths) {
+        // A lexical rewrite can change the file reached through a symlink.
+        if (seen.has(path)) continue;
+        seen.add(path);
+        try {
+          reports.push(await readReport(path));
+        } catch (error) {
+          if (!(error instanceof ReportError)) throw error;
+          console.error(error.message);
+          return 2;
+        }
+      }
+      const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots } })).result;
+      if (ref !== undefined) comparison = await compareWithBase(file, schema, ref);
+      if (!values.json) for (const warning of checked.warnings) console.error(`⚠ ${warning.message}`);
+      result = checked;
+    } else {
+      result = command === "check"
         ? await checkFile(file, schema, values.json ? {} : { warn: (message) => console.error(`⚠ ${message}`) })
         : await validateFile(file, schema);
+    }
   } catch (error) {
+    if (error instanceof BaseRefError || error instanceof GitError || error instanceof UnmappedReportError) {
+      console.error(error.message);
+      return 2;
+    }
     const err = error as NodeJS.ErrnoException;
     const target = err.path ?? file;
     console.error(err.code === "ENOENT" ? `File not found: ${target}` : `Cannot read ${target}: ${err.message}`);
@@ -210,6 +248,7 @@ async function main(argv: string[]): Promise<number> {
   } else {
     console.log(`✔ ${file}: ${result.ruleCount} rule(s), format v0 valid`);
   }
+  if (!values.json && command === "check") printExecutionSummary(result as CheckResult);
   if (comparison && !values.json) printContractChange(comparison);
   // A contract change is advisory: the exit code follows the coverage result only (OD-01).
   return result.ok ? 0 : 1;
@@ -221,7 +260,7 @@ function printCheck(file: string, result: CheckResult): void {
     console.log(`✔ ${file}: ${result.ruleCount} rule(s), each with an active test (${scanned})`);
     return;
   }
-  const count = result.untested.length + result.unknownMarkers.length + result.linkProblems.length;
+  const count = result.untested.length + result.unknownMarkers.length + result.linkProblems.length + (result.notExecuted?.length ?? 0);
   console.error(`✖ ${file}: ${count} problem(s) (${scanned})`);
   for (const rule of result.untested) {
     const skipped = rule.skipped > 0 ? ` (${rule.skipped} skipped or todo)` : "";
@@ -235,6 +274,23 @@ function printCheck(file: string, result: CheckResult): void {
     const note = result.linkNotes.get(p.path);
     console.error(`  ${p.id}  ${what}${note ? ` (${note})` : ""}: ${p.test}  [${p.path}]`);
   }
+}
+
+function printExecutionSummary(result: CheckResult): void {
+  if (!result.reports || !result.ruleFacts || !result.notExecuted || result.problems.length) return;
+  for (const { id } of result.notExecuted) {
+    const tests = new Set(result.links.filter((link) => link.id === id && link.execution !== undefined)
+      .map((link) => `${link.ref ?? link.file + ":" + link.line} (${link.execution === "absent" ? "absent from reports" : "skipped in reports"})`));
+    console.error(`✖ ${id}: linked but not executed: ${[...tests].join(", ")}`);
+  }
+  const linked = result.ruleFacts.filter((rule) => rule.linked).length;
+  const executed = result.ruleFacts.filter((rule) => rule.executed === "yes").length;
+  const notExecuted = result.notExecuted.length;
+  const count = (value: number): string => value.toLocaleString("en-US");
+  const entries = result.reports.reduce((sum, report) => sum + report.entries, 0);
+  const matched = result.reports.reduce((sum, report) => sum + report.matched, 0);
+  const output = result.ok ? console.log : console.error;
+  output(`Executed: ${count(executed)} of ${count(linked)} linked rules; ${count(notExecuted)} not executed; ${count(linked - executed - notExecuted)} not covered by a report (${count(result.reports.length)} reports, ${count(entries)} entries, ${count(matched)} matched)`);
 }
 
 function printContractChange({ ref, contractChange, globs }: BaseComparison): void {

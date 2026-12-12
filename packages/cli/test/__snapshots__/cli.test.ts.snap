@@ -1,0 +1,1356 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`invariantly CLI > a draft beside the registry > a draft rule does not count as a registry rule: a test marked with its id is an unknown marker 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  a.test.ts:1  marker [INV-90] names no rule in the registry: "[INV-90] from the draft"
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [
+    {
+      "id": "INV-90",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-90] from the draft",
+      "active": true
+    }
+  ],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "registry.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "registry.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > a draft beside the registry > check and validate ignore invariants.proposed.yaml unless it is named 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "registry.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "registry.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > a draft beside the registry > check and validate ignore invariants.proposed.yaml unless it is named 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "registry.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "registry.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-07] reports rules guarded only by skipIf(true) or runIf(false) as untested and exits 1 (issue #77) 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 2 problem(s) (1 test file(s))
+  INV-01  no active test (1 skipped or todo)
+  INV-02  no active test (1 skipped or todo)
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "checks the banner",
+      "active": false,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] suite skipped by a literal > checks the banner"
+    },
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 4,
+      "test": "[INV-02] test never run by a literal",
+      "active": false,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-02] test never run by a literal"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository whose rules all have active tests, 1 when one is only skipped 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_orders.py",
+      "line": 4,
+      "test": "test_paid_first",
+      "active": true,
+      "via": "marker",
+      "ref": "test_orders.py::test_paid_first"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository whose rules all have active tests, 1 when one is only skipped 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_orders.py",
+      "line": 3,
+      "test": "test_paid_first",
+      "active": false,
+      "via": "marker",
+      "ref": "test_orders.py::test_paid_first"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository whose rules all have active tests, 1 when one is only skipped 3`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)
+",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_orders.py",
+      "line": 3,
+      "test": "test_a",
+      "active": true,
+      "via": "marker",
+      "ref": "test_orders.py::test_a"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "skipif-runtime-condition",
+      "message": "test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)",
+      "path": "test_orders.py",
+      "line": 3
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository whose rules all have active tests, 1 when one is only skipped 4`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)
+",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_orders.py",
+      "line": 3,
+      "test": "test_a",
+      "active": true,
+      "via": "marker",
+      "ref": "test_orders.py::test_a"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "skipif-runtime-condition",
+      "message": "test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)",
+      "path": "test_orders.py",
+      "line": 3
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 0 when every rule has an active test 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 1 for a rule without an active test or an unknown marker 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test (1 skipped or todo)
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": false,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 1 for a rule without an active test or an unknown marker 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  a.test.ts:2  marker [INV-07] names no rule in the registry: "[INV-07] b"
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [
+    {
+      "id": "INV-07",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "[INV-07] b",
+      "active": true
+    }
+  ],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] a"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 1 for an invalid registry and reports the validate problems 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  /rules/1/id  duplicate id INV-01 (first used at /rules/0/id)
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [
+    {
+      "path": "/rules/1/id",
+      "message": "duplicate id INV-01 (first used at /rules/0/id)"
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 2 for a missing registry, an unknown flag or extra arguments 1`] = `
+[
+  {
+    "status": 2,
+    "stderr": "File not found: /nonexistent/invariants.yaml
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "File not found: /nonexistent/invariants.yaml
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 2 for a missing registry, an unknown flag or extra arguments 2`] = `
+[
+  {
+    "status": 2,
+    "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
+
+invariantly 0.0.7
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
+
+invariantly 0.0.7
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] exits 2 for a missing registry, an unknown flag or extra arguments 3`] = `
+[
+  {
+    "status": 2,
+    "stderr": "Unknown command or extra arguments: check a.yaml b.yaml
+
+invariantly 0.0.7
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "Unknown command or extra arguments: check a.yaml b.yaml
+
+invariantly 0.0.7
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] prints exactly one JSON document with --json and keeps the exit code 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 2 problem(s) (1 test file(s))
+  INV-01  no active test
+  a.test.ts:1  marker [INV-02] names no rule in the registry: "[INV-02] stale"
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-02] stale",
+      "active": true
+    }
+  ],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > [INV-08] prints exactly one JSON document with --json and keeps the exit code 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] ok",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] ok"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > includes schemaVersion and an empty warnings list in check --json for an invalid registry 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  /rules/1/id  duplicate id INV-01 (first used at /rules/0/id)
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [
+    {
+      "path": "/rules/1/id",
+      "message": "duplicate id INV-01 (first used at /rules/0/id)"
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > registry links > [INV-08] a link outside the test set warns and exits 1 only because the rule it leaves is untested 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage
+✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "link-outside-test-set",
+      "message": "INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
+      "path": "src/orders.ts"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > registry links > [INV-08] a link outside the test set warns and exits 1 only because the rule it leaves is untested 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage
+",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 6,
+      "test": "[INV-01] marked",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] marked"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "link-outside-test-set",
+      "message": "INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
+      "path": "src/orders.ts"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > registry links > [INV-08] exits 0 when a rule's only active test is linked in the registry, and reports via and ref in --json 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "a.test.ts::orders > ship after payment"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > registry links > [INV-08] exits 0 when a rule's only active test is linked in the registry, and reports via and ref in --json 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "a.test.ts::orders > ship after payment"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > registry links > [INV-08] exits 1 for a linked test that is not found or ambiguous, even when the rule is covered 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 3 problem(s) (1 test file(s))
+  INV-01  linked test not found: a.test.ts::orders > shipped  [/rules/0/tests/1]
+  INV-01  linked test is ambiguous (matches 2 tests): a.test.ts::orders > twice  [/rules/0/tests/2]
+  INV-01  linked test not found (names a suite, not a test): a.test.ts::orders  [/rules/0/tests/3]
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "a.test.ts::orders > ship after payment"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/1",
+      "test": "a.test.ts::orders > shipped"
+    },
+    {
+      "code": "link-ambiguous",
+      "id": "INV-01",
+      "path": "/rules/0/tests/2",
+      "test": "a.test.ts::orders > twice"
+    },
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/3",
+      "test": "a.test.ts::orders"
+    }
+  ],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > registry links > [INV-08] exits 1 for a linked test that is not found or ambiguous, even when the rule is covered 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 3 problem(s) (1 test file(s))
+  INV-01  linked test not found: a.test.ts::orders > shipped  [/rules/0/tests/1]
+  INV-01  linked test is ambiguous (matches 2 tests): a.test.ts::orders > twice  [/rules/0/tests/2]
+  INV-01  linked test not found (names a suite, not a test): a.test.ts::orders  [/rules/0/tests/3]
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "a.test.ts::orders > ship after payment"
+    }
+  ],
+  "linkProblems": [
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/1",
+      "test": "a.test.ts::orders > shipped"
+    },
+    {
+      "code": "link-ambiguous",
+      "id": "INV-01",
+      "path": "/rules/0/tests/2",
+      "test": "a.test.ts::orders > twice"
+    },
+    {
+      "code": "link-not-found",
+      "id": "INV-01",
+      "path": "/rules/0/tests/3",
+      "test": "a.test.ts::orders"
+    }
+  ],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > reports a skipif warning in warnings[], not on stderr, with exactly one JSON document on stdout with --json 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)
+",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_orders.py",
+      "line": 5,
+      "test": "test_a",
+      "active": true,
+      "via": "marker",
+      "ref": "test_orders.py::test_a"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "skipif-runtime-condition",
+      "message": "test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)",
+      "path": "test_orders.py",
+      "line": 5
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check > reports a skipif warning in warnings[], not on stderr, with exactly one JSON document on stdout with --json 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)
+",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_orders.py",
+      "line": 5,
+      "test": "test_a",
+      "active": true,
+      "via": "marker",
+      "ref": "test_orders.py::test_a"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "skipif-runtime-condition",
+      "message": "test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)",
+      "path": "test_orders.py",
+      "line": 5
+    }
+  ]
+}
+",
+  },
+]
+`;

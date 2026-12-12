@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
+import type { ReportEntry, ReportStatus, RunnerReport } from "./report.js";
 import { validateText, type Problem } from "./validate.js";
 
 // `invariantly check` links tests to rules by the `[INV-NN]` marker in vitest test
@@ -23,6 +24,7 @@ export interface TestLink {
   via?: "marker" | "registry";
   /** The test's identifier, `<file>::<name>`; absent for a vitest test whose title (or a suite's) is not a string literal. */
   ref?: string;
+  execution?: TestExecution;
 }
 
 /** A registry link that resolves to no test, or to more than one. Changes `ok` and the exit code. */
@@ -61,6 +63,16 @@ export interface CheckResult {
   warnings: Warning[];
   /** Human output only, not in `--json`: why a link was not found, by `linkProblems[].path` (e.g. "names a suite, not a test"). */
   linkNotes: Map<string, string>;
+  reports?: ReportSummary[];
+  notExecuted?: RuleLocation[];
+  ruleFacts?: RuleFact[];
+}
+
+type TestExecution = "passed" | "failed" | "skipped" | "absent" | "out-of-scope" | "unmatchable";
+interface RuleLocation { id: string; path: string }
+interface RuleFact extends RuleLocation {
+  linked: boolean;
+  executed: "yes" | "no" | "unknown" | null;
 }
 
 /**
@@ -93,6 +105,8 @@ export interface FoundTest {
    * test cannot be named by a registry link.
    */
   titles?: string[];
+  /** Whether the runner may expand this title or one of its enclosing suite titles. */
+  parameterized?: true;
 }
 
 const TEST_FILE = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
@@ -104,6 +118,7 @@ const MARKER = /\[(INV-[0-9]{2,})\]/g;
 export interface CheckOptions {
   /** Receives diagnostics that do not change the result: lexical faults, configuration problems, `skipif` coverage. */
   warn?: (message: string) => void;
+  runnerReports?: { reports: RunnerReport[]; roots: string[] };
 }
 
 /**
@@ -143,7 +158,13 @@ export async function checkRegistryText(
   };
   const registry = validateText(text, schema, file);
   const empty = { testFileCount: 0, untested: [], unknownMarkers: [], links: [], linkProblems: [], warnings, linkNotes: new Map<string, string>() };
-  if (!registry.ok) return { result: { ...registry, ...empty } };
+  if (!registry.ok) {
+    const reports = options.runnerReports?.reports.map((report) => {
+      if (!report.entries.length) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
+      return { path: report.path, format: report.format, entries: report.entries.length, families: [], matched: 0, ambiguous: 0 };
+    });
+    return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [] } : {}) } };
+  }
 
   const rules = (parse(text) as { rules: { id: string; tests?: string[] }[] }).rules;
   const ids = new Set(rules.map((r) => r.id));
@@ -285,17 +306,23 @@ export async function checkRegistryText(
     untested.push({ id: rule.id, path: `/rules/${index}`, skipped });
   });
 
+  const knownLinks = [...links.filter((l) => ids.has(l.id)), ...registryLinks];
+  const evidence = options.runnerReports
+    ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn)
+    : undefined;
+  const reportFacts = evidence ? applyRunnerEvidence(evidence, rules, index, knownLinks, warn) : undefined;
   return {
     result: {
       ...registry,
-      ok: untested.length === 0 && unknownMarkers.length === 0 && linkProblems.length === 0,
+      ok: untested.length === 0 && unknownMarkers.length === 0 && linkProblems.length === 0 && !reportFacts?.notExecuted.length,
       testFileCount: found.js.length + pyFiles.length,
       untested,
       unknownMarkers,
-      links: [...links.filter((l) => ids.has(l.id)), ...registryLinks],
+      links: knownLinks,
       linkProblems,
       warnings,
       linkNotes,
+      ...reportFacts,
     },
     scan: { index, inTestSet, faulted },
   };
@@ -313,6 +340,8 @@ export interface IndexedTest {
   ref: string;
   /** An otherwise active pytest test carrying `skipif`. */
   conditional: boolean;
+  parameterized?: true;
+  deselected?: true;
 }
 
 /** What a registry link resolves to: one test, several tests, a suite only, or nothing. */
@@ -333,10 +362,15 @@ export class TestIndex {
     else this.byRef.set(key, [test]);
   }
 
+  tests(written?: string): IndexedTest[] {
+    const matches = written === undefined ? [...this.byRef.values()].flat() : this.byRef.get(written.normalize("NFC")) ?? [];
+    return matches.filter((item) => item.kind === "test");
+  }
+
   /** Resolves an identifier as written in the registry. Only tests are linkable: a suite alone gives `suite`. */
   resolve(written: string): LinkResolution {
     const matches = this.byRef.get(written.normalize("NFC")) ?? [];
-    const tests = matches.filter((m) => m.kind === "test");
+    const tests = this.tests(written);
     if (tests.length === 1) return { kind: "resolved", test: tests[0]! };
     if (tests.length > 1) return { kind: "ambiguous", count: tests.length };
     return matches.length > 0 ? { kind: "suite" } : { kind: "none" };
@@ -347,7 +381,7 @@ export class TestIndex {
 export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[]): void {
   for (const t of tests) {
     const ref = jsTestRef(rel, t);
-    if (ref !== undefined) index.add({ kind: t.kind, file: rel, line: t.line, test: t.name, active: t.active, ref, conditional: false });
+    if (ref !== undefined) index.add({ kind: t.kind, file: rel, line: t.line, test: t.name, active: t.active, ref, conditional: false, ...(t.parameterized ? { parameterized: true } : {}) });
   }
 }
 
@@ -363,6 +397,7 @@ export function indexPytestTests(index: TestIndex, rel: string, tests: PytestTes
       active: t.active && !deselected,
       ref: `${rel}::${t.name}`,
       conditional: t.conditional && !deselected,
+      ...(deselected ? { deselected: true } : {}),
     });
   }
 }
@@ -502,6 +537,224 @@ export interface ScanOptions {
  * True for a file whose JSX elements the scanner reads as JSX: `.tsx`, `.jsx`, and `.js`, `.mjs`, `.cjs`,
  * which often hold JSX too. Not `.ts`, `.mts` or `.cts`, where `<T>x` is a type assertion.
  */
+type ReportFamily = "python" | "javascript";
+
+export interface ReportSummary {
+  path: string;
+  format: RunnerReport["format"];
+  families: ReportFamily[];
+  entries: number;
+  matched: number;
+  ambiguous: number;
+}
+
+export class UnmappedReportError extends Error {
+  constructor(public readonly path: string, entries: number) {
+    super(`${path}: ${entries.toLocaleString("en-US")} entries, none maps to a scanned test file; check --report-root (the runner's paths may start elsewhere)`);
+    this.name = "UnmappedReportError";
+  }
+}
+
+function reportPath(path: string): string | undefined {
+  const slash = path.replaceAll("\\", "/");
+  const parts = slash.split("/").filter((part) => part !== "" && part !== ".");
+  if (parts.includes("..") || path.includes("\0")) return undefined;
+  return ((slash.startsWith("/") ? "/" : "") + parts.join("/")).normalize("NFC");
+}
+
+function absoluteReportPath(path: string): boolean {
+  return path.startsWith("/") || /^[A-Za-z]:(?:\/|$)/.test(path);
+}
+
+function relativeToReportRoot(path: string, root: string): string | undefined {
+  if (!root) return path;
+  const prefix = root.endsWith("/") ? root : root + "/";
+  return path.startsWith(prefix) ? path.slice(prefix.length) : undefined;
+}
+
+function reportFileIndex(files: readonly string[]): Map<string, string[]> {
+  const paths = new Map<string, string[]>();
+  for (const file of files) {
+    const normalized = file.normalize("NFC");
+    let matches = paths.get(normalized);
+    if (!matches) paths.set(normalized, matches = []);
+    matches.push(file);
+  }
+  return paths;
+}
+
+function mapReportPath(path: string, roots: readonly string[], files: Map<string, string[]>): string[] {
+  const normalized = reportPath(path);
+  if (!normalized) return [];
+  const paths = new Set<string>();
+  const absolute = absoluteReportPath(normalized);
+  for (const root of roots) {
+    if (absoluteReportPath(root) !== absolute) continue;
+    const candidate = absolute ? relativeToReportRoot(normalized, root) : root ? `${root}/${normalized}` : normalized;
+    for (const file of files.get(candidate ?? "") ?? []) paths.add(file);
+  }
+  return [...paths];
+}
+
+function pytestReportKeys(index: TestIndex, files: Map<string, string[]>, roots: readonly string[]): Map<string, Set<IndexedTest>> {
+  const keys = new Map<string, Set<IndexedTest>>();
+  for (const test of index.tests()) {
+    const file = test.file.normalize("NFC");
+    if (!files.has(file)) continue;
+    const parts = test.test.normalize("NFC").split("::");
+    const name = parts.pop()!;
+    for (const root of roots) {
+      if (absoluteReportPath(root)) continue;
+      const relative = relativeToReportRoot(file, root);
+      if (!relative) continue;
+      const classname = [relative.replace(/\.py$/, "").replaceAll("/", "."), ...parts].join(".");
+      const key = `${classname}\0${name}`;
+      let matches = keys.get(key);
+      if (!matches) keys.set(key, matches = new Set());
+      matches.add(test);
+    }
+  }
+  return keys;
+}
+
+interface MappedReportEntry {
+  family?: ReportFamily;
+  ambiguous?: boolean;
+  tests: IndexedTest[];
+}
+
+function matchReportEntry(
+  entry: ReportEntry,
+  index: TestIndex,
+  roots: readonly string[],
+  jsFiles: Map<string, string[]>,
+  pyFiles: Map<string, string[]>,
+  pytestKeys: Map<string, Set<IndexedTest>>,
+): MappedReportEntry {
+  const jsPaths = new Set(entry.file === undefined ? [] : mapReportPath(entry.file, roots, jsFiles));
+  if (entry.kind === "junit") {
+    for (const file of mapReportPath(entry.classname, roots, jsFiles)) jsPaths.add(file);
+  }
+  if (jsPaths.size) {
+    const tests = entry.title === undefined ? [] : [...jsPaths].flatMap((file) => index.tests(`${file}::${entry.title}`).filter((test) => test.file === file));
+    const ambiguous = jsPaths.size > 1 || tests.length > 1;
+    return { family: jsPaths.size === 1 ? "javascript" : undefined, ambiguous, tests };
+  }
+  if (entry.kind !== "junit") return { tests: [] };
+
+  const key = `${entry.classname.normalize("NFC")}\0${entry.title.split("[", 1)[0]!.normalize("NFC")}`;
+  const tests = [...(pytestKeys.get(key) ?? [])];
+  if (entry.file !== undefined) {
+    // The independently supplied path must agree with the key, even if the key alone is unique.
+    const paths = mapReportPath(entry.file, roots, pyFiles);
+    if (paths.length > 1) return { ambiguous: true, tests: tests.filter((test) => paths.includes(test.file)) };
+    if (!paths.length || !tests.some((test) => test.file === paths[0])) return { tests: [] };
+  }
+  return { family: tests.length === 1 ? "python" : undefined, ambiguous: tests.length > 1, tests };
+}
+
+export function matchRunnerReports(
+  reports: readonly RunnerReport[], root: string, reportRoots: readonly string[], index: TestIndex,
+  scannedJs: readonly string[], scannedPy: readonly string[], warn: (warning: Warning) => void,
+): { summaries: ReportSummary[]; families: Set<ReportFamily>; states: Map<IndexedTest, ReportStatus>; ambiguous: Set<IndexedTest> } {
+  const roots = [...new Set([resolve(root), "", ...reportRoots].map(reportPath).filter((path) => path !== undefined))];
+  const jsFiles = reportFileIndex(scannedJs);
+  const pyFiles = reportFileIndex(scannedPy);
+  const pytestKeys = pytestReportKeys(index, pyFiles, roots);
+  const states = new Map<IndexedTest, ReportStatus>();
+  const ambiguous = new Set<IndexedTest>();
+  const families = new Set<ReportFamily>();
+  const strength: Record<ReportStatus, number> = { error: 0, skipped: 0, failed: 1, passed: 2 };
+  const summaries = reports.map((report) => {
+    const covered = new Set<ReportFamily>();
+    let matched = 0;
+    let ambiguousCount = 0;
+    let unmatched = 0;
+    for (const entry of report.entries) {
+      const match = matchReportEntry(entry, index, roots, jsFiles, pyFiles, pytestKeys);
+      if (match.family) covered.add(match.family);
+      if (match.ambiguous) {
+        ambiguousCount++;
+        for (const test of match.tests) ambiguous.add(test);
+        warn({
+          code: "report-entry-ambiguous", path: report.path,
+          message: `${report.path}: ambiguous report entry ${JSON.stringify(entry.file ?? (entry.kind === "junit" ? entry.classname : ""))}${entry.title === undefined ? "" : ` :: ${JSON.stringify(entry.title)}`}`,
+        });
+        continue;
+      }
+      const test = match.tests[0];
+      if (!match.family || (entry.title !== undefined && (!test || test.parameterized))) {
+        unmatched++;
+        continue;
+      }
+      matched++;
+      if (test && entry.status !== undefined) {
+        const previous = states.get(test);
+        if (previous === undefined || strength[entry.status] > strength[previous]) states.set(test, entry.status);
+      }
+    }
+    const entries = report.entries.length;
+    if (entries && covered.size === 0) throw new UnmappedReportError(report.path, entries);
+    if (!entries) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
+    if (unmatched) warn({ code: "report-entries-unmatched", message: `${report.path}: ${unmatched} unmatched report entries`, path: report.path });
+    for (const family of covered) families.add(family);
+    return { path: report.path, format: report.format, families: [...covered], entries, matched, ambiguous: ambiguousCount };
+  });
+  return { summaries, families, states, ambiguous };
+}
+
+function applyRunnerEvidence(
+  evidence: ReturnType<typeof matchRunnerReports>, rules: readonly { id: string }[], index: TestIndex,
+  links: TestLink[], warn: (warning: Warning) => void,
+): { reports: ReportSummary[]; ruleFacts: RuleFact[]; notExecuted: RuleLocation[] } {
+  const testsByRule = new Map<string, Set<TestExecution>>();
+  const warned = new Set<string>();
+  for (const link of links) {
+    const tests = link.ref === undefined ? [] : index.tests(link.ref);
+    const test = tests.find((candidate) => candidate.line === link.line && candidate.file === link.file);
+    const status = test === undefined ? undefined : evidence.states.get(test);
+    const didRun = status === "passed" || status === "failed";
+    const note = (code: string, message: string): void => {
+      const key = `${code}\0${link.id}\0${link.file}\0${link.line}\0${link.test}`;
+      if (warned.has(key)) return;
+      warned.add(key);
+      warn({ code, message: `${link.id}: ${message}: ${link.ref ?? link.file + ":" + link.line}`, path: link.file, line: link.line });
+    };
+    if (!link.active) {
+      if (didRun && !test?.deselected) note("report-contradicts-source", "source-skipped test appears to have run");
+      continue;
+    }
+
+    const family = isJsTestPath(link.file) ? "javascript" : "python";
+    let execution: TestExecution;
+    if (didRun) {
+      execution = status;
+      if (status === "failed") note("report-test-failed", "linked test failed in a report");
+    } else if (status !== undefined) {
+      execution = "skipped";
+    } else if (test === undefined || test.parameterized || tests.length > 1 || evidence.ambiguous.has(test)) {
+      execution = "unmatchable";
+      if (evidence.families.has(family)) note("report-test-unmatchable", "linked test cannot be matched to report entries");
+    } else {
+      execution = evidence.families.has(family) ? "absent" : "out-of-scope";
+    }
+    link.execution = execution;
+    let states = testsByRule.get(link.id);
+    if (!states) testsByRule.set(link.id, states = new Set());
+    states.add(execution);
+  }
+  const ruleFacts: RuleFact[] = rules.map(({ id }, index) => {
+    const states = testsByRule.get(id);
+    let executed: RuleFact["executed"] = null;
+    if (states?.has("passed") || states?.has("failed")) executed = "yes";
+    else if (states?.has("unmatchable") || states?.has("out-of-scope")) executed = "unknown";
+    else if (states) executed = "no";
+    return { id, path: `/rules/${index}`, linked: states !== undefined, executed };
+  });
+  const notExecuted = ruleFacts.filter((fact) => fact.executed === "no").map(({ id, path }) => ({ id, path }));
+  return { reports: evidence.summaries, ruleFacts, notExecuted };
+}
+
 export function isJsxPath(path: string): boolean {
   return /\.(?:[jt]sx|[mc]?js)$/.test(path);
 }
@@ -521,7 +774,7 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
 
 function testsIn(tokens: Token[]): FoundTest[] {
   const found: FoundTest[] = [];
-  type Frame = { close: string; active: boolean; markers: string[]; titles: string[] | undefined };
+  type Frame = { close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [] }];
   const pending = new Map<number, Omit<Frame, "close">>();
 
@@ -531,7 +784,7 @@ function testsIn(tokens: Token[]): FoundTest[] {
     if (tok.type === "punct") {
       const close = CLOSE[tok.value];
       if (close) {
-        stack.push({ close, ...(pending.get(k) ?? { active: top.active, markers: top.markers, titles: top.titles }) });
+        stack.push({ close, ...(pending.get(k) ?? { active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized }) });
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
       }
@@ -583,8 +836,9 @@ function testsIn(tokens: Token[]): FoundTest[] {
 
     const titles = top.titles !== undefined && nameTok?.quoted === true ? [...top.titles, name] : undefined;
 
-    found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles });
-    pending.set(call, { active, markers, titles });
+    const parameterized = top.parameterized || modifiers.includes("each") || modifiers.includes("for") ? { parameterized: true as const } : {};
+    found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized });
+    pending.set(call, { active, markers, titles, ...parameterized });
   }
   return found;
 }

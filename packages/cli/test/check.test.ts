@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkFile, findPytestTests, findTests } from "../src/check.js";
+import { expectCheckGolden } from "./check-golden.js";
+import { checkFile as checkRegistry, findPytestTests, findTests } from "../src/check.js";
 
 const schema = JSON.parse(
   readFileSync(new URL("../schema/invariants.v0.schema.json", import.meta.url), "utf8"),
@@ -24,6 +25,14 @@ const repo = (ids: string[], files: Record<string, string>) => {
     writeFileSync(join(root, path), text);
   }
   return join(root, "invariants.yaml");
+};
+
+const checkFile: typeof checkRegistry = (file, schema, options) => {
+  // The live repository is expected to evolve. The synthetic registries pin the CLI contract.
+  if (file !== fileURLToPath(new URL("../../../invariants.yaml", import.meta.url))) {
+    expectCheckGolden([file], dirname(file));
+  }
+  return checkRegistry(file, schema, options);
 };
 
 const markers = (source: string) =>
@@ -1315,7 +1324,7 @@ describe("check is read-only and offline", () => {
 
   it("[INV-05] check.ts can only read: it imports no write, process or code-loading API", () => {
     const text = source("check.ts");
-    expect(imports(text).sort()).toEqual(["./validate.js", "node:fs/promises", "node:path", "yaml"]);
+    expect(imports(text).sort()).toEqual(["./report.js", "./validate.js", "node:fs/promises", "node:path", "yaml"]);
     expect(text).toMatch(/import \{ readdir, readFile \} from "node:fs\/promises";/);
     expect(text).not.toMatch(/\b(import\s*\(|require\s*\(|eval\s*\(|new Function)/);
   });
@@ -1333,9 +1342,9 @@ describe("check is read-only and offline", () => {
   it("[INV-06] the check command imports no network, process or AI module", () => {
     const allowed = new Set([
       "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
-      "./base.js", "./check.js", "./git.js", "./validate.js",
+      "./base.js", "./check.js", "./git.js", "./report.js", "./validate.js",
     ]);
-    for (const name of ["base.ts", "check.ts", "git.ts", "index.ts", "validate.ts"]) {
+    for (const name of ["base.ts", "check.ts", "git.ts", "index.ts", "report.ts", "validate.ts"]) {
       const text = source(name);
       for (const spec of imports(text)) expect(allowed, `${name} imports ${spec}`).toContain(spec);
       expect(text, name).not.toMatch(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/);
@@ -1532,6 +1541,7 @@ describe("check with markers only: characterization", () => {
   it("[INV-08] pins the exit code, the human report and the --json fields of a marker-only registry", () => {
     const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
     const file = repo(ids, files);
+    expectCheckGolden([file], dirname(file));
     const human = spawnSync(process.execPath, [bin, "check", file], { encoding: "utf8" });
     expect(human.status).toBe(1);
     expect(human.stdout).toBe("");
@@ -1561,6 +1571,7 @@ describe("check with markers only: characterization", () => {
     expect(doc.warnings.map((w: { code: string }) => w.code)).toEqual(["lexical-fault"]);
 
     const passing = repo(["INV-01"], { "test/a.test.ts": `it("[INV-01] holds", () => {});\n` });
+    expectCheckGolden([passing], dirname(passing));
     const ok = spawnSync(process.execPath, [bin, "check", passing], { encoding: "utf8" });
     expect(ok.status).toBe(0);
     expect(ok.stdout).toBe(`✔ ${passing}: 1 rule(s), each with an active test (1 test file(s))\n`);
