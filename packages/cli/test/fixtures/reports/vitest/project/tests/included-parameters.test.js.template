@@ -1,0 +1,5 @@
+import { expect, test } from "vitest";
+
+test.each([1, 2])("[INV-107] doubles %i", (input) => {
+  expect(input + input).toBe(input * 2);
+});
