@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Changed
+
+- README "What a green check means" shows how to pass a fresh Vitest report to `check --report` and what a report does and does not prove; "Requires Node.js 22 or newer" now comes before the first command; the "not an end-to-end UI testing tool" bullet says a change to which promises the app makes is reported on the pull request for review (advisory) instead of "gates changes". No behaviour change.
+
 ## 0.0.8 — 2026-12-12
 
 **`check` can now tell whether the tests that guard a rule actually ran.** `check --report <path>` reads the reports your test runner already writes (Vitest/Jest JSON, JUnit XML, including pytest's) and adds a second fact per rule, *executed*, next to the static *linked*. A linked rule whose tests all lie in a report's scope, and none of which the reports show as executed, makes `check` exit `1`. Reports are optional and are treated as untrusted data: invariantly opens only the files you name, never a path written inside a report, never runs a test, and rejects oversized, malformed or DOCTYPE-bearing input with exit `2`. Without `--report`, `check` and `check --json` print exactly what 0.0.7 printed, byte for byte, with the same exit codes; `--help` is the only output that changed. The registry format (`version: 0`), the exit-code meanings, `check --json` (`schemaVersion: 1`; it only gains fields present with `--report`) the `validate`, `doctor`, `analyze` and `propose` output, and `link --json` and the keys of `link`'s draft are unchanged; `link` only re-words its draft's header comments and one line of its human output. The README is now a short landing page, with the command reference in `docs/commands.md`. The GitHub Action does not take reports yet.
