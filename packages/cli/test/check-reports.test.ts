@@ -301,3 +301,53 @@ it.skipIf(process.platform === "win32")("[INV-23] validates a distinct report re
   expect(run.stderr).toContain("DOCTYPE");
   expect(run.stdout).toBe("");
 });
+
+describe.each(["Vitest JSON", "pytest JUnit"] as const)("%s source-skip evidence", (format) => {
+  it.each([
+    { active: "absent", executed: "no", exit: 1 },
+    { active: "passed", executed: "yes", exit: 0 },
+  ])("[INV-07] keeps a reported source skip inactive when the active test is $active", ({ active, executed, exit }) => {
+    const javascript = format === "Vitest JSON";
+    const sourceFile = javascript ? "guard.test.js" : "test_guard.py";
+    const skipped = javascript ? "[INV-101] source-skipped" : "test_source_skipped";
+    const guarding = javascript ? "[INV-101] active" : "test_active";
+    const source = javascript
+      ? `it.skip("${skipped}", () => {});\nit("${guarding}", () => {});\n`
+      : `import pytest\n@pytest.mark.skip\n@pytest.mark.invariant("INV-101")\ndef ${skipped}(): pass\n\n@pytest.mark.invariant("INV-101")\ndef ${guarding}(): pass\n`;
+    const { root } = project(["INV-101"], { [sourceFile]: source });
+    const passed = active === "passed" ? [skipped, guarding] : [skipped];
+    const report = javascript
+      ? JSON.stringify({ testResults: [{ name: sourceFile, assertionResults:
+          passed.map((title) => ({ ancestorTitles: [], title, status: "passed" })) }] })
+      : `<testsuite>${passed.map((name) => `<testcase classname="test_guard" name="${name}"/>`).join("")}</testsuite>`;
+    // Deliberately stale evidence: a real run of this source would report the skipped test as skipped.
+    writeFileSync(join(root, "stale-report"), report);
+    const run = cli(root, "--report", "stale-report", "--json");
+    expect(run.stderr).toBe("");
+    const result = JSON.parse(run.stdout);
+    expect(result.ruleFacts).toEqual([{ id: "INV-101", path: "/rules/0", linked: true, executed }]);
+    expect(run.status).toBe(exit);
+    expect(result.notExecuted).toEqual(exit ? [{ id: "INV-101", path: "/rules/0" }] : []);
+    expect(result.links.find((link: { test: string }) => link.test === skipped)).toMatchObject({ active: false });
+    expect(result.links.find((link: { test: string }) => link.test === skipped)).not.toHaveProperty("execution");
+    expect(result.links.find((link: { test: string }) => link.test === guarding)).toMatchObject({ execution: active });
+    expect(result.warnings.filter(({ code }: { code: string }) => code === "report-contradicts-source")).toEqual([
+      expect.objectContaining({ path: sourceFile, message: expect.stringContaining(skipped) }),
+    ]);
+  });
+});
+
+it("[INV-07] leaves a reported Vitest .each title without placeholders unmatchable", () => {
+  const title = "[INV-101] same title for every case";
+  const name = "guard.test.js";
+  const { root } = project(["INV-101"], { [name]: `it.each([1, 2])("${title}", () => {});\n` });
+  writeFileSync(join(root, "report.json"), JSON.stringify({
+    testResults: [{ name, assertionResults: [1, 2].map(() => ({ ancestorTitles: [], title, status: "passed" })) }],
+  }));
+  const run = cli(root, "--report", "report.json", "--json");
+  expect(run.status, run.stderr).toBe(0);
+  const result = JSON.parse(run.stdout);
+  expect(result.links).toMatchObject([{ active: true, execution: "unmatchable" }]);
+  expect(result.ruleFacts).toMatchObject([{ linked: true, executed: "unknown" }]);
+  expect(result.notExecuted).toEqual([]);
+});
