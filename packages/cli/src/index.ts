@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { BaseComparison } from "./base.js";
 import type { CheckResult } from "./check.js";
@@ -203,9 +202,9 @@ async function main(argv: string[]): Promise<number> {
       const seen = new Set<string>();
       const reports = [];
       for (const path of reportPaths) {
-        const absolute = resolve(path);
-        if (seen.has(absolute)) continue;
-        seen.add(absolute);
+        // A lexical rewrite can change the file reached through a symlink.
+        if (seen.has(path)) continue;
+        seen.add(path);
         try {
           reports.push(await readReport(path));
         } catch (error) {

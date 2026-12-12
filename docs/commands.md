@@ -54,7 +54,7 @@ pytest --junitxml=pytest.xml
 npx @invariantly/cli check --report pytest.xml
 ```
 
-Pass every shard or job report of a family. `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and duplicate resolved paths are read once. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
+Pass every shard or job report of a family. `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and the same path spelling is read once. Distinct spellings are read separately because symlinks can make them resolve to different files. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
 
 `--report-root <dir>` is repeatable and requires `--report`. Use a runner's absolute prefix (such as `/__w/repo/repo` or `C:\work\repo`) when its absolute paths start somewhere else, or a subdirectory of the registry's directory (such as `backend`) when it emits paths or pytest keys relative to that subdirectory. Roots match paths as strings. Each must be nonempty and contain no `..` segment.
 

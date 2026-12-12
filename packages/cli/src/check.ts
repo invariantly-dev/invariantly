@@ -636,7 +636,7 @@ function matchReportEntry(
     for (const file of mapReportPath(entry.classname, roots, jsFiles)) jsPaths.add(file);
   }
   if (jsPaths.size) {
-    const tests = entry.title === undefined ? [] : [...jsPaths].flatMap((file) => index.tests(`${file}::${entry.title}`));
+    const tests = entry.title === undefined ? [] : [...jsPaths].flatMap((file) => index.tests(`${file}::${entry.title}`).filter((test) => test.file === file));
     const ambiguous = jsPaths.size > 1 || tests.length > 1;
     return { family: jsPaths.size === 1 ? "javascript" : undefined, ambiguous, tests };
   }

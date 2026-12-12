@@ -104,6 +104,7 @@ function parseJson(source: string, fail: Fail): ReportEntry[] {
 }
 
 const XML_WHITESPACE = /[\t\n\r ]*/y;
+const XML_DECLARATION = /^[\t\n\r ]+version[\t\n\r ]*=[\t\n\r ]*(?:"1\.0"|'1\.0')(?:[\t\n\r ]+encoding[\t\n\r ]*=[\t\n\r ]*(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?(?:[\t\n\r ]+standalone[\t\n\r ]*=[\t\n\r ]*(?:"(?:yes|no)"|'(?:yes|no)'))?[\t\n\r ]*$/;
 const XML_NAME = /[:_\p{L}][:_\p{L}\p{N}\p{M}.\-]*/uy;
 const XML_INVALID_CHAR = /[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u;
 const ENTITIES = new Map([["amp", "&"], ["lt", "<"], ["gt", ">"], ["apos", "'"], ["quot", '"']]);
@@ -125,7 +126,7 @@ function decodeXml(text: string, fail: Fail): string {
 
 function parseJunit(source: string, fail: Fail): ReportEntry[] {
   if (XML_INVALID_CHAR.test(source)) return fail("invalid XML character");
-  type Frame = { name: string; testcase?: Extract<ReportEntry, { kind: "junit" }> };
+  type Frame = { name: string; suite: boolean; testcase?: Extract<ReportEntry, { kind: "junit" }> };
   const stack: Frame[] = [];
   const entries: ReportEntry[] = [];
   let root = false;
@@ -172,8 +173,12 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
       const start = index++;
       const target = take(XML_NAME);
       if (!target || (target.toLowerCase() === "xml" && (target !== "xml" || start !== 1))) malformed();
-      if (!source.startsWith("?>", index) && !take(XML_WHITESPACE)) malformed();
-      until("?>");
+      const data = until("?>");
+      if (target === "xml") {
+        if (!XML_DECLARATION.test(data)) fail("malformed XML declaration (expected XML 1.0 and UTF-8)");
+      } else if (data && !/^[\t\n\r ]/.test(data)) {
+        malformed();
+      }
       continue;
     }
     if (source[index] === "/") {
@@ -220,8 +225,12 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
       if (name === "error" && parent.status === "passed") parent.status = "error";
     }
 
-    const frame: Frame = { name };
+    const suite = name === "testsuite" && (
+      stack.length === 0 || stack.at(-1)?.suite === true || (stack.length === 1 && stack[0]?.name === "testsuites")
+    );
+    const frame: Frame = { name, suite };
     if (name === "testcase") {
+      if (!stack.at(-1)?.suite) fail(`testcase ${entries.length + 1}: expected a testsuite parent`);
       const title = attributes.get("name");
       if (title === undefined) return fail(`testcase ${entries.length + 1}: missing name`);
       const file = attributes.get("file");

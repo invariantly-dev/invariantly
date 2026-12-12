@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,7 +152,7 @@ describe("check --report on the built CLI", () => {
         .replace(/\[INV-(?!102)\d+\] /g, ""),
     });
     const report = join(fixtures, "vitest/full.json");
-    const run = cli(root, "--report", report, "--report", dirname(report) + "/./full.json", "--report-root", primaryRoot, "--json");
+    const run = cli(root, "--report", report, "--report", report, "--report-root", primaryRoot, "--json");
     expect(run.status, run.stderr).toBe(0);
     const result = JSON.parse(run.stdout);
     expect(result.reports).toHaveLength(1);
@@ -272,4 +272,32 @@ it("[INV-05] [INV-06] [INV-23] reads only the named report, registry, test files
   }
   expect(imports.some(({ url }) => url.endsWith("/dist/report.js"))).toBe(true);
   expect(imports.every(({ url }) => !/^node:(net|http|https|http2|tls|dgram|dns)(\/|$)/.test(url))).toBe(true);
+});
+
+it.skipIf(process.platform === "win32")("[INV-07] never attributes a report title to a different file through a delimiter collision", () => {
+  const { root } = project(["INV-101"], {
+    "a.test.js": 'it("unrelated", () => {});',
+    "a.test.js::b.test.js": 'it("[INV-101] counts", () => {});',
+  });
+  writeFileSync(join(root, "report.json"), JSON.stringify({
+    testResults: [{ name: "a.test.js", assertionResults: [
+      { ancestorTitles: [], title: "b.test.js::[INV-101] counts", status: "passed" },
+    ] }],
+  }));
+  const run = cli(root, "--report", "report.json", "--json");
+  expect(run.status, run.stderr).toBe(1);
+  expect(JSON.parse(run.stdout).ruleFacts).toMatchObject([{ id: "INV-101", executed: "no" }]);
+});
+
+it.skipIf(process.platform === "win32")("[INV-23] validates a distinct report reached through a symlink and parent traversal", () => {
+  const { root } = project(["INV-101"], { "a.test.js": 'it("[INV-101] counts", () => {});' });
+  mkdirSync(join(root, "other/nested"), { recursive: true });
+  symlinkSync(join(root, "other/nested"), join(root, "alias"), "dir");
+  writeFileSync(join(root, "report.xml"), "<testsuite/>");
+  writeFileSync(join(root, "other/report.xml"), "<!DOCTYPE testsuite><testsuite/>");
+  const run = cli(root, "--report", "report.xml", "--report", "alias/../report.xml", "--json");
+  expect(run.status).toBe(2);
+  expect(run.stderr).toContain("alias/../report.xml");
+  expect(run.stderr).toContain("DOCTYPE");
+  expect(run.stdout).toBe("");
 });
