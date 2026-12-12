@@ -137,6 +137,18 @@ In `.tsx`, `.jsx`, `.js`, `.mjs` and `.cjs` files the scanner reads JSX elements
 npx @invariantly/cli check [file] [--json]
 ```
 
+## Runner reports
+
+With `check --report`, the static scan determines which tests are linked to each rule. The reports supply a separate execution fact. The CLI compares report entries with the paths and identifiers already discovered by the scan. Comparison uses forward slashes, collapses repeated slashes, removes dot segments, and normalizes Unicode to NFC. Matching is case-sensitive and paths containing a parent segment are rejected. The registry directory and any explicit `--report-root` values define where paths can start.
+
+- **Vitest/Jest JSON.** The reporter's array of ancestor titles and its test title form the same ` > `-separated title used in test identifiers. A file record can establish scope even when it contains no assertions.
+- **JUnit XML.** Vitest-style `file` or `classname` paths and joined titles identify JavaScript tests. Pytest cases use a key built from the scanned file path, classes and function name. For xunit1 reports, the `file` attribute must independently identify the key's file. Either xunit family accepts parameter suffixes. One executed parameter is enough for the linked function.
+- **Scope.** Any entry that maps to a scanned file brings its JavaScript or Python family into scope. Evidence is combined across reports. Entries with ambiguous paths or identifiers supply no execution evidence. A failed report entry counts as executed and issues a warning when no pass exists for the test. A JUnit setup or teardown error counts as skipped.
+
+Active links can be `passed`, `failed`, `skipped`, `absent`, `out-of-scope`, or `unmatchable`. A linked rule is `yes` if any active link passed or failed, `no` if all active links are skipped or absent, and `unknown` otherwise. A rule with no active link remains untested.
+
+**Known limits.** Expanded `.each` and `.for` titles, non-literal JavaScript titles, custom JUnit title formats, and pytest `junit_prefix` cannot be matched. Pytest deselection and source skips remain inactive. A Vitest hook failure is reported as a failing attempt because the reporter cannot distinguish it from a failure in the test body. Use the runner's exit code to enforce test success. Check scans source even when a test runner's `include` or `exclude` omits it. With reports, an omitted linked test can be reported as absent.
+
 ## Validating
 
 ```bash

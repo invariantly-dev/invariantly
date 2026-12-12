@@ -174,7 +174,7 @@ describe("check --report on the built CLI", () => {
     ] });
   });
 
-  it("[INV-08] preserves coverage for an empty report and adds fields only with reports", () => {
+  it("[INV-08] [INV-23] preserves coverage for an empty report and adds fields only with reports", () => {
     const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
     writeFileSync(join(root, "empty.json"), '{"testResults":[]}');
     const without = cli(root, "--json");
@@ -188,7 +188,7 @@ describe("check --report on the built CLI", () => {
     });
   });
 
-  it("[INV-08] returns exit 2 without JSON for usage, unreadable, malformed and unmapped reports", () => {
+  it("[INV-08] [INV-23] returns exit 2 without JSON for usage, unreadable, malformed and unmapped reports", () => {
     const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
     writeFileSync(join(root, "bad.xml"), "<!DOCTYPE testsuite><testsuite/>");
     const cases = [
@@ -220,7 +220,7 @@ describe("check --report on the built CLI", () => {
   });
 });
 
-it("[INV-05] [INV-06] reads only the named report, registry, test files and configuration", () => {
+it("[INV-05] [INV-06] [INV-23] reads only the named report, registry, test files and configuration", () => {
   const parent = mkdtempSync(join(tmpdir(), "invariantly-report-boundary-"));
   directories.push(parent);
   const { root, file } = project(["INV-101"], {

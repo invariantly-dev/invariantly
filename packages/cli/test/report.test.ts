@@ -40,14 +40,14 @@ describe("runner report reader", () => {
     ["<testsuite><other></testsuite>", "malformed XML"],
     ["<testsuite/><testsuite/>", "malformed XML"],
     ["<testsuite>" + "<item>".repeat(64), "nesting exceeds 64"],
-  ])("rejects malformed report input (%s)", async (contents, expected) => {
+  ])("[INV-23] rejects malformed report input (%s)", async (contents, expected) => {
     const path = report(contents);
     await expect(readReport(path)).rejects.toThrow(expect.objectContaining({
       name: "ReportError", path, message: expect.stringContaining(expected),
     }));
   });
 
-  it("rejects oversized, non-regular and invalid UTF-8 input", async () => {
+  it("[INV-23] rejects oversized, non-regular and invalid UTF-8 input", async () => {
     const large = report("");
     truncateSync(large, REPORT_LIMIT + 1);
     await expect(readReport(large)).rejects.toThrow("exceeds 64 MiB");
@@ -64,7 +64,7 @@ describe("runner report reader", () => {
     ]);
   });
 
-  it("handles truncated payloads and mixed arbitrary bytes with typed errors", async () => {
+  it("[INV-23] handles truncated payloads and mixed arbitrary bytes with typed errors", async () => {
     const sample = '<testsuites><testsuite><testcase name="test"><failure/></testcase></testsuite></testsuites>';
     for (let length = 0; length < sample.length; length++) {
       await expect(readReport(report(sample.slice(0, length)))).rejects.toBeInstanceOf(ReportError);

@@ -41,23 +41,23 @@ rules:
     rationale: A checker that ran repository code would execute untrusted code in CI, and one that wrote files could quietly change the promises it is meant to guard.
     status: approved
     check: example
-    components: [packages/cli/src/check.ts, packages/cli/src/git.ts, packages/cli/src/base.ts]
+    components: [packages/cli/src/check.ts, packages/cli/src/git.ts, packages/cli/src/base.ts, packages/cli/src/report.ts]
   - id: INV-06
     statement: "`invariantly check` makes no network call and no AI call."
     source: "Product brief R03 (CI checks run without any AI call); D13"
     rationale: CI must stay deterministic and free of credentials; a network or AI call would make the gate flaky, costly and a channel for leaking repository content.
     status: approved
     check: architecture
-    components: [packages/cli/src/check.ts, packages/cli/src/git.ts, packages/cli/src/base.ts]
+    components: [packages/cli/src/check.ts, packages/cli/src/git.ts, packages/cli/src/base.ts, packages/cli/src/report.ts]
   - id: INV-07
-    statement: "`invariantly check` reports, in one run, every rule without an active guarding test, linked by a marker or by the rule's `tests` list (a skipped, todo or deselected test does not count), every test marker that names a rule not in the registry, and every `tests` entry that names no scanned test or more than one."
+    statement: "`invariantly check` reports, in one run, every rule without an active guarding test, linked by a marker or by the rule's `tests` list (a skipped, todo or deselected test does not count), every test marker that names a rule not in the registry, every `tests` entry that names no scanned test or more than one, and, when test-runner reports are given, every linked rule none of whose linked tests a report shows as executed while every one of them lies in a report's scope and can be matched."
     source: "docs/format.md (Linking tests to rules); issue #13 (E02-S01); .ai/specs/2026-12-12-link-tests-to-rules.md (Q3)"
     rationale: A skipped test looks like coverage while guarding nothing, and a marker pointing at a missing rule hides a renamed or retired promise.
     status: approved
     check: example
     components: [packages/cli/src/check.ts]
   - id: INV-08
-    statement: "`invariantly check` exits 0 only when the registry is valid, every rule has an active test linked by a marker or a registry link, every marker names an existing rule and every registry link names exactly one existing test; 1 when any of these fails; 2 for usage or file errors."
+    statement: "`invariantly check` exits 0 only when the registry is valid, every rule has an active test linked by a marker or a registry link, every marker names an existing rule, every registry link names exactly one existing test, and, when test-runner reports are given, no linked rule whose linked tests all lie in a report's scope and can be matched lacks a test that a report shows as executed; 1 when any of these fails; 2 for usage or file errors, including a missing, unreadable, oversized, unrecognised or malformed report, and a report with at least one entry none of which maps to a scanned test file."
     source: "BACKWARD_COMPATIBILITY.md (exit codes); issue #13 (E02-S01); .ai/specs/2026-12-12-link-tests-to-rules.md (Q3)"
     rationale: CI relies on the exit code; a zero while a rule has no test would let an unguarded promise merge.
     status: approved
@@ -178,11 +178,20 @@ rules:
     check: integration
     components: [packages/cli/src/link.ts, packages/cli/src/index.ts]
 
+  - id: INV-23
+    statement: "`invariantly check` reads a test-runner report only when it is named by `--report`, opens no path named inside a report, rejects a report that is larger than 64 MiB, of an unrecognised format, malformed, declares a document type, or has at least one entry none of which maps to a scanned test file, with exit 2, and without `--report` produces the same output and exit code as if report support did not exist (`--help` text excepted)."
+    source: "Issue #79; .ai/specs/2026-12-12-check-runner-report.md (phase 1)"
+    rationale: Runner reports provide optional execution evidence while keeping report paths and report contents inside the read-only CLI boundary.
+    status: proposed
+    check: integration
+    components: [packages/cli/src/check.ts, packages/cli/src/index.ts, packages/cli/src/report.ts]
+
 contract_paths:
   - invariants.yaml
   - schema/**
   - packages/cli/src/validate.ts
   - packages/cli/src/check.ts
+  - packages/cli/src/report.ts
   - packages/cli/src/git.ts
   - packages/cli/src/base.ts
   - packages/cli/src/doctor.ts

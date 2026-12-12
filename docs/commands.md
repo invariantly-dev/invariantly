@@ -4,6 +4,7 @@ Reference for every `invariantly` command in the current release. Run them with 
 
 - [`validate`](#validate-the-registry-validate)
 - [`check`](#check-that-every-rule-has-a-test-check)
+- [`check --report`](#check-execution-from-runner-reports-check---report)
 - [`check --base`](#report-a-contract-change-check---base)
 - [`doctor`](#check-that-the-claude-cli-starts-doctor)
 - [`analyze`](#preview-the-candidate-rules-an-agent-finds-analyze)
@@ -40,6 +41,30 @@ A test file the scanner cannot read, such as one with an unterminated string or 
 A passing `check` means every rule has an active marked or linked test, not that the test would catch a violation of the rule; verifying linked tests against planted violations is planned (see [Roadmap](../README.md#roadmap)).
 
 Exit codes: `0` valid registry and every rule linked, `1` invalid registry, a rule without an active test, an unknown marker or a broken registry link, `2` usage or file error. With `--json`, stdout carries one document: `schemaVersion` (`1`), the `validate` fields (`file`, `ok`, `ruleCount`, `problems`) plus `testFileCount`, `untested[]` (`id`, `path`, `skipped`), `unknownMarkers[]`, `links[]` (`id`, `file`, `line`, `test`, `active`, `via` — `marker` or `registry` —, `ref`), `linkProblems[]` (`code`, `id`, `path`, `test`) and `warnings[]` (`code`, `message`, `path`, `line?`). In `--json` mode warnings go into `warnings[]` and not to stderr. `validate --json` carries `schemaVersion` too.
+
+## Check execution from runner reports: `check --report`
+
+Run your test runner first, then pass the files it produced to `check`.
+
+```bash
+pnpm exec vitest run --reporter=json --outputFile=vitest.json
+npx @invariantly/cli check --report vitest.json --json
+
+pytest --junitxml=pytest.xml
+npx @invariantly/cli check --report pytest.xml
+```
+
+Pass every shard or job report of a family. `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and duplicate resolved paths are read once. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
+
+`--report-root <dir>` is repeatable and requires `--report`. Use a runner's absolute prefix (such as `/__w/repo/repo` or `C:\work\repo`) when its absolute paths start somewhere else, or a subdirectory of the registry's directory (such as `backend`) when it emits paths or pytest keys relative to that subdirectory. Roots match paths as strings. Each must be nonempty and contain no `..` segment.
+
+A passing or failing linked test counts as executed. A failing linked test produces a warning. A linked rule fails the check when every active guarding test is matchable and in scope, and none was executed. A matched JavaScript or Python file puts its entire family in scope. Reports of zero entries issue a warning without bringing a family into scope.
+
+- **Exit `0`** means the static check passed and there are no linked rules known to lack execution.
+- **Exit `1`** means the static check failed or a linked rule lacks execution.
+- **Exit `2`** covers usage or file errors, including any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file. File errors do not print a JSON document.
+
+`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`), `notExecuted[]` (`id`, `path`), and `ruleFacts[]` (`id`, `path`, `linked`, `executed`). `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
 
 ## Report a contract change: `check --base`
 
