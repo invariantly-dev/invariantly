@@ -1324,7 +1324,7 @@ describe("check is read-only and offline", () => {
 
   it("[INV-05] check.ts can only read: it imports no write, process or code-loading API", () => {
     const text = source("check.ts");
-    expect(imports(text).sort()).toEqual(["./validate.js", "node:fs/promises", "node:path", "yaml"]);
+    expect(imports(text).sort()).toEqual(["./report.js", "./validate.js", "node:fs/promises", "node:path", "yaml"]);
     expect(text).toMatch(/import \{ readdir, readFile \} from "node:fs\/promises";/);
     expect(text).not.toMatch(/\b(import\s*\(|require\s*\(|eval\s*\(|new Function)/);
   });
@@ -1342,7 +1342,7 @@ describe("check is read-only and offline", () => {
   it("[INV-06] the check command imports no network, process or AI module", () => {
     const allowed = new Set([
       "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
-      "./base.js", "./check.js", "./git.js", "./validate.js",
+      "./base.js", "./check.js", "./git.js", "./report.js", "./validate.js",
     ]);
     for (const name of ["base.ts", "check.ts", "git.ts", "index.ts", "validate.ts"]) {
       const text = source(name);
