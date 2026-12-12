@@ -62,7 +62,7 @@ The first exits `0`, the second `1` (`link-not-found`), so CI fails until the ru
 
 ## Try it without AI
 
-No agent needed. In an empty directory, save the rule above as `invariants.yaml` and the test as `test/orders.test.ts`, then:
+No agent needed; requires Node.js 22 or newer. In an empty directory, save the rule above as `invariants.yaml` and the test as `test/orders.test.ts`, then:
 
 1. `npx @invariantly/cli validate` passes.
 2. `npx @invariantly/cli check` passes.
@@ -71,7 +71,7 @@ No agent needed. In an empty directory, save the rule above as `invariants.yaml`
 
 ## Get started
 
-Requires Node.js 22 or newer. Steps 1 and 3 use the `claude` CLI you installed and signed in to yourself; `npx @invariantly/cli doctor` tells you whether it starts.
+Steps 1 and 3 use the `claude` CLI you installed and signed in to yourself; `npx @invariantly/cli doctor` tells you whether it starts.
 
 1. **Draft rules.** `npx @invariantly/cli propose` asks one agent, read-only, which promises your repository already makes and writes them to a draft, `invariants.proposed.yaml`. The agent misses rules; the draft is a starting point. [Reference](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#write-a-draft-registry-propose)
 2. **Review and approve by hand.** Edit the draft, add what the agent missed, set `status: approved` on the rules you accept, rename it to `invariants.yaml` (or move the approved rules into your existing one), then run `npx @invariantly/cli validate`. [Registry format](https://github.com/invariantly-dev/invariantly/blob/main/docs/format.md)
@@ -89,6 +89,15 @@ The agent commands `analyze`, `propose` and `link` run the `claude` CLI you inst
 
 A passing `check` means every rule has an active test linked by a marker or by its `tests` list. The scan is static: it reads test files as text and does not know every test-runner setting (for example a vitest `include` that excludes a file), so run your test suite too. It also does not prove that the test would catch a violation of the rule; running each linked test against a planted violation is on the roadmap. **A wrong link is worse than no link**: it makes a rule look guarded when it is not, so keep a link only if you agree that the test checks the promise.
 
+**Did the linked test actually run?** (since 0.0.8) In a project with Vitest installed, write a fresh report and pass it to `check`:
+
+```bash
+npx vitest run --reporter=json --outputFile=vitest.json
+npx @invariantly/cli check --report vitest.json
+```
+
+A linked rule whose tests are all missing from the report makes `check` exit `1`. A failing test still counts as executed, so keep the test job and `check` as two separate required checks. Pass only reports produced by the same run on the same commit: evidence from several reports is combined, and an old report can hide a test that no longer runs. pytest works through JUnit XML ([reference](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#check-execution-from-runner-reports-check---report)). The bundled GitHub Action still performs the static check only.
+
 ## Status
 
 **Early (0.0.x).** The current CLI version is 0.0.8. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
@@ -97,7 +106,7 @@ The idea comes from contracts in [Truss](https://github.com/finiteloop/truss): p
 
 ## What invariantly is not
 
-- **Not an end-to-end UI testing tool.** Tools such as e2e or Playwright check what a user can do through the interface. invariantly guards domain and code-level promises, and gates changes to them. You can use both.
+- **Not an end-to-end UI testing tool.** Tools such as e2e or Playwright check what a user can do through the interface. invariantly guards domain and code-level promises; a change to which promises the app makes is reported on the pull request for review (advisory). You can use both.
 - **Not a hosted service.** It runs on your machine and in your CI.
 
 ## Roadmap
