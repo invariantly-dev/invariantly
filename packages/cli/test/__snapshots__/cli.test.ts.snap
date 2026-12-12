@@ -557,7 +557,7 @@ exports[`invariantly CLI > check > [INV-08] exits 2 for a missing registry, an u
     "status": 2,
     "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
 
-invariantly 0.0.7
+invariantly 0.0.8
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -630,7 +630,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
 
-invariantly 0.0.7
+invariantly 0.0.8
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -708,7 +708,7 @@ exports[`invariantly CLI > check > [INV-08] exits 2 for a missing registry, an u
     "status": 2,
     "stderr": "Unknown command or extra arguments: check a.yaml b.yaml
 
-invariantly 0.0.7
+invariantly 0.0.8
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -781,7 +781,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown command or extra arguments: check a.yaml b.yaml
 
-invariantly 0.0.7
+invariantly 0.0.8
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)

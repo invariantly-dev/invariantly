@@ -139,7 +139,7 @@ npx @invariantly/cli check [file] [--json]
 
 ## Runner reports
 
-With `check --report`, the static scan determines which tests are linked to each rule. The reports supply a separate execution fact. The CLI compares report entries with the paths and identifiers already discovered by the scan. Comparison uses forward slashes, collapses repeated slashes, removes dot segments, and normalizes Unicode to NFC. Matching is case-sensitive and paths containing a parent segment are rejected. The registry directory and any explicit `--report-root` values define where paths can start.
+With `check --report` (since 0.0.8), the static scan determines which tests are linked to each rule. The reports supply a separate execution fact. The CLI compares report entries with the paths and identifiers already discovered by the scan. Comparison uses forward slashes, collapses repeated slashes, removes dot segments, and normalizes Unicode to NFC. Matching is case-sensitive and paths containing a parent segment are rejected. The registry directory and any explicit `--report-root` values define where paths can start.
 
 - **Vitest/Jest JSON.** The reporter's array of ancestor titles and its test title form the same ` > `-separated title used in test identifiers. A file record can establish scope even when it contains no assertions.
 - **JUnit XML.** Vitest-style `file` or `classname` paths and joined titles identify JavaScript tests. Pytest cases use a key built from the scanned file path, classes and function name. For xunit1 reports, the `file` attribute must independently identify the key's file. Either xunit family accepts parameter suffixes. One executed parameter is enough for the linked function.

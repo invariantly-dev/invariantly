@@ -44,6 +44,8 @@ Exit codes: `0` valid registry and every rule linked, `1` invalid registry, a ru
 
 ## Check execution from runner reports: `check --report`
 
+> **Since `@invariantly/cli@0.0.8`.** Earlier versions reject `--report` and `--report-root` as unknown options.
+
 Run your test runner first, then pass the files it produced to `check`.
 
 ```bash
