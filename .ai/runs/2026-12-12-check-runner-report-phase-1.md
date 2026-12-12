@@ -32,7 +32,7 @@ Ambiguous and unmapped entries can suppress execution evidence. Mapping must onl
 ### Phase 1: Reports and the executed fact
 
 - [x] 1.1 Characterize legacy check output — 96ca4e3
-- [ ] 1.2 Generate fixtures from real runners
+- [x] 1.2 Generate fixtures from real runners — b3e223a
 - [ ] 1.3 Parse reports and reject malformed input
 - [ ] 1.4 Match report entries to scanned tests
 - [ ] 1.5 Calculate scope, execution states, and rule facts
