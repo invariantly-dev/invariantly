@@ -1344,7 +1344,7 @@ describe("check is read-only and offline", () => {
       "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
       "./base.js", "./check.js", "./git.js", "./report.js", "./validate.js",
     ]);
-    for (const name of ["base.ts", "check.ts", "git.ts", "index.ts", "validate.ts"]) {
+    for (const name of ["base.ts", "check.ts", "git.ts", "index.ts", "report.ts", "validate.ts"]) {
       const text = source(name);
       for (const spec of imports(text)) expect(allowed, `${name} imports ${spec}`).toContain(spec);
       expect(text, name).not.toMatch(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/);

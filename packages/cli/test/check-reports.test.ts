@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkFile, indexJsTests, indexPytestTests, findTests, findPytestTests, matchRunnerReports, TestIndex } from "../src/check.js";
@@ -218,4 +218,58 @@ describe("check --report on the built CLI", () => {
     expect(invalid.status).toBe(1);
     expect(JSON.parse(invalid.stdout)).toMatchObject({ reports: [{ path: "empty.json" }], notExecuted: [], ruleFacts: [] });
   });
+});
+
+it("[INV-05] [INV-06] reads only the named report, registry, test files and configuration", () => {
+  const parent = mkdtempSync(join(tmpdir(), "invariantly-report-boundary-"));
+  directories.push(parent);
+  const { root, file } = project(["INV-101"], {
+    "a.test.ts": 'it("[INV-101] counts", () => { throw new Error("never execute"); });',
+    "pytest.ini": "[pytest]\n",
+  });
+  const external = join(parent, "outside.test.ts");
+  writeFileSync(external, 'it("[INV-101] counts", () => {});');
+  const report = join(parent, "runner.json");
+  writeFileSync(report, JSON.stringify({
+    testResults: [external, `../${root.split(/[\\/]/).at(-1)}/a.test.ts`, file, "a.test.ts"].map((name) => ({
+      name, assertionResults: [{ ancestorTitles: [], title: "[INV-101] counts", status: "passed" }],
+    })),
+  }));
+  const fsTrace = join(parent, "fs.jsonl");
+  const importTrace = join(parent, "imports.jsonl");
+  const fsPreload = fileURLToPath(new URL("./fixtures/fs-trace.mjs", import.meta.url));
+  const importPreload = fileURLToPath(new URL("./fixtures/import-trace.mjs", import.meta.url));
+  const run = spawnSync(process.execPath, [
+    "--import", fsPreload, "--import", importPreload, bin, "check", "--json", "--report", report,
+  ], {
+    cwd: root, encoding: "utf8", timeout: 10_000,
+    env: { ...process.env, PATH: "", INVARIANTLY_FS_TRACE: fsTrace, INVARIANTLY_IMPORT_TRACE: importTrace },
+  });
+  expect(run.status, run.stderr).toBe(0);
+  expect(JSON.parse(run.stdout).warnings).toMatchObject([
+    { code: "report-entries-unmatched", message: expect.stringContaining("6 unmatched") },
+  ]);
+  const trace = readFileSync(fsTrace, "utf8").trim().split("\n").map((line) => JSON.parse(line) as {
+    kind: string; path: string; flags?: number;
+  });
+  const imports = readFileSync(importTrace, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { url: string });
+  const expectedModules = new Set([importPreload]);
+  const distPrefix = dirname(bin) + "/";
+  const dependencyPrefix = fileURLToPath(new URL("../../../node_modules/", import.meta.url));
+  for (const { url } of imports) {
+    if (!url.startsWith("file:")) continue;
+    const module = fileURLToPath(url);
+    expect(module.startsWith(distPrefix) || module.startsWith(dependencyPrefix)).toBe(true);
+    expectedModules.add(module);
+  }
+  expect(new Set(trace.filter(({ path }) => path !== importTrace && !expectedModules.has(path)).map(({ path }) => path))).toEqual(new Set([
+    root, file, join(root, "a.test.ts"), join(root, "pytest.ini"), report,
+    resolve(dirname(bin), "../package.json"), resolve(dirname(bin), "../schema/invariants.v0.schema.json"),
+  ]));
+  expect(trace.every((entry) => ["read", "open", "stat"].includes(entry.kind))).toBe(true);
+  for (const { flags, path } of trace.filter((entry) => entry.kind === "open" && entry.path !== importTrace)) {
+    expect(flags! & 3, path).toBe(0);
+  }
+  expect(imports.some(({ url }) => url.endsWith("/dist/report.js"))).toBe(true);
+  expect(imports.every(({ url }) => !/^node:(net|http|https|http2|tls|dgram|dns)(\/|$)/.test(url))).toBe(true);
 });
