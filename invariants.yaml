@@ -182,7 +182,7 @@ rules:
     statement: "`invariantly check` reads a test-runner report only when it is named by `--report`, opens no path named inside a report, rejects a report that is larger than 64 MiB, of an unrecognised format, malformed, declares a document type, or has at least one entry none of which maps to a scanned test file, with exit 2, and without `--report` produces the same output and exit code as if report support did not exist (`--help` text excepted)."
     source: "Issue #79; .ai/specs/2026-12-12-check-runner-report.md (phase 1)"
     rationale: Runner reports provide optional execution evidence while keeping report paths and report contents inside the read-only CLI boundary.
-    status: proposed
+    status: approved
     check: integration
     components: [packages/cli/src/check.ts, packages/cli/src/index.ts, packages/cli/src/report.ts]
 
