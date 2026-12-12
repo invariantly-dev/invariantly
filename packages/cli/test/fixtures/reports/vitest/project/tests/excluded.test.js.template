@@ -1,0 +1,5 @@
+import { expect, test } from "vitest";
+
+test("[INV-108] is excluded by include", () => {
+  expect(true).toBe(true);
+});
