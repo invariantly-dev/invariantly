@@ -1,0 +1,58 @@
+// Scanner corpus for the phase 4 characterization test (`each.test.ts`). Never run: it is read as text.
+import { describe, expect, it, test } from "vitest";
+
+it("[INV-01] plain literal", () => {});
+it.each([[1, 2]])("[INV-01] adds %i and %i", (a, b) => {});
+it.each`a | b
+  ${1} | ${2}`("[INV-02] table $a + $b", () => {});
+test.for([1, 2])("[INV-02] for %d", () => {});
+test.concurrent.each([1])("[INV-03] concurrent %s", () => {});
+it.skip.each([1])("[INV-03] skipped each %s", () => {});
+it.each([1]).skip("odd chain %s", () => {});
+it.todo("[INV-04] todo");
+it("[INV-04] no body");
+it.skipIf(true)("[INV-05] literal skip", () => {});
+it.runIf(process.env.CI)("[INV-05] runtime condition", () => {});
+test(`[INV-06] template ${name}`, () => {});
+test(`[INV-06] plain backtick`, () => {});
+it(title, () => {});
+it("escaped \n title", () => {});
+
+describe("outer [INV-07]", () => {
+  it("inner literal", () => {});
+  it.each(["a", "b"])("inner %s", () => {});
+  describe.each([{ name: "x" }])("nested $name", ({ name }) => {
+    it("deep literal", () => {});
+    it.for([1])("deep for %#", () => {});
+    describe("deeper", () => {
+      test("deepest", () => {});
+    });
+  });
+  describe.skip("skipped suite", () => {
+    it.each([1])("in skipped %s", () => {});
+  });
+  describe(dynamicTitle, () => {
+    it("under dynamic", () => {});
+    it.each([1])("under dynamic each %s", () => {});
+  });
+});
+
+describe.for([1, 2])("suite for %i", (n) => {
+  it("[INV-08] in suite for", () => {});
+  it.each([[1]])("%s", () => {});
+});
+
+xdescribe("x suite", () => {
+  it.each([1])("in x %s", () => {});
+});
+xit("x test", () => {});
+fit.each([1])("fit each %s", () => {});
+fdescribe.each([1])("fdescribe each %s", () => {
+  it("in fdescribe", () => {});
+});
+suite.each([1])("suite alias %s", () => {
+  test.each([1])("test alias %% literal percent %s", () => {});
+});
+obj.it.each([1])("not a test %s", () => {});
+it.each([1])("regex .*+?^${}()|[]\\ chars %s", () => {});
+it.extend({}).each([1])("extended %s", () => {});

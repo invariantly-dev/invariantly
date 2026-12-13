@@ -1,0 +1,543 @@
+{
+  "tests": [
+    {
+      "kind": "test",
+      "name": "[INV-01] plain literal",
+      "line": 4,
+      "active": true,
+      "ownMarkers": [
+        "INV-01"
+      ],
+      "markers": [
+        "INV-01"
+      ],
+      "titles": [
+        "[INV-01] plain literal"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "[INV-01] adds %i and %i",
+      "line": 5,
+      "active": true,
+      "ownMarkers": [
+        "INV-01"
+      ],
+      "markers": [
+        "INV-01"
+      ],
+      "titles": [
+        "[INV-01] adds %i and %i"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "[INV-02] for %d",
+      "line": 8,
+      "active": true,
+      "ownMarkers": [
+        "INV-02"
+      ],
+      "markers": [
+        "INV-02"
+      ],
+      "titles": [
+        "[INV-02] for %d"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "[INV-03] concurrent %s",
+      "line": 9,
+      "active": true,
+      "ownMarkers": [
+        "INV-03"
+      ],
+      "markers": [
+        "INV-03"
+      ],
+      "titles": [
+        "[INV-03] concurrent %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "[INV-03] skipped each %s",
+      "line": 10,
+      "active": false,
+      "ownMarkers": [
+        "INV-03"
+      ],
+      "markers": [
+        "INV-03"
+      ],
+      "titles": [
+        "[INV-03] skipped each %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "odd chain %s",
+      "line": 11,
+      "active": false,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "odd chain %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "[INV-04] todo",
+      "line": 12,
+      "active": false,
+      "ownMarkers": [
+        "INV-04"
+      ],
+      "markers": [
+        "INV-04"
+      ],
+      "titles": [
+        "[INV-04] todo"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "[INV-04] no body",
+      "line": 13,
+      "active": false,
+      "ownMarkers": [
+        "INV-04"
+      ],
+      "markers": [
+        "INV-04"
+      ],
+      "titles": [
+        "[INV-04] no body"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "[INV-05] literal skip",
+      "line": 14,
+      "active": false,
+      "ownMarkers": [
+        "INV-05"
+      ],
+      "markers": [
+        "INV-05"
+      ],
+      "titles": [
+        "[INV-05] literal skip"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "[INV-05] runtime condition",
+      "line": 15,
+      "active": true,
+      "ownMarkers": [
+        "INV-05"
+      ],
+      "markers": [
+        "INV-05"
+      ],
+      "titles": [
+        "[INV-05] runtime condition"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "[INV-06] template ${…}",
+      "line": 16,
+      "active": true,
+      "ownMarkers": [
+        "INV-06"
+      ],
+      "markers": [
+        "INV-06"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "[INV-06] plain backtick",
+      "line": 17,
+      "active": true,
+      "ownMarkers": [
+        "INV-06"
+      ],
+      "markers": [
+        "INV-06"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "",
+      "line": 18,
+      "active": true,
+      "ownMarkers": [],
+      "markers": []
+    },
+    {
+      "kind": "test",
+      "name": "escaped n title",
+      "line": 19,
+      "active": true,
+      "ownMarkers": [],
+      "markers": []
+    },
+    {
+      "kind": "suite",
+      "name": "outer [INV-07]",
+      "line": 21,
+      "active": true,
+      "ownMarkers": [
+        "INV-07"
+      ],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "inner literal",
+      "line": 22,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "inner literal"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "inner %s",
+      "line": 23,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "inner %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "nested $name",
+      "line": 24,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "nested $name"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "deep literal",
+      "line": 25,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "nested $name",
+        "deep literal"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "deep for %#",
+      "line": 26,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "nested $name",
+        "deep for %#"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "deeper",
+      "line": 27,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "nested $name",
+        "deeper"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "deepest",
+      "line": 28,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "nested $name",
+        "deeper",
+        "deepest"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "skipped suite",
+      "line": 31,
+      "active": false,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "skipped suite"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "in skipped %s",
+      "line": 32,
+      "active": false,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "titles": [
+        "outer [INV-07]",
+        "skipped suite",
+        "in skipped %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "",
+      "line": 34,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "under dynamic",
+      "line": 35,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "under dynamic each %s",
+      "line": 36,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [
+        "INV-07"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "suite for %i",
+      "line": 40,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "suite for %i"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "[INV-08] in suite for",
+      "line": 41,
+      "active": true,
+      "ownMarkers": [
+        "INV-08"
+      ],
+      "markers": [
+        "INV-08"
+      ],
+      "titles": [
+        "suite for %i",
+        "[INV-08] in suite for"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "%s",
+      "line": 42,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "suite for %i",
+        "%s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "x suite",
+      "line": 45,
+      "active": false,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "x suite"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "in x %s",
+      "line": 46,
+      "active": false,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "x suite",
+        "in x %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "x test",
+      "line": 48,
+      "active": false,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "x test"
+      ]
+    },
+    {
+      "kind": "test",
+      "name": "fit each %s",
+      "line": 49,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "fit each %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "fdescribe each %s",
+      "line": 50,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "fdescribe each %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "in fdescribe",
+      "line": 51,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "fdescribe each %s",
+        "in fdescribe"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "suite",
+      "name": "suite alias %s",
+      "line": 53,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "suite alias %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "test alias %% literal percent %s",
+      "line": 54,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "suite alias %s",
+        "test alias %% literal percent %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "regex .*+?^${}()|[]\\ chars %s",
+      "line": 57,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "regex .*+?^${}()|[]\\ chars %s"
+      ],
+      "parameterized": true
+    },
+    {
+      "kind": "test",
+      "name": "extended %s",
+      "line": 58,
+      "active": true,
+      "ownMarkers": [],
+      "markers": [],
+      "titles": [
+        "extended %s"
+      ],
+      "parameterized": true
+    }
+  ]
+}

@@ -4,7 +4,11 @@ import { open, stat } from "node:fs/promises";
 export const REPORT_LIMIT = 64 * 1024 * 1024;
 export type ReportStatus = "passed" | "failed" | "skipped" | "error";
 export type ReportEntry =
-  | { kind: "json"; file: string; title?: string; status?: ReportStatus }
+  | {
+    kind: "json"; file: string; title?: string; status?: ReportStatus;
+    /** `ancestorTitles` and `title`, separately: the joined `title` cannot tell a ` > ` inside a title from a level. */
+    titles?: string[];
+  }
   | { kind: "junit"; file?: string; classname: string; title: string; status: ReportStatus };
 
 export interface RunnerReport {
@@ -95,7 +99,7 @@ function parseJson(source: string, fail: Fail): ReportEntry[] {
         return fail(`${location}.assertionResults[${assertionIndex}]: expected ancestorTitles strings, title and status`);
       }
       entries.push({
-        kind: "json", file: name, title: [...ancestorTitles, title].join(" > "),
+        kind: "json", file: name, title: [...ancestorTitles, title].join(" > "), titles: [...ancestorTitles, title],
         status: status === "passed" || status === "failed" ? status : "skipped",
       });
     }

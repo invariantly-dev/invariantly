@@ -104,10 +104,12 @@ async function examine(file: string, inputs: string[], roots: string[] = [primar
 }
 
 describe("runner execution facts", () => {
-  it("[INV-07] reports runtime skips and absent files, counts failed tests, and leaves expanded titles unknown", async () => {
+  it("[INV-07] reports runtime skips and absent files, counts failed tests, and matches expanded .each titles (phase 4)", async () => {
     const { file } = project(vitestIds, vitestFiles);
     const result = await examine(file, ["vitest/full.json"]);
-    expect(result.ruleFacts?.map((rule) => rule.executed)).toEqual(["yes", "yes", null, null, "no", "no", "unknown", "no"]);
+    expect(result.ruleFacts?.map((rule) => rule.executed)).toEqual(["yes", "yes", null, null, "no", "no", "yes", "no"]);
+    // The real vitest report names `[INV-107] doubles 1` and `… doubles 2`; the scan knows `[INV-107] doubles %i`.
+    expect(result.links.find((link) => link.id === "INV-107")?.execution).toBe("passed");
     expect(result.notExecuted?.map(({ id }) => id)).toEqual(["INV-105", "INV-106", "INV-108"]);
     expect(result.links.find((link) => link.id === "INV-106")?.execution).toBe("skipped");
     expect(result.links.find((link) => link.id === "INV-108")?.execution).toBe("absent");
@@ -224,8 +226,9 @@ describe("check --report on the built CLI", () => {
     expect(human.status).toBe(1);
     expect(human.stderr).toContain("5 problem(s)");
     expect(human.stderr).toMatch(/INV-108: linked but not executed: .*absent from reports/);
-    // Amendment A2: the INV-107 test has an expanded (.each) title, so no report entry can match it.
-    expect(human.stderr).toMatch(/^Executed: .*\n1 linked test could not be matched to a report entry\n/m);
+    // Amendment A2: since phase 4 the INV-107 `.each` test matches its expanded titles, so no unmatchable line.
+    expect(human.stderr).toMatch(/^Executed: 3 of 6 linked rules; 3 not executed; 0 not covered by a report/m);
+    expect(human.stderr).not.toMatch(/could not be matched/);
     const json = cli(root, ...flags, "--json");
     expect(json.status).toBe(1);
     expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, notExecuted: [
@@ -416,7 +419,7 @@ describe.each(["Vitest JSON", "pytest JUnit"] as const)("%s source-skip evidence
   });
 });
 
-it("[INV-07] leaves a reported Vitest .each title without placeholders unmatchable", () => {
+it("[INV-07] attributes the entries of a Vitest .each title without placeholders (phase 4: same title for every case)", () => {
   const title = "[INV-101] same title for every case";
   const name = "guard.test.js";
   const { root } = project(["INV-101"], { [name]: `it.each([1, 2])("${title}", () => {});\n` });
@@ -426,7 +429,7 @@ it("[INV-07] leaves a reported Vitest .each title without placeholders unmatchab
   const run = cli(root, "--report", "report.json", "--json");
   expect(run.status, run.stderr).toBe(0);
   const result = JSON.parse(run.stdout);
-  expect(result.links).toMatchObject([{ active: true, execution: "unmatchable" }]);
-  expect(result.ruleFacts).toMatchObject([{ linked: true, executed: "unknown" }]);
+  expect(result.links).toMatchObject([{ active: true, execution: "passed" }]);
+  expect(result.ruleFacts).toMatchObject([{ linked: true, executed: "yes" }]);
   expect(result.notExecuted).toEqual([]);
 });
