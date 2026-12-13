@@ -4,7 +4,16 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Added
+
+- **The GitHub Action takes runner reports** (spec `.ai/specs/2026-12-12-check-runner-report.md`, phase 3; issue [#79](https://github.com/invariantly-dev/invariantly/issues/79)). New optional inputs `reports` and `report-roots`: newline-separated paths, blank lines and surrounding spaces ignored, no glob expansion, passed to `check` as one `--report` / `--report-root` per line, and only through `env:`. The job-result mapping is unchanged (exit `1` and `2` fail the job); with `reports`, a linked rule not executed fails it (exit `1`), and a missing, malformed or unmapped report is exit `2`. The job summary gains an *Execution (from N reports)* section: each report with its format, entries and matched count, the executed-rules line, the rules linked but not executed with their tests, and failed or conflicting linked tests as notes. Without `reports`, the summary is unchanged except for one line, `Execution not checked (no reports input).` An Action ref older than this release does not know the input: GitHub warns and ignores it. Rule INV-10 is re-worded, with a maintainer's approval, to say that inputs reach the CLI only through `env:` and that a linked rule not executed (with `reports`) or a report error fails the job. `docs/github-action.md` shows a two-job example (report uploaded and downloaded as an artifact of the same run) and a same-job example with `if: ${{ !cancelled() }}`.
+- **`check --report` warns about conflicting results** (amendment A1, owner-approved 2026-12-13). When the reports contain both a passed and a failed (or JUnit `<error>`) entry for the same linked test, the link stays `passed` and a new `report-test-conflict` warning names the test and the reports that disagree. The exit code is unchanged; `warnings[].code` is an open enum.
+- **`check --report` states how many linked tests could not be matched** (amendment A2, owner-approved 2026-12-13). After the `Executed:` line, the human output adds, for example, `45 linked tests could not be matched to a report entry` when any active link's execution is `unmatchable` (an `.each` / `.for` title, a non-literal title, an ambiguous match). The Action summary shows the same line, computed from `links[].execution`. No new exit code, no new `--json` field.
+
 ### Changed
+
+- `docs/commands.md`, `docs/format.md` and `docs/github-action.md` say to pass only reports produced by the same workflow run on the same commit, because evidence is combined across reports and a stale report can hide a test that no longer runs (amendment A3).
+- This repository's CI writes a Vitest JSON report to `$RUNNER_TEMP` and passes it to `pnpm run check` and to its own Action step (dogfooding). Node 22 and 24 unchanged; no AI.
 
 - README "What a green check means" shows how to pass a fresh Vitest report to `check --report` and what a report does and does not prove; "Requires Node.js 22 or newer" now comes before the first command; the "not an end-to-end UI testing tool" bullet says a change to which promises the app makes is reported on the pull request for review (advisory) instead of "gates changes". No behaviour change.
 

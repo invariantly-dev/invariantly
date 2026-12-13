@@ -24,14 +24,19 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      # Dogfooding `check --report`: vitest also writes a JSON report outside the work tree, per run.
+      - name: Test (and write a vitest JSON report to $RUNNER_TEMP)
+        run: pnpm --filter @invariantly/cli test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest-report.json"
       - name: Validate invariantly's own registry
         run: pnpm run validate
-      - name: Check every rule has an active test
-        run: pnpm run check
+      - name: Check every rule has an active test that ran
+        run: pnpm run check --report "$RUNNER_TEMP/vitest-report.json"
       # Dogfooding: this repository's own Action, from the PR's checkout. No token, no secret, no AI.
       # It installs its own pinned CLI, so it also runs (and writes its job summary) when an
       # earlier step failed, e.g. `pnpm run check` after a PR drops a rule's only test.
       - name: invariantly check Action (this repo, uses ./)
         if: ${{ !cancelled() && github.event_name == 'pull_request' && matrix.node == 24 }}
         uses: ./
+        with:
+          # The report from the test step of this run and this commit (same-run reports only).
+          reports: ${{ runner.temp }}/vitest-report.json
