@@ -433,3 +433,105 @@ it("[INV-07] attributes the entries of a Vitest .each title without placeholders
   expect(result.ruleFacts).toMatchObject([{ linked: true, executed: "yes" }]);
   expect(result.notExecuted).toEqual([]);
 });
+
+// ---------------------------------------------------------------------------
+// External review of 0.0.10: a test registered by an imported helper shares a literal test's title. The reports in
+// `fixtures/reports/vitest/surplus/` are verbatim vitest 5.1.2 output (see its GENERATED.md).
+
+const surplusFixtures = join(fixtures, "vitest/surplus/project");
+const surplusRoot = "/tmp/invariantly-vitest-surplus-fixtures/project";
+const surplusFiles = Object.fromEntries(
+  ["helpers.js", "orders.test.js", "control.test.js", "twins.test.js", "same.test.js", "retry.test.js", "repeats.test.js", "projects.test.js"]
+    .map((name) => [`tests/${name}`, readFileSync(join(surplusFixtures, "tests", name + ".template"), "utf8")]),
+);
+
+/** A project holding every surplus template, with one rule per link (`INV-01`, `INV-02`, …). */
+function surplusProject(links: string[]): { file: string; root: string } {
+  const root = mkdtempSync(join(tmpdir(), "invariantly-surplus-"));
+  directories.push(root);
+  const file = join(root, "invariants.yaml");
+  writeFileSync(file, "version: 0\nrules:\n" + links.map((link, i) =>
+    `  - id: INV-${String(i + 1).padStart(2, "0")}\n    statement: An order is refunded once.\n    source: Example\n    rationale: Prevents double refunds.\n`
+    + `    tests:\n      - ${JSON.stringify(link)}\n`).join(""));
+  for (const [pathname, content] of Object.entries(surplusFiles)) {
+    mkdirSync(dirname(join(root, pathname)), { recursive: true });
+    writeFileSync(join(root, pathname), content);
+  }
+  return { file, root };
+}
+
+async function examineSurplus(links: string[], input: string) {
+  const { file } = surplusProject(links);
+  const report = await readReport(join(fixtures, "vitest/surplus", input));
+  return checkFile(file, schema, { runnerReports: { reports: [report], roots: [surplusRoot] } });
+}
+
+const reportFile = (input: string, name: string): string => (input.endsWith(".json") ? `${surplusRoot}/${name}` : name);
+
+describe("surplus report entries (external review of 0.0.10)", () => {
+  it.each(["files.json", "files.xml"])("[INV-07] [INV-08] the reproduction: a skipped literal test and a helper's passing twin leave the link unmatchable, exit 0 (%s)", (input) => {
+    const { root } = surplusProject(["tests/orders.test.js::refund 1"]);
+    const report = join(fixtures, "vitest/surplus", input);
+    const run = cli(root, "--report", report, "--report-root", surplusRoot, "--json");
+    expect(run.status, run.stderr).toBe(0);
+    const result = JSON.parse(run.stdout);
+    expect(result.ok).toBe(true);
+    expect(result.links).toMatchObject([{ id: "INV-01", file: "tests/orders.test.js", line: 5, test: "refund 1", via: "registry", execution: "unmatchable" }]);
+    expect(result.ruleFacts).toEqual([{ id: "INV-01", path: "/rules/0", linked: true, executed: "unknown" }]);
+    expect(result.notExecuted).toEqual([]);
+    const surplus = (warning: { code: string; message: string }) => warning.code === "report-entry-ambiguous" && warning.message.includes("orders.test.js");
+    expect(result.warnings.filter(surplus).map((warning: { message: string }) => warning.message)).toEqual([
+      `${report}: ambiguous report entry "${reportFile(input, "tests/orders.test.js")}" :: "refund 1" (more report entries than scanned tests for this title: `
+      + "2 entries, 1 declaration at tests/orders.test.js:5; a test registered outside the file, for example by an imported helper, may share the title)",
+    ]);
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: "report-test-unmatchable", message: "INV-01: linked test cannot be matched to report entries: tests/orders.test.js::refund 1",
+    }));
+    // The human output names the collision once.
+    const human = cli(root, "--report", report, "--report-root", surplusRoot);
+    expect(human.status, human.stderr).toBe(0);
+    expect(human.stderr.split("\n").filter((line) => line.includes("orders.test.js") && line.includes("ambiguous report entry"))).toHaveLength(1);
+  });
+
+  it.each(["files.json", "files.xml"])("[INV-07] [INV-08] control: with it(\"smoke\") instead of the helper, the link is skipped, the rule not executed, exit 1 (%s)", (input) => {
+    const { root } = surplusProject(["tests/control.test.js::refund 1"]);
+    const run = cli(root, "--report", join(fixtures, "vitest/surplus", input), "--report-root", surplusRoot, "--json");
+    expect(run.status, run.stderr).toBe(1);
+    const result = JSON.parse(run.stdout);
+    expect(result.links).toMatchObject([{ execution: "skipped" }]);
+    expect(result.ruleFacts).toEqual([{ id: "INV-01", path: "/rules/0", linked: true, executed: "no" }]);
+    expect(result.notExecuted).toEqual([{ id: "INV-01", path: "/rules/0" }]);
+    expect(result.warnings.filter((warning: { message: string }) => warning.message.includes("control.test.js"))).toEqual([]);
+  });
+
+  it.each(["files.json", "files.xml"])("[INV-07] keeps the evidence of a surplus group whose entries all passed (%s)", async (input) => {
+    const result = await examineSurplus(["tests/twins.test.js::refund 1"], input);
+    expect(result.links).toMatchObject([{ execution: "passed" }]);
+    expect(result.ruleFacts).toMatchObject([{ executed: "yes" }]);
+    expect(result.warnings.filter(({ message }) => message.includes("twins.test.js"))).toEqual([]);
+  });
+
+  it.each(["files.json", "files.xml"])("[INV-07] leaves two scanned declarations with the same title ambiguous as before, with one warning (%s)", async (input) => {
+    const result = await examineSurplus(["tests/twins.test.js::refund 1"], input);
+    const report = join(fixtures, "vitest/surplus", input);
+    expect(result.warnings.filter(({ message }) => message.includes("same.test.js"))).toEqual([{
+      code: "report-entry-ambiguous", path: report,
+      message: `${report}: ambiguous report entry "${reportFile(input, "tests/same.test.js")}" :: "refund 1" (2 entries)`,
+    }]);
+  });
+
+  it.each(["files.json", "files.xml"])("[INV-07] retry and repeats give one entry per test, never a surplus group (%s)", async (input) => {
+    const result = await examineSurplus(["tests/retry.test.js::passes on the second attempt", "tests/repeats.test.js::runs three times"], input);
+    expect(result.links.map((link) => link.execution)).toEqual(["passed", "passed"]);
+    expect(result.ruleFacts?.map((rule) => rule.executed)).toEqual(["yes", "yes"]);
+    expect(result.warnings.filter(({ message }) => /retry|repeats/.test(message))).toEqual([]);
+  });
+
+  it.each(["projects.json", "projects.xml"])("[INV-07] the same file run in two projects is two file records: a test skipped in one and run in the other passes (%s)", async (input) => {
+    const result = await examineSurplus(["tests/projects.test.js::runs in one project", "tests/projects.test.js::runs in both projects"], input);
+    expect(result.reports).toMatchObject([{ ambiguous: 0 }]);
+    expect(result.links.map((link) => link.execution)).toEqual(["passed", "passed"]);
+    expect(result.ruleFacts?.map((rule) => rule.executed)).toEqual(["yes", "yes"]);
+    expect(result.warnings.filter(({ code }) => code === "report-entry-ambiguous")).toEqual([]);
+  });
+});

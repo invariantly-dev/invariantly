@@ -1,0 +1,4 @@
+import { it } from "vitest";
+
+it("runs three times", { repeats: 2 }, () => {});
+it.skip("skipped with repeats", { repeats: 2 }, () => {});

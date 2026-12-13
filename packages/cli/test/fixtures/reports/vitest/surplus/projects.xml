@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="4" failures="0" errors="0" time="0.00230943">
+    <testsuite name="tests/projects.test.js" timestamp="2026-12-13T16:11:35.545Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.00111109">
+        <testcase classname="tests/projects.test.js" name="runs in one project" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/projects.test.js" name="runs in both projects" time="0.000615004">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/projects.test.js" timestamp="2026-12-13T16:11:35.546Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="0" time="0.00119834">
+        <testcase classname="tests/projects.test.js" name="runs in one project" time="0.00053667">
+        </testcase>
+        <testcase classname="tests/projects.test.js" name="runs in both projects" time="0.000113167">
+        </testcase>
+    </testsuite>
+</testsuites>

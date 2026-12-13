@@ -573,9 +573,9 @@ describe("execution of a literal test next to a template that renders its title 
     expect(result.ok).toBe(true);
     // The JSON report's file record counts as a matched entry too.
     expect(result.reports).toMatchObject([{ path: report, matched: report.endsWith(".json") ? 2 : 1, ambiguous: 2 }]);
-    const message = `${report}: ambiguous report entry "${FILE}" :: "refund 1" (could be any of ${FILE}:3, ${FILE}:4)`;
+    // One warning for the collision, with the number of entries (external review of 0.0.10, fix 2).
+    const message = `${report}: ambiguous report entry "${FILE}" :: "refund 1" (2 entries; could be any of ${FILE}:3, ${FILE}:4)`;
     expect(result.warnings.map(({ code, message }) => ({ code, message }))).toEqual([
-      { code: "report-entry-ambiguous", message },
       { code: "report-entry-ambiguous", message },
       { code: "report-test-unmatchable", message: `INV-01: linked test cannot be matched to report entries: ${FILE}::refund 1` },
     ]);
@@ -589,6 +589,52 @@ describe("execution of a literal test next to a template that renders its title 
     expect(result.notExecuted).toEqual([{ id: "INV-01", path: "/rules/0" }]);
     expect(result.ok).toBe(false);
     expect(result.warnings.map(({ code }) => code)).toEqual([]);
+  });
+});
+
+describe("report warnings (external review of 0.0.10)", () => {
+  it.each(["json", "junit"] as const)("[INV-07] names the first five unmatched entries, escaped and cut, and counts the rest (%s)", (format) => {
+    const long = "y".repeat(300);
+    const { warnings } = attribute('it("adds 1", () => {});', [
+      [["one \u0007 bell"]], [["two \u009b csi \u202e rlo"]], [["three \"quoted\""]], [[long]], [["five"]], [["six"]], [["seven"]],
+    ], format);
+    expect(warnings).toEqual([{
+      code: "report-entries-unmatched", path: "report",
+      message: `report: 7 unmatched report entries: "${FILE}" :: "one \\u0007 bell", "${FILE}" :: "two \\u009b csi \\u202e rlo", `
+        + `"${FILE}" :: "three \\"quoted\\"", "${FILE}" :: "${"y".repeat(160)}…", "${FILE}" :: "five" and 2 more`,
+    }]);
+  });
+
+  it("[INV-07] names an unmatched entry without more", () => {
+    const { warnings } = attribute('it("adds 1", () => {});', [[["other"]]]);
+    expect(warnings.map(({ message }) => message)).toEqual([`report: 1 unmatched report entries: "${FILE}" :: "other"`]);
+  });
+
+  const surplus = (statuses: ReportStatus[], records: number[], format: "json" | "junit" = "json") => {
+    const index = new TestIndex();
+    const scan = scanTests('it.skipIf(off)("refund 1", () => {});');
+    indexJsTests(index, FILE, scan.tests, scan);
+    const warnings: Warning[] = [];
+    const entries = statuses.map((status, i): ReportEntry => format === "json"
+      ? { kind: "json", file: FILE, title: "refund 1", titles: ["refund 1"], status, record: records[i]! }
+      : { kind: "junit", classname: FILE, title: "refund 1", status, record: records[i]! });
+    const result = matchRunnerReports([{ path: "report", format: format === "json" ? "vitest-json" : "junit", entries }],
+      "/repo", [], index, [FILE], [], (warning) => warnings.push(warning));
+    return { states: [...result.states.values()], ambiguous: result.ambiguous.size, warnings: warnings.map(({ code }) => code) };
+  };
+
+  it.each(["json", "junit"] as const)("[INV-07] makes a mixed surplus group of one file record ambiguous, never one spread over two records (%s)", (format) => {
+    expect(surplus(["skipped", "passed"], [0, 0], format)).toEqual({ states: [], ambiguous: 1, warnings: ["report-entry-ambiguous"] });
+    expect(surplus(["skipped", "failed"], [0, 0], format)).toEqual({ states: [], ambiguous: 1, warnings: ["report-entry-ambiguous"] });
+    expect(surplus(["skipped", "passed"], [0, 1], format)).toEqual({ states: ["passed"], ambiguous: 0, warnings: [] });
+    // Every entry ran: the evidence stays. Every entry skipped: it stays skipped.
+    expect(surplus(["passed", "failed"], [0, 0], format)).toEqual({ states: ["passed"], ambiguous: 0, warnings: [] });
+    expect(surplus(["skipped", "skipped"], [0, 0], format)).toEqual({ states: ["skipped"], ambiguous: 0, warnings: [] });
+  });
+
+  it("[INV-07] counts a JUnit <error> as executed in a surplus group", () => {
+    expect(surplus(["passed", "error"], [0, 0], "junit")).toEqual({ states: ["passed"], ambiguous: 0, warnings: [] });
+    expect(surplus(["skipped", "error"], [0, 0], "junit")).toEqual({ states: [], ambiguous: 1, warnings: ["report-entry-ambiguous"] });
   });
 });
 

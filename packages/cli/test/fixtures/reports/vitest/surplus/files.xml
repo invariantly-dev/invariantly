@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="12" failures="0" errors="0" time="0.008854556">
+    <testsuite name="tests/control.test.js" timestamp="2026-12-13T16:11:35.142Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.001069007">
+        <testcase classname="tests/control.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/control.test.js" name="smoke" time="0.000556462">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/orders.test.js" timestamp="2026-12-13T16:11:35.142Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.001095257">
+        <testcase classname="tests/orders.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/orders.test.js" name="refund 1" time="0.000539878">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/repeats.test.js" timestamp="2026-12-13T16:11:35.143Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.001132716">
+        <testcase classname="tests/repeats.test.js" name="runs three times" time="0.000665879">
+        </testcase>
+        <testcase classname="tests/repeats.test.js" name="skipped with repeats" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/retry.test.js" timestamp="2026-12-13T16:11:35.143Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.003515772">
+        <testcase classname="tests/retry.test.js" name="passes on the second attempt" time="0.003023143">
+        </testcase>
+        <testcase classname="tests/retry.test.js" name="skipped with retry" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/same.test.js" timestamp="2026-12-13T16:11:35.143Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.00105159">
+        <testcase classname="tests/same.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/same.test.js" name="refund 1" time="0.000552753">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/twins.test.js" timestamp="2026-12-13T16:11:35.144Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="0" time="0.000990214">
+        <testcase classname="tests/twins.test.js" name="refund 1" time="0.00046842">
+        </testcase>
+        <testcase classname="tests/twins.test.js" name="refund 1" time="0.000044626">
+        </testcase>
+    </testsuite>
+</testsuites>

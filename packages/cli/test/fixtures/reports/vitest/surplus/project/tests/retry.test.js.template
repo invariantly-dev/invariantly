@@ -1,0 +1,8 @@
+import { it, expect } from "vitest";
+
+let attempts = 0;
+it("passes on the second attempt", { retry: 2 }, () => {
+  attempts++;
+  expect(attempts).toBe(2);
+});
+it.skip("skipped with retry", { retry: 2 }, () => {});
