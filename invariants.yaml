@@ -88,7 +88,7 @@ rules:
     rationale: "A tool that touched agent credentials could leak a user's subscription session or breach the provider's terms; this boundary must hold for every agent command, starting with doctor."
     status: approved
     check: integration
-    components: [packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts]
+    components: [packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts]
   # INV-12 to INV-16 guard the claude runner (issue #69, E03-S02-T01; .ai/specs/2026-12-11-claude-runner.md);
   # added with their [INV-NN] tests in the runner implementation PR, with INV-11's runner.ts component;
   # a maintainer approves them there.
@@ -98,7 +98,7 @@ rules:
     rationale: "Agent runs in CI would use a personal provider session on shared infrastructure and put an AI call into the CI path."
     status: approved
     check: integration
-    components: [packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts]
+    components: [packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts]
   - id: INV-13
     statement: "The agent runner writes no file, starts the agent with read-only tools only (no shell, file-writing, web or MCP tools, no repository-controlled CLI settings), and treats its output as data that is schema-validated and never executed."
     source: "Issue #69; #68 AC3–AC5; product brief R04, D14"
@@ -119,7 +119,7 @@ rules:
     rationale: "D31 lets the runner start the user's CLI only on the condition that invariantly does not promote subscription use."
     status: approved
     check: example
-    components: [README.md, packages/cli/src/runner.ts, packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts]
+    components: [README.md, packages/cli/src/runner.ts, packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts]
   - id: INV-16
     statement: "The agent runner maps every outcome to exit 0 (candidates produced), 1 (the agent ran but its output is empty, invalid or used a refused tool) or 2 (usage or environment error, including a timeout), stops an agent at its timeout, and prints only its own failure messages, never the agent's text."
     source: "Issue #69; #66 owner answers of 2026-12-10; #68 AC7, #70 AC7"
@@ -205,6 +205,24 @@ rules:
     check: integration
     components: [packages/cli/src/apply.ts, packages/cli/src/merge.ts, packages/cli/src/index.ts]
 
+  # INV-26 and INV-27 guard init (.ai/specs/2026-12-13-init.md, "invariantly init"; PR 2 of its
+  # phasing). Added with their [INV-NN] tests in the init implementation PR, with init.ts in
+  # contract_paths and in the components of INV-11, INV-12 and INV-15; a maintainer approves them there.
+  - id: INV-26
+    statement: "`invariantly init` creates no file but `invariants.yaml` at the work-tree root and, while it runs, one temporary file `.invariants.yaml.init.tmp` beside it. It creates `invariants.yaml` only when nothing exists at that path before the first agent starts and at the moment of writing, and only from a registry that passed validation in which no rule is `approved`. It replaces `invariants.yaml` at most once, by renaming its temporary file over it, only with a validated registry that adds to the rules it wrote in the same run nothing but `tests` entries each naming one existing, active test found by invariantly's own scan, and only while that file is still the one it wrote, byte for byte. It changes no other file, deletes no file except its own temporary file and an `invariants.yaml` it created in the same run when writing it failed, creates no draft file, and never opens a path named in an agent's output."
+    source: ".ai/specs/2026-12-13-init.md (invariantly init, Q3–Q5); product brief R10, D33"
+    rationale: "init is the one place where agent output reaches the registry without a review step in between; it is allowed only because no registry existed, so it must never overwrite a user's file, never mark a rule approved, and never add a link invariantly did not verify."
+    status: approved
+    check: integration
+    components: [packages/cli/src/init.ts, packages/cli/src/merge.ts, packages/cli/src/check.ts, packages/cli/src/index.ts]
+  - id: INV-27
+    statement: "`invariantly init` exits 0 only after writing `invariants.yaml` (also when rules have no test, and with the rules only, with a warning, when a step after the first write failed), 1 when the first agent ran but its output was empty, invalid or used a refused tool, no candidate was left, or the rules failed validation (nothing written), and 2 for a usage, environment, file or registry error, including anything at `invariants.yaml` before the run (nothing written); on failure it prints nothing to stdout."
+    source: ".ai/specs/2026-12-13-init.md (invariantly init: exit codes, Q4)"
+    rationale: "Scripts and people branch on these codes; a zero without a written registry, a non-zero after a registry was written, or a mixed stdout on failure would misreport what is now on disk."
+    status: approved
+    check: integration
+    components: [packages/cli/src/init.ts, packages/cli/src/index.ts]
+
 contract_paths:
   - invariants.yaml
   - schema/**
@@ -220,5 +238,6 @@ contract_paths:
   - packages/cli/src/link.ts
   - packages/cli/src/apply.ts
   - packages/cli/src/merge.ts
+  - packages/cli/src/init.ts
   - action.yml
   - action/**
