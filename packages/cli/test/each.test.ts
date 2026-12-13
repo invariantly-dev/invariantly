@@ -329,12 +329,45 @@ describe("attributing report entries to .each tests", () => {
     ["a parenthesised callee", '(it)("adds 1", () => {});'],
     ["a comma expression", '(0, it)("adds 1", () => {});'],
     ["a computed member", 'it["only"]("adds 1", () => {});'],
-    ["an imported helper", 'import { shared } from "./shared.js";\nshared();'],
-    ["an imported fixture", 'import { myTest } from "./fixtures.js";\nmyTest("adds 1", () => {});'],
   ])("[INV-07] attributes nothing when a test registered through %s could have produced the entry", (_label, other) => {
     const source = other + '\nit.skipIf(env).each([1])("adds %i", () => {});';
     expect(attribute(source, [[["adds 1"]]]).states).toEqual({});
     expect(attribute(source, [[["adds 1"]]], "junit").states).toEqual({});
+  });
+
+  it.each([
+    ["an imported helper", 'import { shared } from "./shared.js";\nshared();'],
+    ["an imported fixture", 'import { myTest } from "./fixtures.js";\nmyTest("returns 1", () => {});'],
+  ])("[INV-07] keeps a template without literal text unmatchable in a file with %s", (_label, other) => {
+    for (const [template, entry] of [["%s", ["returns 1"]], ["$name", ["returns 1"]], ["[%i]", ["[1]"]]] as const) {
+      const source = other + `\nit.each([{ name: "a" }])("${template}", () => {});`;
+      expect(attribute(source, [[[...entry]]]).states).toEqual({});
+      expect(attribute(source, [[[...entry]]], "junit").states).toEqual({});
+    }
+    // A level the template relies on is literal-free even under a literal suite title.
+    const nested = other + '\ndescribe("x", () => { it.each([1])("%s", () => {}); });';
+    expect(attribute(nested, [[["x", "1"]]]).states).toEqual({});
+    // So is a describe.each level with only a placeholder, above a literal test title.
+    const suite = other + '\ndescribe.each([1])("%s", () => { it("returns", () => {}); });';
+    expect(attribute(suite, [[["1", "returns"]]]).states).toEqual({});
+  });
+
+  it.each([
+    ["an imported helper", 'import { shared } from "./shared.js";\nshared();'],
+    ["an imported fixture", 'import { myTest } from "./fixtures.js";\nmyTest("returns 1", () => {});'],
+  ])("[INV-07] still attributes a template with literal text in a file with %s (documented limit)", (_label, other) => {
+    const source = other + '\nit.each([1])("returns %i", () => {});';
+    expect(attribute(source, [[["returns 1"]]]).states).toEqual({ "returns %i": "passed" });
+    expect(attribute(source, [[["returns 1"]]], "junit").states).toEqual({ "returns %i": "passed" });
+  });
+
+  it("[INV-07] does not read a TypeScript object type with a test key as a destructured rename", () => {
+    const source = 'const pick = (link: { test: string }) => link.test;\nit.each([1])("adds %i", () => {});';
+    expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
+  });
+
+  it("[INV-07] attributes a template without literal text when the file calls no imported function", () => {
+    expect(attribute('it.each([1])("%s", () => {});', [[["1"]]]).states).toEqual({ "%s": "passed" });
   });
 
   it("[INV-07] ignores imports from the runner and Node built-ins, and imported calls inside a test body", () => {

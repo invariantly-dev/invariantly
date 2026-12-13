@@ -149,6 +149,11 @@ export interface HiddenTest {
   /** The enclosing levels and one unknown level for the call itself. */
   levels: TitleLevel[];
   floating?: true;
+  /**
+   * A call of a function imported from another module (not the runner, not a Node built-in) outside a test body:
+   * it may register tests the scan cannot see. It blocks only templates without literal text (see `matchTemplate`).
+   */
+  imported?: true;
 }
 
 /** One level of a test's title chain. */
@@ -404,6 +409,13 @@ export class TestIndex {
   private readonly byRef = new Map<string, IndexedTest[]>();
   /** Per file, the vitest tests whose title the runner may expand or the scan cannot read (phase 4, Q10). */
   private readonly patterns = new Map<string, PatternTest[]>();
+  /** Files that call an imported, non-built-in function outside a test body. */
+  private readonly importedCalls = new Set<string>();
+
+  /** Records that `file` calls a function from another module that may register tests the scan cannot see. */
+  markImportedCall(file: string): void {
+    this.importedCalls.add(file.normalize("NFC"));
+  }
 
   /**
    * Records, for `matchTemplate`, a vitest test created by (or inside) `.each` / `.for`, one with a title the scan
@@ -438,7 +450,12 @@ export class TestIndex {
       ? matchesLevels(p.floating ? words.slice(Math.max(0, words.length - levels.length)) : words, levels, 0)
       : matchesPattern(whole, joined, 0) || (p.floating === true && matchesPattern(whole, floatingPattern(joined), 0));
     const fits = list.filter((p) => fit(p, p.liberal, p.joined, parts, text) || fit(p, p.rawLiberal, p.rawJoined, rawParts, title));
-    if (candidates.length === 1 && fits.length === 1 && fits[0] === candidates[0]) return { test: candidates[0]!.test, ambiguous: [] };
+    if (candidates.length === 1 && fits.length === 1 && fits[0] === candidates[0]) {
+      // A test an imported helper registers is invisible. A template with literal text can take its entry only when
+      // it fits, as an identical literal title can (a documented limit); one without literal text fits every title.
+      if (candidates[0]!.literalFree && this.importedCalls.has(file.normalize("NFC"))) return { ambiguous: [] };
+      return { test: candidates[0]!.test, ambiguous: [] };
+    }
     return { ambiguous: [...new Set([...candidates, ...fits].flatMap((p) => (p.test ? [p.test] : [])))] };
   }
 
@@ -478,7 +495,10 @@ export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], 
     const unknown = t.levels.some((level) => level.title === undefined);
     if (t.kind === "test" && !t.notTest && (t.parameterized || unknown || t.floating)) index.addPattern(rel, t.levels, indexed, t.floating === true);
   }
-  for (const h of hidden) index.addPattern(rel, h.levels, undefined, true);
+  for (const h of hidden) {
+    if (h.imported) index.markImportedCall(rel);
+    else index.addPattern(rel, h.levels, undefined, true);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -515,6 +535,8 @@ interface PatternTest {
   rawJoined: TitlePattern;
   /** May run under outer suites the scan does not see: its reported chain may have extra outer levels. */
   floating?: true;
+  /** A template level whose literal text has no letter or digit (`%s`, `$name`, `[%i]`): it fits nearly any title. */
+  literalFree?: true;
 }
 
 /** `joined` after any ` > `-ended prefix: the chain of a floating test under suites the scan does not see. */
@@ -549,6 +571,8 @@ function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, f
     rawLiberal,
     rawJoined: joinLevels(rawLiberal),
     ...(floating ? { floating: true as const } : {}),
+    ...(levels.some((l) => l.each && l.title !== undefined && !/[\p{L}\p{N}]/u.test(compileTemplate(l.title, true).join("")))
+      ? { literalFree: true as const } : {}),
   };
 }
 
@@ -1055,8 +1079,8 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
   // being collected may register tests the scan cannot see (a shared helper, a fixture).
   const imported = new Set<string>();
   let importedCalled = false;
-  const hide = (line: number): void => {
-    hidden.push({ line, levels: [{}], floating: true });
+  const hide = (line: number, imported = false): void => {
+    hidden.push({ line, levels: [{}], floating: true, ...(imported ? { imported: true as const } : {}) });
   };
 
   for (let k = 0; k < tokens.length; k++) {
@@ -1105,7 +1129,7 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
       const next = tokens[k + 1]?.value;
       if (next === "(" || next === "." || (top.suite && (next === ")" || next === ","))) {
         importedCalled = true;
-        hide(tok.line);
+        hide(tok.line, true);
       }
     }
 
@@ -1121,7 +1145,7 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
       const next = tokens[k + 1]?.value;
       const previous = tokens[k - 1]?.value;
       if ((next === "?" && tokens[k + 2]?.value === ".") || next === "[" || (next === ")" && tokens[k + 2]?.value === "(") ||
-          (next === ":" && tokens[k + 2]?.type === "id" && (previous === "{" || previous === ","))) {
+          (next === ":" && tokens[k + 2]?.type === "id" && (previous === "{" || previous === ",") && !typeLiteral(tokens, k))) {
         hide(tok.line);
       }
     }
@@ -1199,6 +1223,25 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
     });
   }
   return { found, hidden };
+}
+
+/**
+ * True when the `{` that encloses the token at `k` follows a `:`, a `<` or an `|` / `&`: a TypeScript object type
+ * such as `(link: { test: string })`, not a destructuring pattern `const { test: t } = v`.
+ */
+function typeLiteral(tokens: Token[], k: number): boolean {
+  let depth = 0;
+  for (let i = k - 1; i >= 0 && i > k - 200; i--) {
+    const value = tokens[i]!.type === "punct" ? tokens[i]!.value : "";
+    if (value === "}" || value === ")" || value === "]") depth++;
+    else if (value === "(" || value === "[") depth--;
+    else if (value === "{") {
+      if (depth === 0) return [":", "<", "|", "&"].includes(tokens[i - 1]?.value ?? "");
+      depth--;
+    }
+    if (depth < 0) return false;
+  }
+  return false;
 }
 
 /**
