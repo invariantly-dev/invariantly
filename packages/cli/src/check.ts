@@ -122,10 +122,11 @@ export interface FoundTest {
    */
   floating?: true;
   /**
-   * Not a test call after all: the chain uses a name outside vitest's test API and the first argument is not a
-   * string (`test.ref.slice(0, n)` on a variable named `test`). Such a call never competes for report entries.
+   * Called through a fixed runner name (`test`, `it`, …) that the file, which imports from the runner, does not
+   * import: an ordinary identifier under rule A (`test.ref.slice(0)` on a local `test`), not a runner call. Such a
+   * call never competes for report entries.
    */
-  notTest?: true;
+  outsideRunner?: true;
 }
 
 /** Modifiers of vitest's (and jest's) `test` / `describe` API. */
@@ -143,18 +144,6 @@ const NODE_BUILTINS = new Set([
 /** Modules a test file imports the runner's API from. */
 const RUNNER_MODULES = new Set(["vitest", "@jest/globals"]);
 
-/** A test call the scan cannot read (a tagged-template `.each` table): only where it is, never what it is called. */
-export interface HiddenTest {
-  line: number;
-  /** The enclosing levels and one unknown level for the call itself. */
-  levels: TitleLevel[];
-  floating?: true;
-  /**
-   * A call of a function imported from another module (not the runner, not a Node built-in) outside a test body:
-   * it may register tests the scan cannot see. It blocks only templates without literal text (see `matchTemplate`).
-   */
-  imported?: true;
-}
 
 /** One level of a test's title chain. */
 export interface TitleLevel {
@@ -274,7 +263,7 @@ export async function checkRegistryText(
       faulted.add(rel);
       continue;
     }
-    indexJsTests(index, rel, scan.tests, scan.hidden);
+    indexJsTests(index, rel, scan.tests, scan);
     for (const t of scan.tests) {
       const ref = jsTestRef(rel, t);
       if (t.kind !== "test") continue;
@@ -409,17 +398,20 @@ export class TestIndex {
   private readonly byRef = new Map<string, IndexedTest[]>();
   /** Per file, the vitest tests whose title the runner may expand or the scan cannot read (phase 4, Q10). */
   private readonly patterns = new Map<string, PatternTest[]>();
-  /** Files that call an imported, non-built-in function outside a test body. */
-  private readonly importedCalls = new Set<string>();
+  /** Files where the runner's API escapes direct calls (rules A and B): no template there takes an entry. */
+  private readonly blocked = new Set<string>();
+  /** Files that import a module other than the runner and Node's built-ins (rule C). */
+  private readonly external = new Set<string>();
 
-  /** Records that `file` calls a function from another module that may register tests the scan cannot see. */
-  markImportedCall(file: string): void {
-    this.importedCalls.add(file.normalize("NFC"));
+  /** Records what `runnerUse` found for `file`. */
+  markRunnerUse(file: string, use: Pick<JsScan, "blocked" | "external">): void {
+    if (use.blocked) this.blocked.add(file.normalize("NFC"));
+    if (use.external) this.external.add(file.normalize("NFC"));
   }
 
   /**
    * Records, for `matchTemplate`, a vitest test created by (or inside) `.each` / `.for`, one with a title the scan
-   * cannot read, one that may run under suites the scan does not see (`floating`), or a hidden test call. `test`
+   * cannot read, one that may run under suites the scan does not see (`floating`). `test`
    * is set for an indexed test; only a parameterised, non-floating one with every title known can be attributed.
    */
   addPattern(file: string, levels: readonly TitleLevel[], test?: IndexedTest, floating = false): void {
@@ -436,6 +428,7 @@ export class TestIndex {
    * test whose title the scan cannot read; then nothing is attributed. Literal titles are matched before this.
    */
   matchTemplate(file: string, title: string, segments?: readonly string[]): { test?: IndexedTest; ambiguous: IndexedTest[] } {
+    if (this.blocked.has(file.normalize("NFC"))) return { ambiguous: [] };
     const list = this.patterns.get(file.normalize("NFC")) ?? [];
     const text = title.normalize("NFC");
     const rawParts = segments ?? title.split(TITLE_SEPARATOR);
@@ -451,9 +444,9 @@ export class TestIndex {
       : matchesPattern(whole, joined, 0) || (p.floating === true && matchesPattern(whole, floatingPattern(joined), 0));
     const fits = list.filter((p) => fit(p, p.liberal, p.joined, parts, text) || fit(p, p.rawLiberal, p.rawJoined, rawParts, title));
     if (candidates.length === 1 && fits.length === 1 && fits[0] === candidates[0]) {
-      // A test an imported helper registers is invisible. A template with literal text can take its entry only when
-      // it fits, as an identical literal title can (a documented limit); one without literal text fits every title.
-      if (candidates[0]!.literalFree && this.importedCalls.has(file.normalize("NFC"))) return { ambiguous: [] };
+      // A test another module registers is invisible. A template with literal text can take its entry only when it
+      // fits, as an identical literal title can (a documented limit); one without literal text fits every title.
+      if (candidates[0]!.literalFree && this.external.has(file.normalize("NFC"))) return { ambiguous: [] };
       return { test: candidates[0]!.test, ambiguous: [] };
     }
     return { ambiguous: [...new Set([...candidates, ...fits].flatMap((p) => (p.test ? [p.test] : [])))] };
@@ -485,7 +478,7 @@ export class TestIndex {
  * Adds every test and suite of a vitest file whose titles are literal to the index, and records every test
  * whose title chain holds a template or a non-literal title for report matching.
  */
-export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], hidden: readonly HiddenTest[] = []): void {
+export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], use: Pick<JsScan, "blocked" | "external"> = {}): void {
   for (const t of tests) {
     const ref = jsTestRef(rel, t);
     const indexed: IndexedTest | undefined = ref === undefined
@@ -493,12 +486,9 @@ export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], 
       : { kind: t.kind, file: rel, line: t.line, test: t.name, active: t.active, ref, conditional: false, ...(t.parameterized ? { parameterized: true } : {}) };
     if (indexed) index.add(indexed);
     const unknown = t.levels.some((level) => level.title === undefined);
-    if (t.kind === "test" && !t.notTest && (t.parameterized || unknown || t.floating)) index.addPattern(rel, t.levels, indexed, t.floating === true);
+    if (t.kind === "test" && !t.outsideRunner && (t.parameterized || unknown || t.floating)) index.addPattern(rel, t.levels, indexed, t.floating === true);
   }
-  for (const h of hidden) {
-    if (h.imported) index.markImportedCall(rel);
-    else index.addPattern(rel, h.levels, undefined, true);
-  }
+  index.markRunnerUse(rel, use);
 }
 
 // ---------------------------------------------------------------------------
@@ -1048,20 +1038,171 @@ export interface JsScan {
   tests: FoundTest[];
   /** The first lexical fault; when set, the file supplies no coverage. */
   fault?: LexicalFault;
-  /** Test calls found but not read (phase 4): they can produce report entries no scanned test accounts for. */
-  hidden?: HiddenTest[];
+  /**
+   * Phase 4: the first place where the runner's API escapes direct calls (rules A and B in `docs/format.md`):
+   * tests may be registered in ways the scan cannot see, so no template in the file is attributed an entry.
+   */
+  blocked?: { line: number; reason: string };
+  /** Phase 4: the first import of a module other than the runner and Node's built-ins (rule C). */
+  external?: { line: number; module: string };
 }
 
 /** Scans a vitest/jest test file: its tests and suites, and the first lexical fault, if any. */
 export function scanTests(source: string, options: ScanOptions = {}): JsScan {
   const { tokens, fault } = tokenize(source, options.jsx === true);
-  const { found, hidden } = testsIn(tokens);
-  return { tests: found, fault, ...(hidden.length ? { hidden } : {}) };
+  const { blocked, external, names } = runnerUse(tokens);
+  const callees: string[] = [];
+  const tests = testsIn(tokens, callees);
+  if (names) tests.forEach((t, i) => {
+    if (!names.has(callees[i]!)) t.outsideRunner = true;
+  });
+  return { tests, fault, ...(blocked ? { blocked } : {}), ...(external ? { external } : {}) };
 }
 
-function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } {
+/**
+ * Phase 4 (`.each` templates): whether the runner's API is used only in ways the scan reads. A template may take a
+ * report entry only when no test the scan cannot see could have produced it, so:
+ * - A. a runner binding may appear only as
+ *   the callee of a direct call or of a modifier chain call with plain argument lists; any other occurrence (a
+ *   value in an object, array, argument, assignment or return, `typeof`, an element access, a spread, an optional
+ *   call, a parenthesised or comma callee, `.call` / `.apply` / `.bind`, `test.extend`, a property outside the test
+ *   API), an alias of a test or suite function, and a namespace or default import of the runner block the file.
+ *   The runner bindings are the local names the file imports from the runner's modules; a file with no such import
+ *   (globals mode) uses the fixed names `it`, `test`, `describe`, `suite` and their aliases. No scope is tracked:
+ *   a local that shadows an imported runner name still blocks, and an un-imported global used as a value in a file
+ *   that imports other runner names is not seen (a documented limit);
+ * - B. a dynamic import or a CommonJS require whose argument is not a string literal naming another module, `import.meta.vitest`,
+ *   and `globalThis` / `global` / `window` access to a runner name (or the global object used as a value) block the file;
+ * - C. `external` is the first import of a module other than the runner and Node's built-ins, even for side effects.
+ */
+function runnerUse(tokens: Token[]): Pick<JsScan, "blocked" | "external"> & { names?: ReadonlySet<string> } {
+  let blocked: JsScan["blocked"];
+  let external: JsScan["external"];
+  const block = (tok: Token, reason: string): void => {
+    blocked ??= { line: tok.line, reason };
+  };
+  const isBuiltin = (module: string): boolean => module.startsWith("node:") || NODE_BUILTINS.has(module.split("/")[0]!);
+  const importOf = (tok: Token, module: string): void => {
+    if (RUNNER_MODULES.has(module)) return;
+    if (!isBuiltin(module)) external ??= { line: tok.line, module };
+  };
+  const globals = new Set<string>([...SUITES, ...TESTS, ...ALWAYS_SKIPPED]);
+  // Local runner bindings from static imports, and which of them are test or suite functions.
+  const imported = new Set<string>();
+  const importedApi = new Set<string>();
+  let importsRunner = false;
+  const skip = new Set<number>(); // tokens of import statements
+
+  for (let k = 0; k < tokens.length; k++) {
+    const tok = tokens[k]!;
+    if (tok.type !== "id" || tokens[k - 1]?.value === ".") continue;
+    const next = tokens[k + 1];
+    if ((tok.value === "import" || tok.value === "require") && next?.value === "(") {
+      const arg = tokens[k + 2];
+      if (arg?.type === "str" && arg.quoted === true && tokens[k + 3]?.value === ")") {
+        if (RUNNER_MODULES.has(arg.value)) block(tok, `dynamic ${tok.value} of ${arg.value}`);
+        else importOf(tok, arg.value);
+      } else {
+        block(tok, `dynamic ${tok.value} with a computed module`);
+      }
+      continue;
+    }
+    if (tok.value === "import" && next?.value === ".") {
+      if (tokens[k + 2]?.value === "meta" && tokens[k + 3]?.value === "." && tokens[k + 4]?.value === "vitest") block(tok, "import.meta.vitest");
+      continue;
+    }
+    if (tok.value === "import" || (tok.value === "export" && tokens.slice(k + 1, k + 40).some((t, i, a) => t.value === "from" && a[i + 1]?.type === "str"))) {
+      // Static imports and re-exports: default, named (with `as`), namespace, and side-effect only.
+      let j = k + 1;
+      const typeOnly = tokens[j]?.value === "type" && (tokens[j + 1]?.type === "id" || tokens[j + 1]?.value === "{" || tokens[j + 1]?.value === "*")
+        && tokens[j + 1]?.value !== "from";
+      const specifiers: { imported: string; local: string }[] = [];
+      let namespace = false;
+      let defaultImport = false;
+      let braces = false;
+      for (; j < tokens.length && tokens[j]!.type !== "str"; j++) {
+        skip.add(j);
+        const t = tokens[j]!;
+        if (t.value === "from" && t.type === "id" && tokens[j + 1]?.type === "str") continue;
+        if (t.value === "{") braces = true;
+        else if (t.value === "}") braces = false;
+        else if (t.value === "*") namespace = true;
+        else if (t.type === "id" && t.value !== "as" && t.value !== "type" && tokens[j - 1]?.value !== "as" && t.value !== "from") {
+          if (tokens[j - 1]?.value === "type" && braces) continue; // { type X }
+          const local = tokens[j + 1]?.value === "as" ? tokens[j + 2]?.value ?? t.value : t.value;
+          if (braces) specifiers.push({ imported: t.value, local });
+          else if (!namespace && tok.value === "import") defaultImport = true;
+        }
+        if (t.value === ";") break;
+      }
+      const module = tokens[j]?.type === "str" ? tokens[j]!.value : "";
+      skip.add(j);
+      if (typeOnly || !module) continue;
+      if (RUNNER_MODULES.has(module) && tok.value === "import") {
+        importsRunner = true;
+        // `v.it(…)` and `t(…)` for `test as t` register tests the scan does not read.
+        if (namespace || defaultImport) block(tok, `namespace or default import of ${module}`);
+        for (const { imported: name, local } of specifiers) {
+          if (globals.has(name) && local !== name) block(tok, `${name} imported as ${local}`);
+          imported.add(local);
+          if (globals.has(name)) importedApi.add(local);
+        }
+      } else {
+        importOf(tok, module);
+      }
+      continue;
+    }
+  }
+
+  const runner = importsRunner ? imported : globals;
+  const runnerApi = importsRunner ? importedApi : globals;
+  for (let k = 0; k < tokens.length; k++) {
+    const tok = tokens[k]!;
+    if (tok.type !== "id" || skip.has(k)) continue;
+    const previous = tokens[k - 1]?.value;
+    const next = tokens[k + 1]?.value;
+    if (["globalThis", "global", "window"].includes(tok.value) && previous !== ".") {
+      // `globalThis.it`, `globalThis["it"]`, and the global object as a value (`const { it } = globalThis`).
+      if (next !== "." || globals.has(tokens[k + 2]?.value ?? "") || runner.has(tokens[k + 2]?.value ?? "")) {
+        block(tok, `${tok.value} access to the runner`);
+      }
+      continue;
+    }
+    if (!runner.has(tok.value) || previous === ".") continue;
+    // An object key (`{ test: 1 }`, a type literal), not the binding.
+    if (next === ":" && (previous === "{" || previous === "," || previous === ";")) continue;
+    const api = runnerApi.has(tok.value);
+    let j = k + 1;
+    let called = false;
+    let reason: string | undefined;
+    while (j < tokens.length) {
+      const t = tokens[j]!;
+      if (t.value === "." && tokens[j + 1]?.type === "id") {
+        const modifier = tokens[j + 1]!.value;
+        if (INVOKE.has(modifier)) reason = `${tok.value}.${modifier}`;
+        else if (api && !TEST_API.has(modifier)) reason = `${tok.value}.${modifier}`;
+        else if (api && modifier === "extend") reason = `${tok.value}.extend`;
+        j += 2;
+      } else if (t.value === "(") {
+        if (tokens[j + 1]?.value === "." && tokens[j + 2]?.value === "." && tokens[j + 3]?.value === ".") reason ??= `${tok.value}(...spread)`;
+        called = true;
+        const end = matchingParen(tokens, j);
+        if (end < 0) break;
+        j = end + 1;
+        // Only `.each(…)(…)`-style chains continue; anything else is the call's result.
+        if (!(tokens[j]?.value === "(" || (tokens[j]?.value === "." && api))) break;
+      } else {
+        break;
+      }
+    }
+    if (reason) block(tok, reason);
+    else if (!called) block(tok, `${tok.value} used as a value${next ? ` before "${next}"` : ""}`);
+  }
+  return { ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(importsRunner ? { names: imported } : {}) };
+}
+
+function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
   const found: FoundTest[] = [];
-  const hidden: HiddenTest[] = [];
   type Frame = {
     close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true; levels: TitleLevel[];
     /** Opened by a test or suite call (its argument list). */
@@ -1075,13 +1216,6 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
   };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [], levels: [] }];
   const pending = new Map<number, Omit<Frame, "close" | "call" | "arrow">>();
-  // Local names imported from modules other than the runner and Node's built-ins: a call to one while tests are
-  // being collected may register tests the scan cannot see (a shared helper, a fixture).
-  const imported = new Set<string>();
-  let importedCalled = false;
-  const hide = (line: number, imported = false): void => {
-    hidden.push({ line, levels: [{}], floating: true, ...(imported ? { imported: true as const } : {}) });
-  };
 
   for (let k = 0; k < tokens.length; k++) {
     const tok = tokens[k]!;
@@ -1107,56 +1241,9 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
       continue;
     }
 
-    if (tok.type === "id" && tok.value === "import" && stack.length === 1 && tokens[k + 1]?.value !== "(" && tokens[k + 1]?.value !== ".") {
-      // import a, { b, c as d }, * as e from "module"
-      const names: string[] = [];
-      let namespace = false;
-      let j = k + 1;
-      for (; j < tokens.length && !(tokens[j]!.type === "id" && tokens[j]!.value === "from") && tokens[j]!.type !== "str"; j++) {
-        const t = tokens[j]!;
-        if (t.value === "*") namespace = true;
-        if (t.type === "id" && !["as", "type", "typeof"].includes(t.value) && tokens[j + 1]?.value !== "as") names.push(t.value);
-      }
-      const module = tokens[j]?.type === "str" ? tokens[j]!.value : tokens[j + 1]?.type === "str" ? tokens[j + 1]!.value : "";
-      if (RUNNER_MODULES.has(module)) {
-        if (namespace) hide(tok.line); // v.it(…), v.test(…): every runner call goes through a name the scan does not read
-      } else if (!module.startsWith("node:") && !NODE_BUILTINS.has(module.split("/")[0]!)) {
-        for (const name of names) imported.add(name);
-      }
-      continue;
-    }
-    if (tok.type === "id" && imported.has(tok.value) && tokens[k - 1]?.value !== "." && !top.inTest && !importedCalled) {
-      const next = tokens[k + 1]?.value;
-      if (next === "(" || next === "." || (top.suite && (next === ")" || next === ","))) {
-        importedCalled = true;
-        hide(tok.line, true);
-      }
-    }
-
     const base = tok.value;
     if (tok.type !== "id" || !(SUITES.has(base) || TESTS.has(base) || ALWAYS_SKIPPED.has(base))) continue;
-    if (tokens[k - 1]?.value === ".") {
-      // obj.it(…) is not a test call, but `const t = v.test` makes one the scan cannot read.
-      if (tokens[k - 2]?.type === "id" && tokens[k - 3]?.value === "=" && tokens[k + 1]?.value !== "(") hide(tok.line);
-      continue;
-    }
-    {
-      // Indirect calls the scan does not read: it?.(…), it["only"](…), (it)(…), (0, it)(…), { test: t } = v.
-      const next = tokens[k + 1]?.value;
-      const previous = tokens[k - 1]?.value;
-      if ((next === "?" && tokens[k + 2]?.value === ".") || next === "[" || (next === ")" && tokens[k + 2]?.value === "(") ||
-          (next === ":" && tokens[k + 2]?.type === "id" && (previous === "{" || previous === ",") && !typeLiteral(tokens, k))) {
-        hide(tok.line);
-      }
-    }
-    if (tokens[k + 1]?.type === "id" && tokens[k + 1]!.value === "as") {
-      // `import { test as check }`: tests called through the alias are invisible; they could be anywhere.
-      hidden.push({ line: tok.line, levels: [{}], floating: true });
-      continue;
-    }
-    // `const t = test`, `const myTest = test.extend({…})`: tests called through the new name are invisible too.
-    const aliased = tokens[k - 1]?.value === "=" && tokens[k - 2]?.value !== "=" && tokens[k - 2]?.value !== "!";
-
+    if (tokens[k - 1]?.value === ".") continue; // obj.it(…) is not a test call
     // Follow the call chain: it.skip(…), test.each([…])(…), describe.skipIf(x)(…).
     const modifiers: string[] = [];
     let conditionSkips = false;
@@ -1183,17 +1270,9 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
         break;
       }
     }
-    if (aliased || modifiers.includes("extend")) hidden.push({ line: tok.line, levels: [{}], floating: true });
     // An arrow function's expression body (`(c) => it(c.name, …)`, `(ok) => ok ? it(…) : null`) floats like a helper's block.
     const floating = top.floating || top.arrow ? { floating: true as const } : {};
-    if (call < 0) {
-      // `it.each\`table\`(…)`: a tagged-template table the scan does not read. Its entries must still compete.
-      const t = tokens[j];
-      if (t?.type === "str" && t.quoted !== true && (modifiers.includes("each") || modifiers.includes("for"))) {
-        hidden.push({ line: tok.line, levels: [...top.levels, {}], ...floating });
-      }
-      continue;
-    }
+    if (call < 0) continue;
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
@@ -1213,36 +1292,16 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
     // The title is known only when the literal is the whole first argument (not `"adds " + n`).
     const whole = nameTok?.quoted === true && (tokens[call + 2]?.value === "," || tokens[call + 2]?.value === ")");
     const levels = [...top.levels, { ...(whole ? { title: name } : {}), ...each }];
-    // `test.call(null, …)`, `.apply`, `.bind` still register a test (with a title the scan cannot read).
-    const notTest = nameTok?.type !== "str" && modifiers.some((m) => !TEST_API.has(m)) && !modifiers.some((m) => INVOKE.has(m))
-      ? { notTest: true as const } : {};
-    found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized, ...each, levels, ...floating, ...notTest });
+    found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized, ...each, levels, ...floating });
+    callees.push(base);
     pending.set(call, {
       active, markers, titles, ...parameterized, levels, ...floating,
       ...(isSuite ? { suite: true as const } : {}), ...(!isSuite || top.inTest ? { inTest: true as const } : {}),
     });
   }
-  return { found, hidden };
+  return found;
 }
 
-/**
- * True when the `{` that encloses the token at `k` follows a `:`, a `<` or an `|` / `&`: a TypeScript object type
- * such as `(link: { test: string })`, not a destructuring pattern `const { test: t } = v`.
- */
-function typeLiteral(tokens: Token[], k: number): boolean {
-  let depth = 0;
-  for (let i = k - 1; i >= 0 && i > k - 200; i--) {
-    const value = tokens[i]!.type === "punct" ? tokens[i]!.value : "";
-    if (value === "}" || value === ")" || value === "]") depth++;
-    else if (value === "(" || value === "[") depth--;
-    else if (value === "{") {
-      if (depth === 0) return [":", "<", "|", "&"].includes(tokens[i - 1]?.value ?? "");
-      depth--;
-    }
-    if (depth < 0) return false;
-  }
-  return false;
-}
 
 /**
  * True for `.skipIf(true)` and `.runIf(false)`: the modifier `name` called with the single bare literal `arg`.

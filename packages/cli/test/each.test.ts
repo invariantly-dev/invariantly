@@ -17,9 +17,9 @@ describe("scanner: .each / .for", () => {
   const corpus = readFileSync(join(fixtures, "scan-corpus.ts.template"), "utf8");
   const before = JSON.parse(readFileSync(join(fixtures, "scan-corpus.before.json"), "utf8")) as unknown;
   const withoutPhase4 = (value: unknown): unknown =>
-    JSON.parse(JSON.stringify(value, (key, field: unknown) => (["each", "levels", "floating", "hidden", "notTest"].includes(key) ? undefined : field)));
+    JSON.parse(JSON.stringify(value, (key, field: unknown) => (["each", "levels", "floating", "outsideRunner", "blocked", "external"].includes(key) ? undefined : field)));
 
-  it.each([false, true])("[INV-07] changes no scan result but the new each, levels, floating, notTest and hidden fields (jsx: %s)", (jsx) => {
+  it.each([false, true])("[INV-07] changes no scan result but the new each, levels, floating, outsideRunner, blocked and external fields (jsx: %s)", (jsx) => {
     // scan-corpus.before.json is the scanner's output on the corpus before phase 4, written by the 0.0.8 code.
     expect(withoutPhase4(scanTests(corpus, { jsx }))).toEqual(before);
   });
@@ -107,7 +107,7 @@ const FILE = "a.test.ts";
 function attribute(source: string, entries: Entry[], format: "json" | "junit" = "json") {
   const index = new TestIndex();
   const scan = scanTests(source);
-  indexJsTests(index, FILE, scan.tests, scan.hidden);
+  indexJsTests(index, FILE, scan.tests, scan);
   const warnings: Warning[] = [];
   const report: RunnerReport = {
     path: "report",
@@ -226,13 +226,12 @@ describe("attributing report entries to .each tests", () => {
     expect(attribute(source, [[["rate % 5 undefined"]]]).states).toEqual({});
   });
 
-  it("[INV-07] records titles that are not the whole argument as unknown, helper-function tests as floating, and tagged .each tables as hidden", () => {
+  it("[INV-07] records titles that are not the whole argument as unknown, and helper-function tests as floating", () => {
     const scan = scanTests([
       'it("adds " + n, () => {});',
       'function shared() { it("in helper", () => {}); }',
       'const arrow = () => it("in arrow", () => {});',
       'describe("x", () => { it("in callback", () => {}); for (const n of [1]) { it("in loop", () => {}); } });',
-      'describe("y", function () { it.each`a ${1}`("returns $a", () => {}); });',
     ].join("\n"));
     const by = (name: string) => scan.tests.find((t) => t.name === name)!;
     expect(by("adds ")).toMatchObject({ titles: ["adds "], levels: [{}] });
@@ -241,7 +240,6 @@ describe("attributing report entries to .each tests", () => {
     expect(by("in arrow").floating).toBe(true);
     expect(by("in callback")).not.toHaveProperty("floating");
     expect(by("in loop").floating).toBe(true);
-    expect(scan.hidden).toEqual([{ line: 5, levels: [{ title: "y" }, {}] }]);
   });
 
   it("[INV-07] attributes nothing when a concatenated title could have produced the entry", () => {
@@ -251,12 +249,6 @@ describe("attributing report entries to .each tests", () => {
       expect(states).toEqual({});
       expect(ambiguous).toEqual(["adds ", "adds %i"]);
     }
-  });
-
-  it("[INV-07] attributes nothing when a tagged-template .each table could have produced the entry", () => {
-    const source = 'it.each`a ${1}`("returns $a", () => {});\nit.skipIf(env).each([1])("returns %s", () => {});';
-    expect(attribute(source, [[["returns 1"]]]).states).toEqual({});
-    expect(attribute(source, [[["returns 1"]]], "junit").states).toEqual({});
   });
 
   it("[INV-07] attributes nothing when a test in a shared helper, run under an outer suite, could have produced the entry", () => {
@@ -284,28 +276,6 @@ describe("attributing report entries to .each tests", () => {
     expect(attribute('it.each([{ a: 1 }])("when $a%#b", () => {});\nit.each(["a"])("when %s", () => {});', [[["when undefined"]]]).states).toEqual({});
   });
 
-  it("[INV-07] attributes nothing when tests are called through an imported alias of test or it", () => {
-    const source = 'import { test as check } from "vitest";\ncheck("adds 1", () => {});\nit.skipIf(env).each([1])("adds %i", () => {});';
-    expect(attribute(source, [[["adds 1"]]]).states).toEqual({});
-    expect(attribute(source, [[["adds 1"]]], "junit").states).toEqual({});
-  });
-
-  it("[INV-07] keeps a method call on a variable named test out of the competitors", () => {
-    const source = 'const refs = [].map((test) => test.ref.slice(2));\nit.each([1])("adds %i", () => {});';
-    expect(scanTests(source).tests[0]).toMatchObject({ name: "", notTest: true });
-    expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
-    // A call through an API name vitest may add later, with a string title, still competes.
-    expect(attribute('test.newApi(`adds ${1}`, () => {});\nit.each([1])("adds %i", () => {});', [[["adds 1"]]]).states).toEqual({});
-  });
-
-  it.each([
-    ["a test.extend fixture", 'const myTest = test.extend({});\ndescribe("x", () => { myTest("adds 1", () => {}); it.skipIf(env).each([1])("adds %i", () => {}); });'],
-    ["an assigned alias", 'const check = test;\ndescribe("x", () => { check("adds 1", () => {}); it.skipIf(env).each([1])("adds %i", () => {}); });'],
-  ])("[INV-07] attributes nothing when tests are called through %s", (_label, source) => {
-    expect(attribute(source, [[["x", "adds 1"]]]).states).toEqual({});
-    expect(attribute(source, [[["x", "adds 1"]]], "junit").states).toEqual({});
-  });
-
   it.each([
     ["an arrow helper with a parenthesised body", 'const shared = () => (it("returns 1", () => {}));'],
     ["an arrow helper with a conditional body", 'const shared = (ok) => ok ? it("returns 1", () => {}) : null;'],
@@ -318,27 +288,113 @@ describe("attributing report entries to .each tests", () => {
     expect(attribute(source, [[["x", "returns 1"]]], "junit").states).toEqual({});
   });
 
+  // Rules A, B and C (review round 3): the runner used as a value, dynamic access to it, imports.
+  const RUNNER_IMPORT = 'import { describe, it, test } from "vitest";\n';
+  const EMPTY = 'it.each([] as string[])("handles %s", () => {});';
+  const blockedIn = (source: string, entry: string[]) => {
+    expect(scanTests(source).blocked).toBeDefined();
+    expect(attribute(source, [[entry]]).states).toEqual({});
+    expect(attribute(source, [[entry]], "junit").states).toEqual({});
+  };
+
+  it.each([
+    ["1 object shorthand", 'const o = { it }; o.it("handles a", () => {});'],
+    ["2 Reflect.apply", 'Reflect.apply(it, null, ["handles a", () => {}]);'],
+    ["3 element access", '[it][0]("handles a", () => {});'],
+    ["4 passed to a helper", 'function make(run: typeof it) { run("handles a", () => {}); } make(it);'],
+    ["5 dynamic import of the runner", '(await import("vitest")).it("handles a", () => {});'],
+    ["6 dynamic namespace", 'const V = await import("vitest"); V.test("handles a", () => {});'],
+    ["7 returned from a callback", 'const run = [1].map(() => it)[0]!; run("handles a", () => {});'],
+  ])("[INV-07] blocks the round 3 decoy %s, with and without a runner import", (_label, decoy) => {
+    for (const prefix of ["", RUNNER_IMPORT]) blockedIn(prefix + decoy + "\n" + EMPTY, ["handles a"]);
+  });
+
+  it("[INV-07] blocks the round 3 decoy 8: a side-effect import next to a template without literal text", () => {
+    for (const prefix of ["", RUNNER_IMPORT]) {
+      const source = prefix + 'import "./side.js";\nit.each([] as string[])("%s", () => {});';
+      expect(scanTests(source).external).toEqual({ line: prefix ? 2 : 1, module: "./side.js" });
+      expect(attribute(source, [[["anything"]]]).states).toEqual({});
+      expect(attribute(source, [[["anything"]]], "junit").states).toEqual({});
+    }
+  });
+
   it.each([
     ["test.call", 'test.call(null, "adds 1", () => {});'],
     ["test.apply", 'test.apply(null, ["adds 1", () => {}]);'],
     ["test.skip.call", 'test.skip.call(null, "adds 1", () => {});'],
+    ["test.extend", 'const myTest = test.extend({});\nmyTest("adds 1", () => {});'],
+    ["an assigned alias", 'const check = test;\ncheck("adds 1", () => {});'],
+    ["an import alias", 'import { test as check } from "vitest";\ncheck("adds 1", () => {});'],
     ["a vitest namespace", 'import * as v from "vitest";\nv.it("adds 1", () => {});'],
-    ["a namespace alias", 'import * as v from "vitest";\nconst t = v.test;\nt("adds 1", () => {});'],
-    ["a destructured rename", 'const { test: t } = v;\nt("adds 1", () => {});'],
+    ["globalThis", 'const { test: t } = globalThis;\nt("adds 1", () => {});'],
+    ["import.meta.vitest", 'const { it: t } = import.meta.vitest!;\nt("adds 1", () => {});'],
+    ["a computed CommonJS require", 'const v = require(name);\nv.it("adds 1", () => {});'],
     ["an optional call", 'it?.("adds 1", () => {});'],
     ["a parenthesised callee", '(it)("adds 1", () => {});'],
     ["a comma expression", '(0, it)("adds 1", () => {});'],
     ["a computed member", 'it["only"]("adds 1", () => {});'],
-  ])("[INV-07] attributes nothing when a test registered through %s could have produced the entry", (_label, other) => {
-    const source = other + '\nit.skipIf(env).each([1])("adds %i", () => {});';
-    expect(attribute(source, [[["adds 1"]]]).states).toEqual({});
-    expect(attribute(source, [[["adds 1"]]], "junit").states).toEqual({});
+    ["a spread argument list", 'it(...["adds 1", () => {}]);'],
+    ["a tagged-template table", 'it.each`a ${1}`("adds $a", () => {});'],
+    ["a property outside the test API", 'test.slice(0, 1);'],
+  ])("[INV-07] blocks template attribution in a file that uses %s", (_label, other) => {
+    blockedIn(other + '\nit.skipIf(env).each([1])("adds %i", () => {});', ["adds 1"]);
+  });
+
+  it("[INV-07] rule A: in a file importing the runner, only the imported names are runner bindings", () => {
+    // Positive control: `test` and `suite` are ordinary locals when the file imports only `it` and `describe`.
+    const source = [
+      'import { describe, it } from "vitest";',
+      'const cases = ["a", "b"];',
+      'for (const test of cases) console.log(test);',
+      'const label = (suite: string) => suite.trim();',
+      'describe("x", () => { it.each([1])("adds %i", () => {}); });',
+    ].join("\n");
+    expect(scanTests(source).blocked).toBeUndefined();
+    expect(attribute(source, [[["x", "adds 1"]]]).states).toEqual({ "x > adds %i": "passed" });
+    expect(attribute(source, [[["x", "adds 1"]]], "junit").states).toEqual({ "x > adds %i": "passed" });
+    // An imported `test` used as a value blocks, and so does a local that shadows it (no scope tracking).
+    blockedIn('import { it, test } from "vitest";\nconst run = test;\nit.each([1])("adds %i", () => {});', ["adds 1"]);
+    blockedIn('import { it, test } from "vitest";\n[1].map((test) => test);\nit.each([1])("adds %i", () => {});', ["adds 1"]);
+  });
+
+  it("[INV-07] rule A: a call through a runner name the file does not import is not a competitor", () => {
+    const source = 'import { it } from "vitest";\nconst refs = [{ ref: "x" }].map((test) => test.ref.slice(2));\nit.each([1])("adds %i", () => {});';
+    expect(scanTests(source).tests.find((t) => t.name === "")).toMatchObject({ outsideRunner: true });
+    expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
+  });
+
+  it("[INV-07] rule A: in globals mode (no runner import) the fixed names are runner bindings", () => {
+    blockedIn('const run = test;\nit.each([1])("adds %i", () => {});', ["adds 1"]);
+    blockedIn('for (const test of ["a"]) console.log(test);\nit.each([1])("adds %i", () => {});', ["adds 1"]);
+  });
+
+  it("[INV-07] rules A and B: an ordinary file with direct calls and static imports is still attributed", () => {
+    const source = [
+      'import { describe, expect, it, vi } from "vitest";',
+      'import { readFileSync } from "node:fs";',
+      'import { helper } from "./helper.js";',
+      'const data = await import("./data.js");',
+      'const spy = vi.fn();',
+      'describe("x", () => {',
+      '  it("plain", () => { expect(helper(data)).toEqual(expect.any(String)); });',
+      '  it.skip("later", () => {});',
+      '  it.each([1])("adds %i", (n) => { expect(n).toBe(1); });',
+      '  describe.for([1])("group %i", () => { it("inside", () => {}); });',
+      '});',
+    ].join("\n");
+    expect(scanTests(source).blocked).toBeUndefined();
+    expect(scanTests(source).external).toEqual({ line: 3, module: "./helper.js" });
+    for (const format of ["json", "junit"] as const) {
+      expect(attribute(source, [[["x", "adds 1"]], [["x", "group 1", "inside"]]], format).states)
+        .toEqual({ "x > adds %i": "passed", "x > group %i > inside": "passed" });
+    }
   });
 
   it.each([
     ["an imported helper", 'import { shared } from "./shared.js";\nshared();'],
     ["an imported fixture", 'import { myTest } from "./fixtures.js";\nmyTest("returns 1", () => {});'],
-  ])("[INV-07] keeps a template without literal text unmatchable in a file with %s", (_label, other) => {
+    ["a side-effect import", 'import "./side.js";'],
+  ])("[INV-07] rule C: keeps a template without literal text unmatchable in a file with %s", (_label, other) => {
     for (const [template, entry] of [["%s", ["returns 1"]], ["$name", ["returns 1"]], ["[%i]", ["[1]"]]] as const) {
       const source = other + `\nit.each([{ name: "a" }])("${template}", () => {});`;
       expect(attribute(source, [[[...entry]]]).states).toEqual({});
@@ -348,36 +404,38 @@ describe("attributing report entries to .each tests", () => {
     const nested = other + '\ndescribe("x", () => { it.each([1])("%s", () => {}); });';
     expect(attribute(nested, [[["x", "1"]]]).states).toEqual({});
     // So is a describe.each level with only a placeholder, above a literal test title.
-    const suite = other + '\ndescribe.each([1])("%s", () => { it("returns", () => {}); });';
-    expect(attribute(suite, [[["1", "returns"]]]).states).toEqual({});
+    const suiteEach = other + '\ndescribe.each([1])("%s", () => { it("returns", () => {}); });';
+    expect(attribute(suiteEach, [[["1", "returns"]]]).states).toEqual({});
   });
 
   it.each([
     ["an imported helper", 'import { shared } from "./shared.js";\nshared();'],
     ["an imported fixture", 'import { myTest } from "./fixtures.js";\nmyTest("returns 1", () => {});'],
-  ])("[INV-07] still attributes a template with literal text in a file with %s (documented limit)", (_label, other) => {
+    ["a side-effect import", 'import "./side.js";'],
+  ])("[INV-07] rule C: still attributes a template with literal text in a file with %s (documented limit)", (_label, other) => {
     const source = other + '\nit.each([1])("returns %i", () => {});';
     expect(attribute(source, [[["returns 1"]]]).states).toEqual({ "returns %i": "passed" });
     expect(attribute(source, [[["returns 1"]]], "junit").states).toEqual({ "returns %i": "passed" });
   });
 
-  it("[INV-07] does not read a TypeScript object type with a test key as a destructured rename", () => {
-    const source = 'const pick = (link: { test: string }) => link.test;\nit.each([1])("adds %i", () => {});';
+  it("[INV-07] rule C: attributes a template without literal text when the file imports only the runner and built-ins", () => {
+    const source = 'import { it } from "vitest";\nimport { join } from "path";\nimport type { X } from "./types.js";\nit.each([1])("%s", () => {});';
+    expect(scanTests(source).external).toBeUndefined();
+    expect(attribute(source, [[["1"]]]).states).toEqual({ "%s": "passed" });
+  });
+
+  it("[INV-07] leaves a template with a positional $0 placeholder unmatched (not in the documented list)", () => {
+    // vitest 5.1 renders `adds %i ($0)` with the case [1] as `adds 1 (1)`; `$0` is no documented placeholder.
+    expect(compileTemplate("adds %i ($0)", true)).toEqual(["adds ", " ($0)"]);
+    expect(attribute('it.each([[1]])("adds %i ($0)", () => {});', [[["adds 1 (1)"]]]).states).toEqual({});
+  });
+
+  it("[INV-07] does not read an object or type key named test as the runner", () => {
+    const source = 'const pick = (link: { id: string; test: string }) => link.test;\nconst row = { test: 1 };\nit.each([1])("adds %i", () => {});';
+    expect(scanTests(source).blocked).toBeUndefined();
     expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
   });
 
-  it("[INV-07] attributes a template without literal text when the file calls no imported function", () => {
-    expect(attribute('it.each([1])("%s", () => {});', [[["1"]]]).states).toEqual({ "%s": "passed" });
-  });
-
-  it("[INV-07] ignores imports from the runner and Node built-ins, and imported calls inside a test body", () => {
-    const source = [
-      'import { readFileSync } from "node:fs";', 'import { join } from "path";', 'import { expect } from "vitest";',
-      'import { helper } from "./helper.js";', 'const text = readFileSync(join("a", "b"), "utf8");',
-      'it("uses it", () => { helper(); expect(1).toBe(1); });', 'it.each([1])("adds %i", () => {});',
-    ].join("\n");
-    expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
-  });
 
   it("[INV-07] attributes nothing when a case value merges with the template's text only after Unicode NFC", () => {
     // `e%s` with a combining acute accent renders `e\u0301`, which NFC turns into `é`, what `%s` with `é` renders.
