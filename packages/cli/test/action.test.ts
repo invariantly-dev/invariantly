@@ -244,6 +244,136 @@ describe("action render()", () => {
     });
   });
 
+  describe("runner reports", () => {
+    // reports-not-executed.json is verbatim `check --report --json` output of CLI 0.0.8 (plus contractChange):
+    // INV-01 passed, INV-02 absent, INV-03 failed, INV-04 parameterised (unmatchable), INV-05 skipped.
+    const NOT_EXECUTED = "reports-not-executed.json";
+    const withReports = (stdout: string, exit: number, base: string | undefined = BASE): Rendered =>
+      render({ stdout, stderr: "", exit, base, version, reports: true });
+
+    it("[INV-10] shows 'Execution not checked' once, after the contract change and before the warnings, without the reports input", () => {
+      const r = show(fixture("fail-untested.json"), 1);
+      expect(r.summary.split("Execution not checked (no reports input).")).toHaveLength(2);
+      expect(r.summary).toContain("- `skip-added` `test/a.test.ts` `INV-03`\n\nExecution not checked (no reports input).\n\n<details>");
+      expect(show(fixture("pass-no-change.json"), 0).summary).toContain("No contract change since `" + BASE + "`.\n\nExecution not checked (no reports input).\n\n---");
+      expect(r.log).toContain("Execution not checked (no reports input).");
+      expect(r.summary).not.toContain("### Execution");
+      const nobase = render({ stdout: fixture("nobase-fail.json"), stderr: "", exit: 1, base: undefined, version });
+      expect(nobase.summary).toContain("Contract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).");
+    });
+
+    it("[INV-10] renders the Execution section: reports, Executed line, unmatchable line, rules not executed and notes", () => {
+      const r = withReports(fixture(NOT_EXECUTED), 1);
+      expect(r.exit).toBe(1);
+      expect(r.summary).toContain("## ❌ invariantly check: 2 problem(s)");
+      expect(r.summary).toContain(
+        "### Execution (from 1 report)\n\n" +
+          "- `report.json` vitest-json, 5 entries, 4 matched\n\n" +
+          "Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.\n" +
+          "1 linked test could not be matched to a report entry.\n\n" +
+          "#### Rules linked but not executed\n\n" +
+          "- `INV-02` `test/a.test.ts::suite > [INV-02] never runs` (absent from reports)\n" +
+          "- `INV-05` `test/a.test.ts::suite > [INV-05] skipped at run time` (skipped in reports)\n\n" +
+          "#### Notes\n\n" +
+          "- INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails\n\n" +
+          "No contract change since",
+      );
+      expect(r.summary).not.toContain("Execution not checked");
+      // The failed test also stays in the Warnings details.
+      expect(r.summary).toContain("- `report-test-failed` `test/a.test.ts:4`");
+      expect(r.log).toContain("Execution (from 1 report)");
+      expect(r.log).toContain("Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.");
+      expect(r.log).toContain("1 linked test could not be matched to a report entry.");
+      expect(r.log).toContain("  ✖ INV-02: linked but not executed: test/a.test.ts::suite > [INV-02] never runs (absent from reports)");
+      expect(r.log).toContain("  ✖ INV-05: linked but not executed: test/a.test.ts::suite > [INV-05] skipped at run time (skipped in reports)");
+    });
+
+    it("[INV-10] renders 0.0.8-shaped JSON (no report-test-conflict warning) and counts unmatchable tests from links alone", () => {
+      const stdout = edit(NOT_EXECUTED, (d) => {
+        d.warnings = d.warnings.filter((w: { code: string }) => w.code !== "report-test-unmatchable");
+        d.links.push({ ...d.links[3], line: 9, ref: "test/a.test.ts::suite > [INV-04] other %s" });
+      });
+      const r = withReports(stdout, 1);
+      expect(r.exit).toBe(1);
+      expect(r.summary).toContain("2 linked tests could not be matched to a report entry.");
+      expect(r.summary).not.toContain("report-test-conflict");
+    });
+
+    it("[INV-10] lists report-test-conflict warnings as notes and keeps them in the warnings", () => {
+      const stdout = edit(NOT_EXECUTED, (d) => {
+        d.warnings.push({ code: "report-test-conflict", message: "INV-01: reports <disagree> on test/a.test.ts::x", path: "test/a.test.ts", line: 2 });
+      });
+      const r = withReports(stdout, 1);
+      expect(r.summary).toContain("#### Notes\n\n- INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails\n- INV-01: reports &lt;disagree&gt; on test/a.test.ts::x\n");
+      expect(r.summary).toContain("- `report-test-conflict` `test/a.test.ts:2`");
+    });
+
+    it("[INV-10] passes with every linked rule executed, pluralises reports and formats numbers", () => {
+      const stdout = edit(NOT_EXECUTED, (d) => {
+        d.ok = true;
+        d.notExecuted = [];
+        d.links = d.links.map((l: Record<string, unknown>) => ({ ...l, execution: "passed" }));
+        d.ruleFacts = d.ruleFacts.map((f: Record<string, unknown>) => ({ ...f, executed: "yes" }));
+        d.reports.push({ path: "junit.xml", format: "junit-xml", families: ["python"], entries: 12345, matched: 1000, ambiguous: 0 });
+        d.warnings = [];
+      });
+      const r = withReports(stdout, 0);
+      expect(r.exit).toBe(0);
+      expect(r.summary).toContain("## ✅ invariantly check: every rule has an active test");
+      expect(r.summary).toContain("### Execution (from 2 reports)");
+      expect(r.summary).toContain("- `junit.xml` junit-xml, 12,345 entries, 1,000 matched");
+      expect(r.summary).toContain("Executed: 5 of 5 linked rules; 0 not executed; 0 not covered by a report.");
+      expect(r.summary).not.toContain("could not be matched");
+      expect(r.summary).not.toContain("#### Rules linked but not executed");
+      expect(r.summary).not.toContain("#### Notes");
+    });
+
+    it("makes report text inert in the Execution section", () => {
+      const stdout = edit(NOT_EXECUTED, (d) => {
+        d.reports[0].path = "r`<img src=x>.json\n## heading";
+        d.reports[0].format = "<b>*x*</b>";
+        d.links[1].ref = "t.test.ts::<script>`x`";
+      });
+      const r = withReports(stdout, 1);
+      expect(r.summary).toContain("- ``r`<img src=x>.json ## heading`` &lt;b&gt;\\*x\\*&lt;/b&gt;, 5 entries");
+      expect(r.summary).toContain("- `INV-02` `` t.test.ts::<script>`x` `` (absent from reports)");
+      expect(r.summary).not.toContain("\n## heading");
+    });
+
+    const malformed: Array<[string, (d: Record<string, any>) => void, string]> = [
+      ["reports missing", (d) => { delete d.reports; }, "reports is missing although reports were given"],
+      ["notExecuted missing", (d) => { delete d.notExecuted; }, "notExecuted is missing although reports were given"],
+      ["ruleFacts missing", (d) => { delete d.ruleFacts; }, "ruleFacts is missing although reports were given"],
+      ["reports an object", (d) => { d.reports = {}; }, "reports is not an array"],
+      ["a report without format", (d) => { delete d.reports[0].format; }, "reports[0] is malformed"],
+      ["a report with negative entries", (d) => { d.reports[0].entries = -1; }, "reports[0] is malformed"],
+      ["a report whose families are not strings", (d) => { d.reports[0].families = [1]; }, "reports[0] is malformed"],
+      ["a not-executed rule without id", (d) => { delete d.notExecuted[0].id; }, "notExecuted[0] is malformed"],
+      ["a rule fact whose linked is not a boolean", (d) => { d.ruleFacts[0].linked = "yes"; }, "ruleFacts[0] is malformed"],
+      ["a rule fact whose executed is a number", (d) => { d.ruleFacts[0].executed = 1; }, "ruleFacts[0] is malformed"],
+      ["links not an array", (d) => { d.links = null; }, "links is not an array"],
+      ["a link whose execution is not a string", (d) => { d.links[0].execution = true; }, "links[0] is malformed"],
+      ["a link without line", (d) => { delete d.links[2].line; }, "links[2] is malformed"],
+    ];
+    it.each(malformed)("[INV-10] exits 2 with 'unexpected CLI output' for %s", (_name, change, reason) => {
+      const r = withReports(edit(NOT_EXECUTED, change), 1);
+      expect(r.exit).toBe(2);
+      expect(r.summary).toContain("unexpected CLI output");
+      expect(r.summary).toContain(reason);
+    });
+
+    it("[INV-10] ignores unknown execution states, executed values and fields", () => {
+      const stdout = edit(NOT_EXECUTED, (d) => {
+        d.links[1].execution = "future-state";
+        d.ruleFacts[3].executed = "maybe";
+        d.reports[0].extra = { ignored: true };
+      });
+      const r = withReports(stdout, 1);
+      expect(r.exit).toBe(1);
+      expect(r.summary).toContain("- `INV-02` `test/a.test.ts::suite > [INV-02] never runs` (future-state)");
+    });
+  });
+
   it("makes repository text inert in the summary", () => {
     const stdout = edit("fail-untested.json", (d) => {
       d.unknownMarkers[0].file = "a`b<script>.test.ts";
@@ -452,6 +582,81 @@ ln -sfn "$FAKE_CLI" "$prefix/node_modules/@invariantly/cli"
     expect(r.summary).toContain("Contract change not evaluated");
   });
 
+  /** A stub CLI that records its argv (one argument per line, JSON-encoded) and prints a passing report. */
+  const stubCli = () => {
+    const fake = mkdtempSync(join(tmpdir(), "invariantly-cli-"));
+    mkdirSync(join(fake, "dist"));
+    writeFileSync(
+      join(fake, "dist", "index.js"),
+      `import { writeFileSync } from "node:fs";
+writeFileSync(process.env.FAKE_ARGV, process.argv.slice(2).map((a) => JSON.stringify(a)).join("\\n"));
+console.log(JSON.stringify({ schemaVersion: 1, file: "invariants.yaml", ok: true, ruleCount: 0, problems: [], untested: [],
+  unknownMarkers: [], links: [], linkProblems: [], reports: [], notExecuted: [], ruleFacts: [], warnings: [] }));
+`,
+    );
+    writeFileSync(join(fake, "package.json"), '{"type":"module"}');
+    return { fake, argv: join(fake, "argv.txt") };
+  };
+
+  it("[INV-10] passes each reports and report-roots line to the CLI as one literal --report= / --report-root= argument", () => {
+    const { fake, argv } = stubCli();
+    const r = runAction(workspace(), {
+      INV_EVENT: "push",
+      FAKE_CLI: fake,
+      FAKE_ARGV: argv,
+      INV_REPORTS: "  out/my report $(touch pwned).json  \r\n\n-rf;`id`.xml\n   \n",
+      INV_REPORT_ROOTS: "\n /__w/repo/repo \n\npackages/a\n",
+    });
+    expect(r.status, r.stdout).toBe(0);
+    const args = readFileSync(argv, "utf8").split("\n").map((line) => JSON.parse(line) as string);
+    expect(args).toEqual([
+      "check", "invariants.yaml", "--json",
+      "--report=out/my report $(touch pwned).json",
+      "--report=-rf;`id`.xml",
+      "--report-root=/__w/repo/repo",
+      "--report-root=packages/a",
+    ]);
+    expect(r.summary).toContain("### Execution (from 0 reports)");
+  });
+
+  it("[INV-10] adds no report argument for blank inputs and shows 'Execution not checked'", () => {
+    const { fake, argv } = stubCli();
+    const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: " \n\n ", INV_REPORT_ROOTS: "" });
+    expect(readFileSync(argv, "utf8").split("\n").map((line) => JSON.parse(line) as string)).toEqual(["check", "invariants.yaml", "--json"]);
+    // The stub emits report fields; without the reports input they are not rendered.
+    expect(r.summary).toContain("Execution not checked (no reports input).");
+    expect(r.summary).not.toContain("### Execution");
+  });
+
+  it("[INV-10] fails with exit 2 and the CLI's message for a missing report", () => {
+    const r = runAction(workspace(), { INV_EVENT: "push", INV_REPORTS: "missing-report.json" });
+    expect(r.status).toBe(2);
+    expect(r.summary).toContain("## ⛔ invariantly check could not run");
+    expect(r.summary).toContain("missing-report.json");
+    expect(r.stdout).toContain("missing-report.json");
+  });
+
+  it("[INV-10] fails with exit 2 when report-roots is given without reports", () => {
+    const r = runAction(workspace(), { INV_EVENT: "push", INV_REPORT_ROOTS: "packages/a" });
+    expect(r.status).toBe(2);
+    expect(r.summary).toContain("--report-root requires --report");
+  });
+
+  it("[INV-10] checks execution against a real report and fails the job for a linked rule not executed", () => {
+    const ws = workspace();
+    writeFileSync(join(ws, "a.test.ts"), 'it("[INV-01] a", () => {});\nit("other", () => {});\n');
+    const report = (title: string) => JSON.stringify({ testResults: [{ name: join(ws, "a.test.ts"), assertionResults: [{ ancestorTitles: [], title, fullName: title, status: "passed" }] }] });
+    writeFileSync(join(ws, "ran.json"), report("[INV-01] a"));
+    writeFileSync(join(ws, "other.json"), report("other"));
+    const pass = runAction(ws, { INV_EVENT: "push", INV_REPORTS: "ran.json" });
+    expect(pass.status, pass.stdout).toBe(0);
+    expect(pass.summary).toContain("### Execution (from 1 report)\n\n- `ran.json` vitest-json, 2 entries, 2 matched\n\nExecuted: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.");
+    const fail = runAction(ws, { INV_EVENT: "push", INV_REPORTS: "other.json" });
+    expect(fail.status, fail.stdout).toBe(1);
+    expect(fail.summary).toContain("## ❌ invariantly check: 1 problem(s)");
+    expect(fail.summary).toContain("- `INV-01` `a.test.ts::[INV-01] a` (absent from reports)");
+  });
+
   it("still logs the result without GITHUB_STEP_SUMMARY", () => {
     const r = runAction(workspace(), { INV_EVENT: "push", GITHUB_STEP_SUMMARY: undefined });
     expect(r.status).toBe(0);
@@ -541,10 +746,12 @@ describe("action.yml static audit", () => {
     expect(targets).toEqual(['["npm"', '"npm"', "node"]);
   });
 
-  it("is a composite action whose only input is file", () => {
+  it("is a composite action whose inputs are file, reports and report-roots", () => {
     expect(action.runs.using).toBe("composite");
-    expect(Object.keys(action.inputs)).toEqual(["file"]);
+    expect(Object.keys(action.inputs)).toEqual(["file", "reports", "report-roots"]);
     expect(action.inputs.file.default).toBe("invariants.yaml");
+    expect(action.inputs.reports.default).toBe("");
+    expect(action.inputs["report-roots"].default).toBe("");
     expect(action.outputs).toBeUndefined();
   });
 
@@ -557,7 +764,24 @@ describe("action.yml static audit", () => {
       INV_FILE: "${{ inputs.file }}",
       INV_EVENT: "${{ github.event_name }}",
       INV_BASE: "${{ github.event.pull_request.base.sha }}",
+      INV_REPORTS: "${{ inputs.reports }}",
+      INV_REPORT_ROOTS: "${{ inputs.report-roots }}",
     });
+  });
+
+  it("[INV-10] passes the reports and report-roots inputs to run.mjs only through env", () => {
+    expect(text.match(/inputs\.reports\b/g)).toHaveLength(1);
+    expect(text.match(/inputs\.report-roots\b/g)).toHaveLength(1);
+    for (const step of action.runs.steps) {
+      const { env, ...rest } = step;
+      expect(JSON.stringify(rest)).not.toMatch(/inputs\.report/);
+      if (env !== undefined && step.run?.includes("action/run.mjs")) {
+        expect(env.INV_REPORTS).toBe("${{ inputs.reports }}");
+        expect(env.INV_REPORT_ROOTS).toBe("${{ inputs.report-roots }}");
+      }
+    }
+    expect(source).toContain("env.INV_REPORTS");
+    expect(source).toContain("env.INV_REPORT_ROOTS");
   });
 
   it("[INV-10] gives setup-node no token", () => {

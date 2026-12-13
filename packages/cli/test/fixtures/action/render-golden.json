@@ -7,8 +7,8 @@
       "exit": 0,
       "base": "1111111111111111111111111111111111111111",
       "output": {
-        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\nNo contract change since `1111111111111111111111111111111111111111`.\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\nNo contract change since 1111111111111111111111111111111111111111.",
+        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\nNo contract change since `1111111111111111111111111111111111111111`.\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\nNo contract change since 1111111111111111111111111111111111111111.\nExecution not checked (no reports input).",
         "exit": 0
       }
     },
@@ -17,8 +17,8 @@
       "exit": 0,
       "base": null,
       "output": {
-        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\nContract change not evaluated (not a pull request event).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\nContract change not evaluated (not a pull request event).",
+        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\nContract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\nContract change not evaluated (not a pull request event).\nExecution not checked (no reports input).",
         "exit": 0
       }
     },
@@ -27,8 +27,8 @@
       "exit": 0,
       "base": "1111111111111111111111111111111111111111",
       "output": {
-        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\n### Contract change (advisory — does not fail this job)\n\n- `contract-path` `src/contract/api.ts`\n- `registry` `invariants.yaml` `INV-02`\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\n⚑ Contract change (advisory — does not fail this job): 2 reason(s)\n  contract-path  src/contract/api.ts\n  registry  invariants.yaml  INV-02",
+        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\n### Contract change (advisory — does not fail this job)\n\n- `contract-path` `src/contract/api.ts`\n- `registry` `invariants.yaml` `INV-02`\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\n⚑ Contract change (advisory — does not fail this job): 2 reason(s)\n  contract-path  src/contract/api.ts\n  registry  invariants.yaml  INV-02\nExecution not checked (no reports input).",
         "exit": 0
       }
     },
@@ -37,8 +37,8 @@
       "exit": 0,
       "base": null,
       "output": {
-        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\nContract change not evaluated (not a pull request event).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\nContract change not evaluated (not a pull request event).",
+        "summary": "## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in `invariants.yaml`\n\nContract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)\nContract change not evaluated (not a pull request event).\nExecution not checked (no reports input).",
         "exit": 0
       }
     },
@@ -47,8 +47,8 @@
       "exit": 0,
       "base": "1111111111111111111111111111111111111111",
       "output": {
-        "summary": "## ✅ invariantly check: every rule has an active test\n\n1 rule(s) in `invariants.yaml`\n\n### Contract change (advisory — does not fail this job)\n\n- `marker-removed` `a.test.ts` `INV-01`\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)\n⚑ Contract change (advisory — does not fail this job): 1 reason(s)\n  marker-removed  a.test.ts  INV-01",
+        "summary": "## ✅ invariantly check: every rule has an active test\n\n1 rule(s) in `invariants.yaml`\n\n### Contract change (advisory — does not fail this job)\n\n- `marker-removed` `a.test.ts` `INV-01`\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)\n⚑ Contract change (advisory — does not fail this job): 1 reason(s)\n  marker-removed  a.test.ts  INV-01\nExecution not checked (no reports input).",
         "exit": 0
       }
     },
@@ -57,8 +57,8 @@
       "exit": 0,
       "base": null,
       "output": {
-        "summary": "## ✅ invariantly check: every rule has an active test\n\n1 rule(s) in `invariants.yaml`\n\nContract change not evaluated (not a pull request event).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)\nContract change not evaluated (not a pull request event).",
+        "summary": "## ✅ invariantly check: every rule has an active test\n\n1 rule(s) in `invariants.yaml`\n\nContract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)\nContract change not evaluated (not a pull request event).\nExecution not checked (no reports input).",
         "exit": 0
       }
     },
@@ -67,8 +67,8 @@
       "exit": 1,
       "base": "1111111111111111111111111111111111111111",
       "output": {
-        "summary": "## ❌ invariantly check: 2 problem(s)\n\n3 rule(s) in `invariants.yaml`\n\n### Rules without an active test\n\n- `INV-03` no active test (1 skipped or todo)\n\n### Markers naming no rule\n\n- `test/a.test.ts:4` `[INV-99]`\n\n### Contract change (advisory — does not fail this job)\n\n- `contract-path` `src/contract/api.ts`\n- `registry` `invariants.yaml` `INV-02`\n- `skip-added` `test/a.test.ts` `INV-03`\n\n<details><summary>Warnings (1)</summary>\n\n- `lexical-fault` `test/test_bad.py:1` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage\n\n</details>\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "❌ invariants.yaml: 2 problem(s)\n  INV-03  no active test (1 skipped or todo)\n  test/a.test.ts:4  [INV-99] names no rule\n⚑ Contract change (advisory — does not fail this job): 3 reason(s)\n  contract-path  src/contract/api.ts\n  registry  invariants.yaml  INV-02\n  skip-added  test/a.test.ts  INV-03\n  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
+        "summary": "## ❌ invariantly check: 2 problem(s)\n\n3 rule(s) in `invariants.yaml`\n\n### Rules without an active test\n\n- `INV-03` no active test (1 skipped or todo)\n\n### Markers naming no rule\n\n- `test/a.test.ts:4` `[INV-99]`\n\n### Contract change (advisory — does not fail this job)\n\n- `contract-path` `src/contract/api.ts`\n- `registry` `invariants.yaml` `INV-02`\n- `skip-added` `test/a.test.ts` `INV-03`\n\nExecution not checked (no reports input).\n\n<details><summary>Warnings (1)</summary>\n\n- `lexical-fault` `test/test_bad.py:1` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage\n\n</details>\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "❌ invariants.yaml: 2 problem(s)\n  INV-03  no active test (1 skipped or todo)\n  test/a.test.ts:4  [INV-99] names no rule\n⚑ Contract change (advisory — does not fail this job): 3 reason(s)\n  contract-path  src/contract/api.ts\n  registry  invariants.yaml  INV-02\n  skip-added  test/a.test.ts  INV-03\nExecution not checked (no reports input).\n  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
         "exit": 1
       }
     },
@@ -77,8 +77,8 @@
       "exit": 1,
       "base": null,
       "output": {
-        "summary": "## ❌ invariantly check: 2 problem(s)\n\n3 rule(s) in `invariants.yaml`\n\n### Rules without an active test\n\n- `INV-03` no active test (1 skipped or todo)\n\n### Markers naming no rule\n\n- `test/a.test.ts:4` `[INV-99]`\n\nContract change not evaluated (not a pull request event).\n\n<details><summary>Warnings (1)</summary>\n\n- `lexical-fault` `test/test_bad.py:1` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage\n\n</details>\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "❌ invariants.yaml: 2 problem(s)\n  INV-03  no active test (1 skipped or todo)\n  test/a.test.ts:4  [INV-99] names no rule\nContract change not evaluated (not a pull request event).\n  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
+        "summary": "## ❌ invariantly check: 2 problem(s)\n\n3 rule(s) in `invariants.yaml`\n\n### Rules without an active test\n\n- `INV-03` no active test (1 skipped or todo)\n\n### Markers naming no rule\n\n- `test/a.test.ts:4` `[INV-99]`\n\nContract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).\n\n<details><summary>Warnings (1)</summary>\n\n- `lexical-fault` `test/test_bad.py:1` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage\n\n</details>\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "❌ invariants.yaml: 2 problem(s)\n  INV-03  no active test (1 skipped or todo)\n  test/a.test.ts:4  [INV-99] names no rule\nContract change not evaluated (not a pull request event).\nExecution not checked (no reports input).\n  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
         "exit": 1
       }
     },
@@ -87,8 +87,8 @@
       "exit": 1,
       "base": "1111111111111111111111111111111111111111",
       "output": {
-        "summary": "## ❌ invariantly check: 1 problem(s)\n\n0 rule(s) in `invariants.yaml`\n\n### Invalid registry\n\n- `(file)` YAML: Flow sequence in block collection must be sufficiently indented and end with a \\] at line 2, column 1\n\n### Contract change (advisory — does not fail this job)\n\n- `contract-path` `src/contract/api.ts`\n- `registry` `invariants.yaml` `INV-02`\n- `skip-added` `test/a.test.ts` `INV-03`\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "❌ invariants.yaml: 1 problem(s)\n  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1\n⚑ Contract change (advisory — does not fail this job): 3 reason(s)\n  contract-path  src/contract/api.ts\n  registry  invariants.yaml  INV-02\n  skip-added  test/a.test.ts  INV-03",
+        "summary": "## ❌ invariantly check: 1 problem(s)\n\n0 rule(s) in `invariants.yaml`\n\n### Invalid registry\n\n- `(file)` YAML: Flow sequence in block collection must be sufficiently indented and end with a \\] at line 2, column 1\n\n### Contract change (advisory — does not fail this job)\n\n- `contract-path` `src/contract/api.ts`\n- `registry` `invariants.yaml` `INV-02`\n- `skip-added` `test/a.test.ts` `INV-03`\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "❌ invariants.yaml: 1 problem(s)\n  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1\n⚑ Contract change (advisory — does not fail this job): 3 reason(s)\n  contract-path  src/contract/api.ts\n  registry  invariants.yaml  INV-02\n  skip-added  test/a.test.ts  INV-03\nExecution not checked (no reports input).",
         "exit": 1
       }
     },
@@ -97,8 +97,8 @@
       "exit": 1,
       "base": null,
       "output": {
-        "summary": "## ❌ invariantly check: 1 problem(s)\n\n0 rule(s) in `invariants.yaml`\n\n### Invalid registry\n\n- `(file)` YAML: Flow sequence in block collection must be sufficiently indented and end with a \\] at line 2, column 1\n\nContract change not evaluated (not a pull request event).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "❌ invariants.yaml: 1 problem(s)\n  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1\nContract change not evaluated (not a pull request event).",
+        "summary": "## ❌ invariantly check: 1 problem(s)\n\n0 rule(s) in `invariants.yaml`\n\n### Invalid registry\n\n- `(file)` YAML: Flow sequence in block collection must be sufficiently indented and end with a \\] at line 2, column 1\n\nContract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "❌ invariants.yaml: 1 problem(s)\n  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1\nContract change not evaluated (not a pull request event).\nExecution not checked (no reports input).",
         "exit": 1
       }
     },
@@ -117,8 +117,8 @@
       "exit": 1,
       "base": null,
       "output": {
-        "summary": "## ❌ invariantly check: 2 problem(s)\n\n3 rule(s) in `invariants.yaml`\n\n### Rules without an active test\n\n- `INV-03` no active test (1 skipped or todo)\n\n### Markers naming no rule\n\n- `test/a.test.ts:4` `[INV-99]`\n\nContract change not evaluated (not a pull request event).\n\n<details><summary>Warnings (1)</summary>\n\n- `lexical-fault` `test/test_bad.py:1` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage\n\n</details>\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
-        "log": "❌ invariants.yaml: 2 problem(s)\n  INV-03  no active test (1 skipped or todo)\n  test/a.test.ts:4  [INV-99] names no rule\nContract change not evaluated (not a pull request event).\n  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
+        "summary": "## ❌ invariantly check: 2 problem(s)\n\n3 rule(s) in `invariants.yaml`\n\n### Rules without an active test\n\n- `INV-03` no active test (1 skipped or todo)\n\n### Markers naming no rule\n\n- `test/a.test.ts:4` `[INV-99]`\n\nContract change not evaluated (not a pull request event).\n\nExecution not checked (no reports input).\n\n<details><summary>Warnings (1)</summary>\n\n- `lexical-fault` `test/test_bad.py:1` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage\n\n</details>\n\n---\n<sub>@invariantly/cli@0.0.0-golden</sub>\n",
+        "log": "❌ invariants.yaml: 2 problem(s)\n  INV-03  no active test (1 skipped or todo)\n  test/a.test.ts:4  [INV-99] names no rule\nContract change not evaluated (not a pull request event).\nExecution not checked (no reports input).\n  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
         "exit": 1
       }
     }

@@ -15,10 +15,11 @@ const FETCH_HINT = "Fetch full history: set `fetch-depth: 0` on the `actions/che
 /**
  * Turns one CLI run into a job summary (Markdown), a short log and the Action's exit code.
  * Pure: reads nothing, writes nothing.
- * @param {{ stdout: string, stderr: string, exit: number | null, base?: string, version: string }} run
+ * `reports` tells whether the `reports` input named at least one report.
+ * @param {{ stdout: string, stderr: string, exit: number | null, base?: string, version: string, reports?: boolean }} run
  * @returns {{ summary: string, log: string, exit: number }}
  */
-export function render({ stdout, stderr, exit, base, version }) {
+export function render({ stdout, stderr, exit, base, version, reports = false }) {
   const footer = `\n---\n<sub>${esc(PACKAGE)}@${esc(version)}</sub>\n`;
   if (exit === 2) {
     const message = (stderr ?? "").trim() || "(no message)";
@@ -38,7 +39,7 @@ export function render({ stdout, stderr, exit, base, version }) {
   } catch {
     return unexpected(stdout.trim() === "" ? "empty output" : "output is not JSON", stderr, version);
   }
-  const fault = invalidReport(report, exit, base !== undefined);
+  const fault = invalidReport(report, exit, base !== undefined, reports);
   if (fault) return unexpected(fault, stderr, version);
 
   const lines = [];
@@ -50,7 +51,9 @@ export function render({ stdout, stderr, exit, base, version }) {
   } else {
     // linkProblems is optional: CLIs before registry links do not emit it.
     const linkProblems = report.linkProblems ?? [];
-    const count = report.problems.length + report.untested.length + report.unknownMarkers.length + linkProblems.length;
+    // notExecuted is present only with reports; it counts as a problem, as in the CLI.
+    const notExecuted = report.notExecuted ?? [];
+    const count = report.problems.length + report.untested.length + report.unknownMarkers.length + linkProblems.length + notExecuted.length;
     lines.push(`## ❌ invariantly check: ${count} problem(s)`, "", rules);
     log.push(`❌ ${report.file}: ${count} problem(s)`);
     if (report.problems.length > 0) {
@@ -84,6 +87,8 @@ export function render({ stdout, stderr, exit, base, version }) {
     }
   }
 
+  if (reports) execution(report, lines, log);
+
   lines.push("");
   if (base === undefined) {
     lines.push("Contract change not evaluated (not a pull request event).");
@@ -102,6 +107,11 @@ export function render({ stdout, stderr, exit, base, version }) {
     }
   }
 
+  if (!reports) {
+    lines.push("", "Execution not checked (no reports input).");
+    log.push("Execution not checked (no reports input).");
+  }
+
   if (report.warnings.length > 0) {
     lines.push("", `<details><summary>Warnings (${report.warnings.length})</summary>`, "");
     for (const w of report.warnings) {
@@ -113,6 +123,58 @@ export function render({ stdout, stderr, exit, base, version }) {
   }
 
   return { summary: `${lines.join("\n")}\n${footer}`, log: log.join("\n"), exit };
+}
+
+/** Warning codes about linked tests' results, also shown as notes in the Execution section. */
+const NOTE_CODES = new Set(["report-test-failed", "report-test-conflict"]);
+const STATES = { absent: "absent from reports", skipped: "skipped in reports" };
+
+/** The Execution section: computed only from reports[], ruleFacts[], notExecuted[], links[] and warnings[]. */
+function execution(report, lines, log) {
+  const count = (value) => value.toLocaleString("en-US");
+  const n = report.reports.length;
+  const heading = `Execution (from ${count(n)} ${n === 1 ? "report" : "reports"})`;
+  lines.push("", `### ${heading}`, "");
+  log.push(heading);
+  for (const r of report.reports) {
+    lines.push(`- ${code(r.path)} ${esc(r.format)}, ${count(r.entries)} entries, ${count(r.matched)} matched`);
+  }
+  const linked = report.ruleFacts.filter((rule) => rule.linked).length;
+  const executed = report.ruleFacts.filter((rule) => rule.executed === "yes").length;
+  const notExecuted = report.notExecuted.length;
+  const executedLine = `Executed: ${count(executed)} of ${count(linked)} linked rules; ${count(notExecuted)} not executed; ${count(linked - executed - notExecuted)} not covered by a report.`;
+  lines.push("", executedLine);
+  log.push(executedLine);
+  // Computed from links[] alone, so it works with CLIs that emit no unmatchable warning (0.0.8).
+  const links = report.links ?? [];
+  const unmatchable = links.filter((link) => link.execution === "unmatchable").length;
+  if (unmatchable > 0) {
+    const line = unmatchable === 1
+      ? "1 linked test could not be matched to a report entry."
+      : `${count(unmatchable)} linked tests could not be matched to a report entry.`;
+    lines.push(line);
+    log.push(line);
+  }
+  if (notExecuted > 0) {
+    lines.push("", "#### Rules linked but not executed", "");
+    for (const { id } of report.notExecuted) {
+      const tests = new Map();
+      for (const link of links) {
+        if (link.id !== id || link.execution === undefined) continue;
+        const ref = link.ref ?? `${link.file}:${link.line}`;
+        const state = STATES[link.execution] ?? link.execution;
+        tests.set(`${ref}\0${state}`, { ref, state });
+      }
+      const list = [...tests.values()];
+      lines.push(`- ${code(id)} ${list.map((t) => `${code(t.ref)} (${esc(t.state)})`).join(", ")}`.trimEnd());
+      log.push(`  ✖ ${oneLine(id)}: linked but not executed: ${list.map((t) => `${oneLine(t.ref)} (${oneLine(t.state)})`).join(", ")}`);
+    }
+  }
+  const notes = report.warnings.filter((w) => NOTE_CODES.has(w.code));
+  if (notes.length > 0) {
+    lines.push("", "#### Notes", "");
+    for (const w of notes) lines.push(`- ${esc(w.message)}`);
+  }
 }
 
 /** A diagnostic for a failure outside the CLI: always exit 2. */
@@ -132,7 +194,7 @@ function unexpected(reason, stderr, version) {
 }
 
 /** Returns why the report cannot be rendered, or "" when it can. Unknown fields are ignored. */
-export function invalidReport(report, exit, withBase) {
+export function invalidReport(report, exit, withBase, withReports = false) {
   if (!isObject(report)) return "the report is not a JSON object";
   if (report.schemaVersion !== 1) return `unsupported schemaVersion ${JSON.stringify(report.schemaVersion)}`;
   if (typeof report.ok !== "boolean") return "ok is not a boolean";
@@ -160,6 +222,10 @@ export function invalidReport(report, exit, withBase) {
     );
     if (index >= 0) return `linkProblems[${index}] is malformed`;
   }
+  if (withReports) {
+    const fault = invalidExecution(report);
+    if (fault) return fault;
+  }
   if (withBase) {
     const change = report.contractChange;
     if (!isObject(change)) return "contractChange is missing";
@@ -169,6 +235,36 @@ export function invalidReport(report, exit, withBase) {
       (r) => !isObject(r) || typeof r.kind !== "string" || typeof r.path !== "string" || (r.ruleId !== undefined && typeof r.ruleId !== "string"),
     );
     if (index >= 0) return `contractChange.reasons[${index}] is malformed`;
+  }
+  return "";
+}
+
+/** The fields `check --report` adds; required when the `reports` input was given. Unknown values are ignored. */
+function invalidExecution(report) {
+  const count = (value) => Number.isInteger(value) && value >= 0;
+  const lists = {
+    reports: (r) =>
+      isObject(r) && typeof r.path === "string" && typeof r.format === "string" && Array.isArray(r.families) &&
+      r.families.every((f) => typeof f === "string") && count(r.entries) && count(r.matched) && count(r.ambiguous),
+    notExecuted: (r) => isObject(r) && typeof r.id === "string" && typeof r.path === "string",
+    ruleFacts: (r) =>
+      isObject(r) && typeof r.id === "string" && typeof r.path === "string" && typeof r.linked === "boolean" &&
+      (r.executed === null || typeof r.executed === "string"),
+  };
+  for (const [name, valid] of Object.entries(lists)) {
+    if (report[name] === undefined) return `${name} is missing although reports were given`;
+    if (!Array.isArray(report[name])) return `${name} is not an array`;
+    const index = report[name].findIndex((entry) => !valid(entry));
+    if (index >= 0) return `${name}[${index}] is malformed`;
+  }
+  if (report.links !== undefined) {
+    if (!Array.isArray(report.links)) return "links is not an array";
+    const index = report.links.findIndex(
+      (l) =>
+        !isObject(l) || typeof l.id !== "string" || typeof l.file !== "string" || !Number.isInteger(l.line) ||
+        (l.ref !== undefined && typeof l.ref !== "string") || (l.execution !== undefined && typeof l.execution !== "string"),
+    );
+    if (index >= 0) return `links[${index}] is malformed`;
   }
   return "";
 }
@@ -243,12 +339,20 @@ export function main(env = process.env, { node = process.execPath } = {}) {
   }
 
   const bin = join(prefix, "node_modules", "@invariantly", "cli", "dist", "index.js");
-  const args = [bin, "check", file, "--json", ...(base === undefined ? [] : ["--base", base])];
+  // The `=` form keeps each line one argument, also when it starts with "-"; no shell is involved.
+  const reportArgs = [...lines(env.INV_REPORTS).map((p) => `--report=${p}`), ...lines(env.INV_REPORT_ROOTS).map((d) => `--report-root=${d}`)];
+  const reports = lines(env.INV_REPORTS).length > 0;
+  const args = [bin, "check", file, "--json", ...(base === undefined ? [] : ["--base", base]), ...reportArgs];
   const cli = spawnSync(node, args, { encoding: "utf8", env: child, maxBuffer: 64 * 1024 * 1024 });
   if (cli.error) return finish(diagnostic("could not run the CLI", cli.error.message, version), env);
   if (cli.signal) return finish(diagnostic(`the CLI was terminated by ${cli.signal}`, (cli.stderr ?? "").trim(), version), env);
 
-  return finish(render({ stdout: cli.stdout ?? "", stderr: cli.stderr ?? "", exit: cli.status, base, version }), env);
+  return finish(render({ stdout: cli.stdout ?? "", stderr: cli.stderr ?? "", exit: cli.status, base, version, reports }), env);
+}
+
+/** A multi-line input: one entry per line, surrounding spaces trimmed, blank lines dropped. No glob expansion. */
+function lines(value) {
+  return (value ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
 }
 
 /** Logs the result, appends the summary when a path is set, and returns the exit code. */

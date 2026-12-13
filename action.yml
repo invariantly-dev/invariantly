@@ -12,6 +12,14 @@ inputs:
     description: Registry path, relative to the workspace.
     required: false
     default: invariants.yaml
+  reports:
+    description: Test-runner reports (Vitest/Jest JSON or JUnit XML) to check execution against, one path per line, relative to the workspace. Blank lines and surrounding spaces are ignored; no glob expansion.
+    required: false
+    default: ""
+  report-roots:
+    description: Path prefixes the reports were written under (for example /__w/repo/repo) or project roots relative to the workspace, one directory per line. Blank lines and surrounding spaces are ignored; no glob expansion. Requires reports.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -43,4 +51,6 @@ runs:
         INV_FILE: ${{ inputs.file }}
         INV_EVENT: ${{ github.event_name }}
         INV_BASE: ${{ github.event.pull_request.base.sha }}
+        INV_REPORTS: ${{ inputs.reports }}
+        INV_REPORT_ROOTS: ${{ inputs.report-roots }}
       run: node "$GITHUB_ACTION_PATH/action/run.mjs"
