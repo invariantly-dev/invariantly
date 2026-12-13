@@ -192,6 +192,13 @@ export interface MergeInput {
   schema: object;
   /** Problems already found while recognising the drafts (`classifyDraft`); reported first, and nothing is built when there are any. */
   prior?: readonly MergeProblem[];
+  /**
+   * Unit-test seam only; no caller outside tests sets it. Receives the serialised merged text and
+   * returns the text the final checks run on. It exists because the `result-changed` comparison
+   * cannot be reached through real input: the text it checks is built from the registry's own
+   * parse and the drafts' validated data, so every value survives the round trip.
+   */
+  afterBuild?: (text: string) => string;
 }
 
 export type MergeResult =
@@ -381,7 +388,8 @@ export function mergeDrafts(input: MergeInput): MergeResult {
     scalar.type = Scalar.QUOTE_DOUBLE;
     tests.items.push(scalar);
   }
-  const text = doc.toString(format);
+  const built = doc.toString(format);
+  const text = input.afterBuild === undefined ? built : input.afterBuild(built);
 
   // Check 5: the result is a valid registry, and every value but the appended ones is unchanged.
   const result = validateText(text, input.schema, REGISTRY_NAME);
