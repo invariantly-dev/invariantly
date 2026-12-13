@@ -1309,9 +1309,11 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     // An arrow function's expression body (`(c) => it(c.name, …)`, `(ok) => ok ? it(…) : null`) floats like a helper's block.
     const floating = top.floating || top.arrow ? { floating: true as const } : {};
     if (call < 0) continue;
-    // A chain is a test or suite call only when every member is a runner modifier: `test.slice(…)` on a variable
-    // named `test` is not a test (external review of 0.0.9).
-    if (!modifiers.every((m) => TEST_API.has(m))) continue;
+    // A chain is a test or suite call when every member is a runner modifier. A chain with another member (a runner
+    // extension such as `it.effect(…)`, or `test.slice(…)` on a variable named `test`) is one only when the call looks
+    // like a test declaration: a whole string literal title, then a comma, and a function among its arguments
+    // (external review of 0.0.9).
+    if (!modifiers.every((m) => TEST_API.has(m)) && !declaresTest(tokens, call)) continue;
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
@@ -1341,6 +1343,22 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
   return found;
 }
 
+
+/**
+ * Whether the call whose argument list opens at `open` looks like a test declaration: its first argument is a
+ * whole quoted string literal followed by a comma, and the argument list holds a function (`=>` or `function`).
+ */
+function declaresTest(tokens: Token[], open: number): boolean {
+  if (tokens[open + 1]?.quoted !== true || tokens[open + 2]?.value !== ",") return false;
+  const end = matchingParen(tokens, open);
+  if (end < 0) return false;
+  for (let i = open + 3; i < end; i++) {
+    const t = tokens[i]!;
+    if (t.type === "id" && t.value === "function") return true;
+    if (t.type === "punct" && t.value === "=" && tokens[i + 1]?.type === "punct" && tokens[i + 1]!.value === ">") return true;
+  }
+  return false;
+}
 
 /**
  * True for `.skipIf(true)` and `.runIf(false)`: the modifier `name` called with the single bare literal `arg`.

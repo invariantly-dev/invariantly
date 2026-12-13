@@ -186,6 +186,19 @@ describe("attributing report entries to .each tests", () => {
   });
 
   it.each([
+    ["a loop", 'for (const x of xs) { it("adds 1", () => {}); }'],
+    ["a helper", 'function helper() { it("adds 1", () => {}); }\nhelper();'],
+    ["an arrow expression", 'xs.forEach((x) => it("adds 1", () => {}));'],
+  ])("[INV-07] attributes its own entry to a floating literal test alone in its file, in %s (never ambiguous with itself)", (_label, source) => {
+    for (const format of ["json", "junit"] as const) {
+      const { states, ambiguous, warnings } = attribute(source, [[["adds 1"]]], format);
+      expect(states).toEqual({ "adds 1": "passed" });
+      expect(ambiguous).toEqual([]);
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  it.each([
     ["a test with an unreadable title", 'it(name, () => {});'],
     ["a test whose title is not a whole literal", 'it("adds " + n, () => {});'],
     ["a floating test in a helper", 'function helper(t) { it(t, () => {}); }'],
