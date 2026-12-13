@@ -1393,11 +1393,12 @@ describe("check is read-only and offline", () => {
     }
     // index.ts loads its command modules lazily. Each dynamic import names one of the
     // allowed modules, `./doctor.js`, `./analyze.js`, `./propose.js` or `./link.js`, the only modules that start a
-    // process; each is loaded for its own command alone, which the runtime tests below confirm.
+    // process, or `./apply.js`, which starts none and writes invariants.yaml (INV-24); each is loaded for its own
+    // command alone, which the runtime tests below (and apply.test.ts for apply) confirm.
     const index = source("index.ts");
     const dynamic = [...index.matchAll(/\bimport\s*\(\s*"([^"]+)"\s*\)/g)].map((m) => m[1]);
     expect(dynamic.length).toBe([...index.matchAll(/\bimport\s*\(/g)].length);
-    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js"], `index.ts imports ${spec}`).toContain(spec);
+    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./apply.js"], `index.ts imports ${spec}`).toContain(spec);
     // ./doctor.js is imported exactly once, and only inside the `doctor` branch.
     const doctorImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/doctor\.js"\s*\)/g)];
     expect(doctorImports).toHaveLength(1);
@@ -1430,6 +1431,14 @@ describe("check is read-only and offline", () => {
     const linkBranchEnd = index.indexOf("\n  }\n", linkBranch);
     expect(linkImports[0].index).toBeGreaterThan(linkBranch);
     expect(linkImports[0].index).toBeLessThan(linkBranchEnd);
+    // ./apply.js is imported exactly once, and only inside the `apply` branch.
+    const applyImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/apply\.js"\s*\)/g)];
+    expect(applyImports).toHaveLength(1);
+    const applyBranch = index.indexOf(`if (command === "apply") {`);
+    expect(applyBranch).toBeGreaterThan(-1);
+    const applyBranchEnd = index.indexOf("\n  }\n", applyBranch);
+    expect(applyImports[0].index).toBeGreaterThan(applyBranch);
+    expect(applyImports[0].index).toBeLessThan(applyBranchEnd);
     expect(index).not.toMatch(/\brequire\s*\(|\beval\s*\(|new Function/);
   });
 
