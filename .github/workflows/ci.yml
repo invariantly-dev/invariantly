@@ -40,3 +40,23 @@ jobs:
         with:
           # The report from the test step of this run and this commit (same-run reports only).
           reports: ${{ runner.temp }}/vitest-report.json
+
+  # `invariantly apply` must work on native Windows (.ai/specs/2026-12-13-init.md, AC-A9). Only its
+  # tests run here: the rest of the suite (fake `claude`, POSIX permissions) is Linux-only today.
+  apply-windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build, then run the apply tests
+        run: |
+          pnpm --filter @invariantly/cli run build
+          pnpm --filter @invariantly/cli exec vitest run test/apply.test.ts

@@ -414,11 +414,11 @@ rules:
     const r = repo({ "review/my-rules.yaml": RULES_DRAFT, "links-reviewed.txt": LINKS_DRAFT });
     const first = cli(r, ["review/my-rules.yaml"]);
     expect(first.status, first.stderr).toBe(0);
-    expect(first.stdout).toContain("Deleted review/my-rules.yaml\n");
+    expect(first.stdout).toContain(`Deleted ${join("review", "my-rules.yaml")}\n`);
     // From a subdirectory: the draft is relative to the current directory, the registry is at the root.
     const second = cli(r, ["../links-reviewed.txt"], { cwd: join(r.dir, "review") });
     expect(second.status, second.stderr).toBe(0);
-    expect(second.stdout.split("\n")[0]).toBe("✔ ../invariants.yaml: added 0 rules and 2 links");
+    expect(second.stdout.split("\n")[0]).toBe(`✔ ${join("..", "invariants.yaml")}: added 0 rules and 2 links`);
     expect(existsSync(join(r.dir, "links-reviewed.txt"))).toBe(false);
   }, SLOW);
 
@@ -827,6 +827,18 @@ describe("invariantly apply: the write (trace tests)", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toEqual([`⚠ kept ${LINKS}: deleting it failed (EBUSY); delete it yourself`]);
     expect(readFileSync(r.registry, "utf8")).toContain("test_refund_is_capped");
+  });
+});
+
+describe("invariantly apply: help", () => {
+  it("[INV-25] --help lists apply and its exit codes; usage errors of other commands keep the old help text", () => {
+    const help = spawnSync(process.execPath, [bin, "--help"], { encoding: "utf8", env: environment() });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain("  invariantly apply [draft]              Merge a draft you reviewed (from propose or link) into\n");
+    expect(help.stdout).toMatch(/^  apply     0 invariants\.yaml written, 1 not a draft or an item failed a check \(nothing$/m);
+    const usage = spawnSync(process.execPath, [bin, "doctor", "extra"], { encoding: "utf8", env: environment() });
+    expect(usage.status).toBe(2);
+    expect(usage.stderr).not.toContain("invariantly apply");
   });
 });
 

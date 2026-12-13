@@ -187,6 +187,24 @@ rules:
     check: integration
     components: [packages/cli/src/check.ts, packages/cli/src/index.ts, packages/cli/src/report.ts]
 
+  # INV-24 and INV-25 guard apply (.ai/specs/2026-12-13-init.md, "invariantly apply (PR 1)").
+  # Added with their [INV-NN] tests in the apply implementation PR, with apply.ts and merge.ts in
+  # contract_paths; a maintainer approves them there.
+  - id: INV-24
+    statement: "`invariantly apply` writes no file but `invariants.yaml` at the work-tree root, through one temporary file `.invariants.yaml.apply.tmp` renamed over it, or one exclusive create when no registry exists. It writes only after every item of the draft passed its checks and the result passed validation with every existing rule and `contract_paths` unchanged in value, and only while `invariants.yaml` is still the file it read, byte for byte. It deletes no file except its own temporary file and, after a successful write, the draft or drafts it read, each only while unchanged since it was read. It starts no agent, makes no network call, never runs when `CI` is set, and never opens a path named inside a draft. The same merge, with the same checks, is the only way `invariantly init` adds links to the registry it wrote."
+    source: ".ai/specs/2026-12-13-init.md (invariantly apply, Q7–Q9); product brief R10 (supersedes R01), D33"
+    rationale: "apply is the one command that changes a user's registry; a write that skipped a check, mixed in a stale file, overwrote a concurrent edit or ran unattended in CI would change promises without the review R10 requires."
+    status: approved
+    check: integration
+    components: [packages/cli/src/apply.ts, packages/cli/src/merge.ts, packages/cli/src/check.ts, packages/cli/src/index.ts]
+  - id: INV-25
+    statement: "`invariantly apply` exits 0 only after writing `invariants.yaml`, 1 when the draft is not a recognised draft or any of its items fails a check (nothing written), and 2 for a usage, environment, file or registry error (nothing written); on failure it prints nothing to stdout."
+    source: ".ai/specs/2026-12-13-init.md (invariantly apply: exit codes)"
+    rationale: "Scripts and people branch on these codes; a zero without a written registry, or a mixed stdout on failure, would be read as a merged draft."
+    status: approved
+    check: integration
+    components: [packages/cli/src/apply.ts, packages/cli/src/merge.ts, packages/cli/src/index.ts]
+
 contract_paths:
   - invariants.yaml
   - schema/**
@@ -200,5 +218,7 @@ contract_paths:
   - packages/cli/src/analyze.ts
   - packages/cli/src/propose.ts
   - packages/cli/src/link.ts
+  - packages/cli/src/apply.ts
+  - packages/cli/src/merge.ts
   - action.yml
   - action/**
