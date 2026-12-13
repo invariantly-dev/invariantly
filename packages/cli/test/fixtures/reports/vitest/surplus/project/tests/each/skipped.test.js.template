@@ -1,0 +1,4 @@
+import { it } from "vitest";
+
+const disabled = true;
+it.skipIf(disabled).each([1, 1])("refund %i", () => {});

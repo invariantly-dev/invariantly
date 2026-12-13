@@ -1,0 +1,3 @@
+import { it } from "vitest";
+
+it.each([1, 1])("refund %i", () => {});

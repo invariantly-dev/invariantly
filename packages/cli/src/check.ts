@@ -897,8 +897,9 @@ interface MappedReportEntry {
 }
 
 /**
- * Entries of one file record, all taken by the same literal test, that outnumber the declarations able to produce
- * their title and mix executed with not-run entries.
+ * Entries of one file record that mix executed with not-run entries where a test registered outside the file may
+ * share the title: all taken by the same literal test and outnumbering the declarations able to produce their title
+ * (`template` unset), or all attributed to the same `.each` / `.for` template with the same rendered title chain.
  */
 interface SurplusGroup {
   test: IndexedTest;
@@ -906,21 +907,28 @@ interface SurplusGroup {
   entries: number[];
   /** `file:line` of every scanned declaration that can produce the title. */
   declarations: string[];
+  /** Set for entries of a template (external review of 0.0.11). */
+  template?: true;
 }
 
 /** How many unmatched entries `report-entries-unmatched` names. */
 const UNMATCHED_NAMED = 5;
 /** Report text in a warning is cut to this many code points. */
 const REPORT_TEXT_LIMIT = 160;
+/** A cut report text keeps this many code points of its end, so parameters at the end stay visible. */
+const REPORT_TEXT_TAIL = 40;
 
 /**
- * Report text (a path or a title) for a warning: cut to a safe length, then JSON-quoted, which escapes C0 controls,
- * quotes and lone surrogates; C1 controls and line, paragraph and direction marks are escaped as well.
+ * Report text (a path or a title) for a warning: cut to a safe length (its head, `…`, and its last 40 code points),
+ * then JSON-quoted, which escapes C0 controls, quotes and lone surrogates; C1 controls and line, paragraph and
+ * direction marks are escaped as well. For display only: never compare or group by the result.
  */
 export function reportText(text: string): string {
-  const head = text.length > REPORT_TEXT_LIMIT * 2 ? text.slice(0, REPORT_TEXT_LIMIT * 2) : text;
-  const chars = [...head];
-  const cut = chars.length > REPORT_TEXT_LIMIT ? chars.slice(0, REPORT_TEXT_LIMIT).join("") + "…" : text;
+  const chars = [...(text.length > REPORT_TEXT_LIMIT * 2 ? text.slice(0, REPORT_TEXT_LIMIT * 2) : text)];
+  // The last 80 code units hold at least the last 40 whole code points (a pair split by the slice comes first).
+  const cut = chars.length > REPORT_TEXT_LIMIT
+    ? chars.slice(0, REPORT_TEXT_LIMIT - REPORT_TEXT_TAIL).join("") + "…" + [...text.slice(-REPORT_TEXT_TAIL * 2)].slice(-REPORT_TEXT_TAIL).join("")
+    : text;
   return JSON.stringify(cut).replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
     (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
@@ -932,31 +940,42 @@ export function reportText(text: string): string {
  * with more entries than declarations that can produce the title, mixing executed (passed, failed, error) with not-run
  * (skipped, pending, todo) entries, could hand a skipped test a twin's pass: the whole group is ambiguous. A surplus
  * group whose entries all ran keeps its evidence (the test ran, or a twin did). vitest 5.1.2 gives one entry per test
- * for `retry` and `repeats`, and one file record per project, so none of them forms a group. pytest entries never
- * reach this (parameter suffixes are legitimate repeats); neither do entries already ambiguous or taken by a template.
+ * for `retry` and `repeats` (one per case for a template), and one file record per project, so none of them forms a
+ * group. pytest entries never reach this (parameter suffixes are legitimate repeats); neither do ambiguous entries.
+ *
+ * The external review of 0.0.11: the entries attributed to one `.each` / `.for` template are grouped by their exact
+ * rendered title chain. Cases may legitimately repeat a rendered title (`it.each([1, 1])`), so the count says nothing;
+ * a rendered title with both executed and not-run entries is ambiguous (a hidden twin may have run while the case was
+ * skipped). Entries with the template's other rendered titles keep their evidence.
  */
 function surplusGroups(entries: readonly ReportEntry[], matches: readonly MappedReportEntry[]): SurplusGroup[] {
-  const groups = new Map<number, Map<IndexedTest, number[]>>();
+  // Per file record, per test, per rendered title chain (a literal test has one title chain).
+  const groups = new Map<number, Map<IndexedTest, Map<string, number[]>>>();
   for (const [at, entry] of entries.entries()) {
     const match = matches[at]!;
     const test = match.tests[0];
-    if (match.family !== "javascript" || match.ambiguous || match.tests.length !== 1 || !test || test.parameterized
+    if (match.family !== "javascript" || match.ambiguous || match.tests.length !== 1 || !test
         || entry.title === undefined || entry.status === undefined || entry.record === undefined) continue;
     let byTest = groups.get(entry.record);
     if (!byTest) groups.set(entry.record, byTest = new Map());
-    const list = byTest.get(test);
+    let byTitle = byTest.get(test);
+    if (!byTitle) byTest.set(test, byTitle = new Map());
+    const title = !test.parameterized ? "" : JSON.stringify(entry.kind === "json" && entry.titles ? entry.titles : [entry.title]);
+    const list = byTitle.get(title);
     if (list) list.push(at);
-    else byTest.set(test, [at]);
+    else byTitle.set(title, [at]);
   }
   const surplus: SurplusGroup[] = [];
   for (const byTest of groups.values()) {
-    for (const [test, list] of byTest) {
+    for (const [test, byTitle] of byTest) {
       // A literal test takes an entry only when it is the one declaration able to produce the title.
       const declarations = [`${test.file}:${test.line}`];
-      if (list.length <= declarations.length) continue;
-      const ran = list.filter((at) => entries[at]!.status !== "skipped").length;
-      if (ran === 0 || ran === list.length) continue;
-      surplus.push({ test, entries: list, declarations });
+      for (const list of byTitle.values()) {
+        if (!test.parameterized && list.length <= declarations.length) continue;
+        const ran = list.filter((at) => entries[at]!.status !== "skipped").length;
+        if (ran === 0 || ran === list.length) continue;
+        surplus.push({ test, entries: list, declarations, ...(test.parameterized ? { template: true as const } : {}) });
+      }
     }
   }
   return surplus;
@@ -1018,6 +1037,8 @@ export function matchRunnerReports(
 ): {
   summaries: ReportSummary[]; families: Set<ReportFamily>; states: Map<IndexedTest, ReportStatus>; ambiguous: Set<IndexedTest>;
   outcomes: Map<IndexedTest, ReportOutcomes>;
+  /** Templates some of whose entries were dropped as ambiguous surplus (external review of 0.0.11). */
+  droppedTemplates: Set<IndexedTest>;
 } {
   const roots = [...new Set([resolve(root), "", ...reportRoots].map(reportPath).filter((path) => path !== undefined))];
   const jsFiles = reportFileIndex(scannedJs);
@@ -1026,6 +1047,7 @@ export function matchRunnerReports(
   const states = new Map<IndexedTest, ReportStatus>();
   const outcomes = new Map<IndexedTest, ReportOutcomes>();
   const ambiguous = new Set<IndexedTest>();
+  const droppedTemplates = new Set<IndexedTest>();
   const families = new Set<ReportFamily>();
   const strength: Record<ReportStatus, number> = { error: 0, skipped: 0, failed: 1, passed: 2 };
   const summaries = reports.map((report) => {
@@ -1038,6 +1060,7 @@ export function matchRunnerReports(
     const collisions = new Map<string, { message: (count: number) => string; count: number }>();
     const matches = report.entries.map((entry) => matchReportEntry(entry, index, roots, jsFiles, pyFiles, pytestKeys));
     for (const surplus of surplusGroups(report.entries, matches)) {
+      if (surplus.template) droppedTemplates.add(surplus.test);
       for (const at of surplus.entries) matches[at] = { family: "javascript", ambiguous: true, tests: [surplus.test], surplus };
     }
     for (const [at, entry] of report.entries.entries()) {
@@ -1046,17 +1069,22 @@ export function matchRunnerReports(
       if (match.ambiguous) {
         ambiguousCount++;
         for (const test of match.tests) ambiguous.add(test);
-        const named = `${reportText(entry.file ?? (entry.kind === "junit" ? entry.classname : ""))}${entry.title === undefined ? "" : ` :: ${reportText(entry.title)}`}`;
-        const detail = match.surplus
-          ? ` (more report entries than scanned tests for this title: ${match.surplus.entries.length} entries, ${match.surplus.declarations.length} declaration${match.surplus.declarations.length === 1 ? "" : "s"} at ${match.surplus.declarations.join(", ")}; a test registered outside the file, for example by an imported helper, may share the title)`
-          : match.declarations ? ` (could be any of ${match.declarations.join(", ")})` : "";
-        const key = `${named}\0${detail}\0${match.surplus ? "surplus" : ""}`;
+        const file = entry.file ?? (entry.kind === "junit" ? entry.classname : "");
+        const named = `${reportText(file)}${entry.title === undefined ? "" : ` :: ${reportText(entry.title)}`}`;
+        const surplus = match.surplus;
+        const detail = surplus?.template
+          ? ` (the same rendered title was both run and not run for the .each/.for template at ${surplus.declarations.join(", ")}: ${surplus.entries.length} entries; a test registered outside the file, for example by an imported helper, may share the title)`
+          : surplus
+            ? ` (more report entries than scanned tests for this title: ${surplus.entries.length} entries, ${surplus.declarations.length} declaration${surplus.declarations.length === 1 ? "" : "s"} at ${surplus.declarations.join(", ")}; a test registered outside the file, for example by an imported helper, may share the title)`
+            : match.declarations ? ` (could be any of ${match.declarations.join(", ")})` : "";
+        // Grouped by the full file, title and reason (external review of 0.0.11): never by the cut display text.
+        const key = JSON.stringify([file, entry.title ?? null, detail, surplus ? "surplus" : ""]);
         const seen = collisions.get(key);
         if (seen) seen.count++;
         else {
           collisions.set(key, {
             count: 1,
-            message: (count) => match.surplus || count === 1
+            message: (count) => surplus || count === 1
               ? `${report.path}: ambiguous report entry ${named}${detail}`
               : `${report.path}: ambiguous report entry ${named} (${count} entries${detail ? `; ${detail.slice(2)}` : ")"}`,
           });
@@ -1068,6 +1096,7 @@ export function matchRunnerReports(
         unmatched++;
         if (unmatchedNames.length < UNMATCHED_NAMED) {
           const file = entry.file ?? (entry.kind === "junit" ? entry.classname : "");
+          // reportText keeps the head and the end of a long title, as in `report-entry-ambiguous`.
           unmatchedNames.push(`${reportText(file)}${entry.title === undefined ? "" : ` :: ${reportText(entry.title)}`}`);
         }
         continue;
@@ -1098,7 +1127,7 @@ export function matchRunnerReports(
     for (const family of covered) families.add(family);
     return { path: report.path, format: report.format, families: [...covered], entries, matched, ambiguous: ambiguousCount };
   });
-  return { summaries, families, states, ambiguous, outcomes };
+  return { summaries, families, states, ambiguous, outcomes, droppedTemplates };
 }
 
 /** The reports in which a matched test passed, and those in which it failed or had a JUnit `<error>`. */
@@ -1137,9 +1166,11 @@ function applyRunnerEvidence(
         const list = (paths: Set<string>): string => [...paths].join(", ");
         note("report-test-conflict", `linked test passed in ${list(seen.passed)} but failed in ${list(seen.failed)}`);
       }
-    } else if (status !== undefined) {
+    } else if (status !== undefined && !evidence.droppedTemplates.has(test!)) {
       execution = "skipped";
     } else if (test === undefined || test.parameterized || tests.length > 1 || evidence.ambiguous.has(test)) {
+      // A template with no executed entry left, some of whose entries were dropped as ambiguous, is `unmatchable`
+      // rather than `skipped`: a dropped pass may have been the template's own (external review of 0.0.11).
       execution = "unmatchable";
       if (evidence.families.has(family)) note("report-test-unmatchable", "linked test cannot be matched to report entries");
     } else {

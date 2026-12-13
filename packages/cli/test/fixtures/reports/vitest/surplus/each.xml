@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="20" failures="0" errors="0" time="0.010628053">
+    <testsuite name="tests/each/control.test.js" timestamp="2026-12-13T18:31:33.089Z" hostname="cezar-vm" tests="3" failures="0" errors="0" skipped="2" time="0.001069922">
+        <testcase classname="tests/each/control.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/control.test.js" name="refund 2" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/control.test.js" name="smoke" time="0.000560378">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/each/mixed.test.js" timestamp="2026-12-13T18:31:33.090Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="1" time="0.001159714">
+        <testcase classname="tests/each/mixed.test.js" name="refund 1" time="0.000556961">
+        </testcase>
+        <testcase classname="tests/each/mixed.test.js" name="refund 2" time="0.000118084">
+            <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/each/orders.test.js" timestamp="2026-12-13T18:31:33.090Z" hostname="cezar-vm" tests="3" failures="0" errors="0" skipped="2" time="0.001143756">
+        <testcase classname="tests/each/orders.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/orders.test.js" name="refund 2" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/orders.test.js" name="refund 1" time="0.00053842">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/each/repeats.test.js" timestamp="2026-12-13T18:31:33.090Z" hostname="cezar-vm" tests="4" failures="0" errors="0" skipped="2" time="0.001553758">
+        <testcase classname="tests/each/repeats.test.js" name="repeated 1" time="0.000699961">
+        </testcase>
+        <testcase classname="tests/each/repeats.test.js" name="repeated 1" time="0.000272209">
+        </testcase>
+        <testcase classname="tests/each/repeats.test.js" name="skipped with repeats 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/repeats.test.js" name="skipped with repeats 1" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/each/retry.test.js" timestamp="2026-12-13T18:31:33.090Z" hostname="cezar-vm" tests="4" failures="0" errors="0" skipped="2" time="0.004689273">
+        <testcase classname="tests/each/retry.test.js" name="retried 1" time="0.00317889">
+        </testcase>
+        <testcase classname="tests/each/retry.test.js" name="retried 1" time="0.000521919">
+        </testcase>
+        <testcase classname="tests/each/retry.test.js" name="skipped with retry 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/retry.test.js" name="skipped with retry 1" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/each/same.test.js" timestamp="2026-12-13T18:31:33.091Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="0" time="0.00101163">
+        <testcase classname="tests/each/same.test.js" name="refund 1" time="0.000497503">
+        </testcase>
+        <testcase classname="tests/each/same.test.js" name="refund 1" time="0.000045459">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/each/skipped.test.js" timestamp="2026-12-13T18:31:33.091Z" hostname="cezar-vm" tests="2" failures="0" errors="0" skipped="2" time="0">
+        <testcase classname="tests/each/skipped.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="tests/each/skipped.test.js" name="refund 1" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+</testsuites>
