@@ -96,7 +96,7 @@ npx vitest run --reporter=json --outputFile=vitest.json
 npx @invariantly/cli check --report vitest.json
 ```
 
-A linked rule whose tests are all missing from the report makes `check` exit `1`. A failing test still counts as executed, so keep the test job and `check` as two separate required checks. Pass only reports produced by the same run on the same commit: evidence from several reports is combined, and an old report can hide a test that no longer runs. pytest works through JUnit XML ([reference](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#check-execution-from-runner-reports-check---report)). The bundled GitHub Action still performs the static check only.
+By default the GitHub Action checks links statically. Set its `reports` input to verify execution ([how](https://github.com/invariantly-dev/invariantly/blob/main/docs/github-action.md#check-that-linked-tests-ran)). A rule fails the execution check when all its active linked tests are known to be absent or skipped. When execution cannot be determined (an unmatched or ambiguous test, a rule outside the report's scope, an empty report), `check` can still exit `0`, so read the warnings and the "could not be matched" line. A failing test still counts as executed, so keep the test runner and invariantly as two separate required checks. Pass only reports from the same commit and workflow run: evidence from several reports is combined, and an old report can hide a test that no longer runs. pytest works through JUnit XML ([reference](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#check-execution-from-runner-reports-check---report)).
 
 ## Status
 
