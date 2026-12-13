@@ -31,7 +31,7 @@ jobs:
 
 ## Check that linked tests ran
 
-> **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references after `0.0.8` (the next release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked. The summary then ends with `Execution not checked (no reports input).`, the same line it shows when you give no reports.
+> **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references after `0.0.8` (the next release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked, and its summary has no Execution section and no `Execution not checked` line. If you pass `reports` and the summary shows neither, the pinned Action is too old.
 
 Without reports, `check` knows that a rule has a linked test, not that the test ran. Give the Action the test runner's reports and it also checks that every linked rule has a test the reports show as executed (`check --report`, see [commands](commands.md)).
 
