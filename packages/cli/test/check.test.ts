@@ -1392,13 +1392,13 @@ describe("check is read-only and offline", () => {
       if (name !== "index.ts") expect(text, name).not.toMatch(/\bimport\s*\(/);
     }
     // index.ts loads its command modules lazily. Each dynamic import names one of the
-    // allowed modules, `./doctor.js`, `./analyze.js`, `./propose.js` or `./link.js`, the only modules that start a
+    // allowed modules, `./doctor.js`, `./analyze.js`, `./propose.js`, `./link.js` or `./init.js`, the only modules that start a
     // process, or `./apply.js`, which starts none and writes invariants.yaml (INV-24); each is loaded for its own
     // command alone, which the runtime tests below (and apply.test.ts for apply) confirm.
     const index = source("index.ts");
     const dynamic = [...index.matchAll(/\bimport\s*\(\s*"([^"]+)"\s*\)/g)].map((m) => m[1]);
     expect(dynamic.length).toBe([...index.matchAll(/\bimport\s*\(/g)].length);
-    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./apply.js"], `index.ts imports ${spec}`).toContain(spec);
+    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./init.js", "./apply.js"], `index.ts imports ${spec}`).toContain(spec);
     // ./doctor.js is imported exactly once, and only inside the `doctor` branch.
     const doctorImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/doctor\.js"\s*\)/g)];
     expect(doctorImports).toHaveLength(1);
@@ -1423,6 +1423,14 @@ describe("check is read-only and offline", () => {
     const proposeBranchEnd = index.indexOf("\n  }\n", proposeBranch);
     expect(proposeImports[0].index).toBeGreaterThan(proposeBranch);
     expect(proposeImports[0].index).toBeLessThan(proposeBranchEnd);
+    // ./init.js is imported exactly once, and only inside the `init` branch.
+    const initImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/init\.js"\s*\)/g)];
+    expect(initImports).toHaveLength(1);
+    const initBranch = index.indexOf(`if (command === "init") {`);
+    expect(initBranch).toBeGreaterThan(-1);
+    const initBranchEnd = index.indexOf("\n  }\n", initBranch);
+    expect(initImports[0].index).toBeGreaterThan(initBranch);
+    expect(initImports[0].index).toBeLessThan(initBranchEnd);
     // ./link.js is imported exactly once, and only inside the `link` branch.
     const linkImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/link\.js"\s*\)/g)];
     expect(linkImports).toHaveLength(1);

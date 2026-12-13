@@ -76,9 +76,15 @@ Exit codes:
 --json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
 Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json`;
 
-// `apply` is listed in --help only, so the usage errors of the other commands, which print HELP,
+// `init` and `apply` are listed in --help only, so the usage errors of the other commands, which print HELP,
 // keep their output byte for byte (golden snapshots).
-const HELP_APPLY = `  invariantly apply [draft]              Merge a draft you reviewed (from propose or link) into
+const HELP_APPLY = `  invariantly init [dir]                 Create invariants.yaml at the root of the git repository
+                                         that contains [dir] (default: .) when none exists: one
+                                         read-only \`claude\` run finds promises, a second finds the
+                                         tests that check them. Writes no rule as approved, keeps
+                                         only links to an existing, active test, and changes no
+                                         other file; does not run in CI
+  invariantly apply [draft]              Merge a draft you reviewed (from propose or link) into
                                          invariants.yaml at the root of the git work tree that
                                          contains the current directory. Without [draft]: the
                                          drafts at that root, rules first. Takes everything still
@@ -86,7 +92,14 @@ const HELP_APPLY = `  invariantly apply [draft]              Merge a draft you r
                                          if any fails; then deletes the draft. No agent, no
                                          network; does not run in CI
   invariantly --version`;
-const HELP_APPLY_EXIT = `  apply     0 invariants.yaml written, 1 not a draft or an item failed a check (nothing
+const HELP_APPLY_EXIT = `  init      0 invariants.yaml written (also with rules without a test, or rules only after a
+            failed link step, with a warning), 1 the first agent ran but its output is empty,
+            invalid or used a refused tool, or no rule was left, 2 usage error, invariants.yaml
+            or a leftover temporary file already there, [dir] missing or not in a readable git
+            work tree, the root not writable, test files unreadable, writing failed, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout and write nothing.
+  apply     0 invariants.yaml written, 1 not a draft or an item failed a check (nothing
             written), 2 usage error, CI set, not in a git work tree, no draft found, a draft
             unreadable or over 4 MiB, invariants.yaml missing for a links draft, unreadable,
             invalid or changed while apply ran, test files unreadable, a leftover temporary
@@ -185,6 +198,17 @@ async function main(argv: string[]): Promise<number> {
     // Loaded only for `link`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { link } = await import("./link.js");
     const { exitCode, stdout } = await link(positionals[1] ?? ".", { json: values.json, schema }, { stderr: (line) => console.error(line) });
+    for (const line of stdout) console.log(line);
+    return exitCode;
+  }
+  if (command === "init") {
+    if (positionals.length > 2 || values.json || values.base !== undefined) {
+      console.error(`init takes at most one directory and no flags\n\n${HELP}`);
+      return 2;
+    }
+    // Loaded only for `init`, so `check` and `validate` never load the runner or a process module (INV-06).
+    const { init } = await import("./init.js");
+    const { exitCode, stdout } = await init(positionals[1] ?? ".", { schema }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }

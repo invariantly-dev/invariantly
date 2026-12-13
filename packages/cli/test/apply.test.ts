@@ -381,7 +381,7 @@ rules:
     const run = cli(r, []);
     expect(run.status).toBe(2);
     expect(run.stdout).toBe("");
-    expect(run.stderr).toBe("✖ apply: no invariants.yaml: apply a rules draft first (invariantly propose writes one). Nothing was written.\n");
+    expect(run.stderr).toBe("✖ apply: no invariants.yaml: run invariantly init, or apply a rules draft first (invariantly propose writes one). Nothing was written.\n");
     expect(snapshot(r.dir)).toEqual(before);
   });
 

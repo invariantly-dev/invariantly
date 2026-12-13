@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { MESSAGES } from "../src/analyze.js";
 import { MESSAGES as PROPOSE, type ReportInput } from "../src/propose.js";
 import { MESSAGES as LINK } from "../src/link.js";
+import { MESSAGES as INIT } from "../src/init.js";
 import { report, type DoctorResult } from "../src/doctor.js";
 import { describeFailure, FAILURE_KINDS, type RunnerFailure } from "../src/runner.js";
 
@@ -183,6 +184,43 @@ describe("no subscription advertising", () => {
     expect(texts.filter((line) => DENY.test(line))).toEqual([]);
     expect(texts.filter((line) => line.includes("%"))).toEqual([]);
     expect(LINK.notice(root).join(" ")).toMatch(/you are responsible for staying within your own agreement with the provider/i);
+  });
+
+  it("[INV-15] the init notice, every init message and the registry header match no deny-list pattern", () => {
+    const root = "/home/someone/repo";
+    const file = `${root}/invariants.yaml`;
+    const texts = [
+      ...INIT.notFound(root),
+      ...INIT.notDirectory(root),
+      ...INIT.unreadable(root, "EACCES"),
+      ...INIT.gitError(`no git repository found at or above ${root}`),
+      ...INIT.nothingToAnalyse(root),
+      ...INIT.registryExists(),
+      ...INIT.registryUnchecked(file, "EACCES"),
+      ...INIT.leftover(`${root}/.invariants.yaml.init.tmp`),
+      ...INIT.tempUnchecked(`${root}/.invariants.yaml.init.tmp`, "EACCES"),
+      ...INIT.notWritable(root),
+      ...INIT.scanFailed("EACCES"),
+      ...INIT.brokenInstall("/usr/lib/node_modules/@invariantly/cli/dist/prompts/link-v1.md"),
+      INIT.leftoverDraft(`${root}/invariants.proposed.yaml`),
+      ...INIT.notice(root),
+      INIT.step1(),
+      INIT.step2(42),
+      ...INIT.noneLeft(),
+      ...INIT.registryInvalid([{ path: "/rules/0/id", message: "must look like INV-01" }]),
+      ...INIT.appeared(file),
+      ...INIT.createFailed(file, "EACCES"),
+      ...(["removed", "gone", "replaced", "unchecked"] as const).flatMap((c) => INIT.writeFailed(file, "ENOSPC", c)),
+      ...INIT.linkFailed("the agent's output could not be used (not valid JSON)"),
+      ...INIT.registryChanged(),
+      ...(["removed", "gone", "replaced", "unchecked"] as const).flatMap((c) => INIT.tempCleanup(`${root}/.invariants.yaml.init.tmp`, c)),
+      ...INIT.header("candidates-v3+529e7e6776cd"),
+      ...INIT.header("candidates-v3+529e7e6776cd", "link-v1+d3ec421eddca"),
+    ];
+    expect(Object.keys(INIT)).toHaveLength(25);
+    expect(texts.length).toBeGreaterThan(40);
+    expect(texts.filter((line) => DENY.test(line))).toEqual([]);
+    expect(INIT.notice(root).join(" ")).toMatch(/you are responsible for staying within your own agreement with the provider/i);
   });
 
   it("[INV-15] the deny-list catches the wording it exists for", () => {

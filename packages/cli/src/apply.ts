@@ -139,7 +139,7 @@ export const MESSAGES = {
     `✖ apply: ${printable(file)} is not a valid registry (${count} problem(s)); nothing was written`,
     `  Run \`invariantly validate ${printable(file)}\` to see the problems, fix them, then run apply again.`,
   ],
-  noRegistry: () => ["✖ apply: no invariants.yaml: apply a rules draft first (invariantly propose writes one). Nothing was written."],
+  noRegistry: () => ["✖ apply: no invariants.yaml: run invariantly init, or apply a rules draft first (invariantly propose writes one). Nothing was written."],
   scanFailed: (code: string) => [`✖ apply: cannot read the test files (${printable(code, 40)}); nothing was written`],
   notDraft: (draft: string, reason?: string) => `✖ apply: ${printable(draft)} is not a draft written by invariantly propose or invariantly link${reason ? ` (${printable(reason, 200)})` : ""}`,
   problems: (labels: string, problems: readonly MergeProblem[]) => {
