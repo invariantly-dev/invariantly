@@ -1,0 +1,4 @@
+import { it } from "vitest";
+
+it.each([1, 1])("repeated %i", { repeats: 2 }, () => {});
+it.skip.each([1, 1])("skipped with repeats %i", { repeats: 2 }, () => {});

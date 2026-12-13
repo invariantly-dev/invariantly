@@ -601,7 +601,7 @@ describe("report warnings (external review of 0.0.10)", () => {
     expect(warnings).toEqual([{
       code: "report-entries-unmatched", path: "report",
       message: `report: 7 unmatched report entries: "${FILE}" :: "one \\u0007 bell", "${FILE}" :: "two \\u009b csi \\u202e rlo", `
-        + `"${FILE}" :: "three \\"quoted\\"", "${FILE}" :: "${"y".repeat(160)}…", "${FILE}" :: "five" and 2 more`,
+        + `"${FILE}" :: "three \\"quoted\\"", "${FILE}" :: "${"y".repeat(120)}…${"y".repeat(40)}", "${FILE}" :: "five" and 2 more`,
     }]);
   });
 

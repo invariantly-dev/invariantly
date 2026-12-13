@@ -1,0 +1,9 @@
+export default {
+  test: {
+    retry: 1,
+    projects: [
+      { test: { name: "skips", include: ["tests/each/projects.test.js"], env: { SKIP_IN_PROJECT: "1" } } },
+      { test: { name: "runs", include: ["tests/each/projects.test.js"] } },
+    ],
+  },
+};

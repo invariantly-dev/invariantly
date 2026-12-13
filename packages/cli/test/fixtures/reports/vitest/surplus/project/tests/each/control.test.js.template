@@ -1,0 +1,5 @@
+import { it, expect } from "vitest";
+
+const disabled = true;
+it.skipIf(disabled).each([1, 2])("refund %i", () => { expect(false).toBe(true); });
+it("smoke", () => {});

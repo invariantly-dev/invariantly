@@ -1,0 +1,6 @@
+import { it, expect } from "vitest";
+import { addCase } from "../helpers.js";
+
+const disabled = true;
+it.skipIf(disabled).each([1, 2])("refund %i", () => { expect(false).toBe(true); });
+addCase();

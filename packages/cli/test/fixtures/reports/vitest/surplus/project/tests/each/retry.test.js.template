@@ -1,0 +1,8 @@
+import { it, expect } from "vitest";
+
+const attempts = new Map();
+it.each([1, 1])("retried %i", { retry: 2 }, (n) => {
+  attempts.set(n, (attempts.get(n) ?? 0) + 1);
+  expect(attempts.get(n) % 2).toBe(0);
+});
+it.skip.each([1, 1])("skipped with retry %i", { retry: 2 }, () => {});

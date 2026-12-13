@@ -1,0 +1,4 @@
+import { it } from "vitest";
+
+// Skipped in the project that sets SKIP_IN_PROJECT, run in the other.
+it.skipIf(process.env.SKIP_IN_PROJECT === "1").each([1, 2])("case %i in one project", () => {});
