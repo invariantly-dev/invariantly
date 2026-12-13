@@ -892,6 +892,74 @@ interface MappedReportEntry {
   tests: IndexedTest[];
   /** For an entry a literal test and another declaration could both have produced: `file:line` of each. */
   declarations?: string[];
+  /** For an entry of a surplus group (external review of 0.0.10). */
+  surplus?: SurplusGroup;
+}
+
+/**
+ * Entries of one file record, all taken by the same literal test, that outnumber the declarations able to produce
+ * their title and mix executed with not-run entries.
+ */
+interface SurplusGroup {
+  test: IndexedTest;
+  /** Indexes into the report's entries. */
+  entries: number[];
+  /** `file:line` of every scanned declaration that can produce the title. */
+  declarations: string[];
+}
+
+/** How many unmatched entries `report-entries-unmatched` names. */
+const UNMATCHED_NAMED = 5;
+/** Report text in a warning is cut to this many code points. */
+const REPORT_TEXT_LIMIT = 160;
+
+/**
+ * Report text (a path or a title) for a warning: cut to a safe length, then JSON-quoted, which escapes C0 controls,
+ * quotes and lone surrogates; C1 controls and line, paragraph and direction marks are escaped as well.
+ */
+export function reportText(text: string): string {
+  const head = text.length > REPORT_TEXT_LIMIT * 2 ? text.slice(0, REPORT_TEXT_LIMIT * 2) : text;
+  const chars = [...head];
+  const cut = chars.length > REPORT_TEXT_LIMIT ? chars.slice(0, REPORT_TEXT_LIMIT).join("") + "…" : text;
+  return JSON.stringify(cut).replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/**
+ * The external review of 0.0.10: a test registered by an imported helper is invisible to the scan, and its entry can
+ * carry the same title as a literal test of the file. Within one file record (one JSON `testResults` item, one JUnit
+ * `<testsuite>`), the entries one literal test takes are grouped by the test (its file and NFC title chain). A group
+ * with more entries than declarations that can produce the title, mixing executed (passed, failed, error) with not-run
+ * (skipped, pending, todo) entries, could hand a skipped test a twin's pass: the whole group is ambiguous. A surplus
+ * group whose entries all ran keeps its evidence (the test ran, or a twin did). vitest 5.1.2 gives one entry per test
+ * for `retry` and `repeats`, and one file record per project, so none of them forms a group. pytest entries never
+ * reach this (parameter suffixes are legitimate repeats); neither do entries already ambiguous or taken by a template.
+ */
+function surplusGroups(entries: readonly ReportEntry[], matches: readonly MappedReportEntry[]): SurplusGroup[] {
+  const groups = new Map<number, Map<IndexedTest, number[]>>();
+  for (const [at, entry] of entries.entries()) {
+    const match = matches[at]!;
+    const test = match.tests[0];
+    if (match.family !== "javascript" || match.ambiguous || match.tests.length !== 1 || !test || test.parameterized
+        || entry.title === undefined || entry.status === undefined || entry.record === undefined) continue;
+    let byTest = groups.get(entry.record);
+    if (!byTest) groups.set(entry.record, byTest = new Map());
+    const list = byTest.get(test);
+    if (list) list.push(at);
+    else byTest.set(test, [at]);
+  }
+  const surplus: SurplusGroup[] = [];
+  for (const byTest of groups.values()) {
+    for (const [test, list] of byTest) {
+      // A literal test takes an entry only when it is the one declaration able to produce the title.
+      const declarations = [`${test.file}:${test.line}`];
+      if (list.length <= declarations.length) continue;
+      const ran = list.filter((at) => entries[at]!.status !== "skipped").length;
+      if (ran === 0 || ran === list.length) continue;
+      surplus.push({ test, entries: list, declarations });
+    }
+  }
+  return surplus;
 }
 
 function matchReportEntry(
@@ -965,21 +1033,43 @@ export function matchRunnerReports(
     let matched = 0;
     let ambiguousCount = 0;
     let unmatched = 0;
-    for (const entry of report.entries) {
-      const match = matchReportEntry(entry, index, roots, jsFiles, pyFiles, pytestKeys);
+    const unmatchedNames: string[] = [];
+    // One `report-entry-ambiguous` warning per file, title and reason, with the number of entries (fix 2).
+    const collisions = new Map<string, { message: (count: number) => string; count: number }>();
+    const matches = report.entries.map((entry) => matchReportEntry(entry, index, roots, jsFiles, pyFiles, pytestKeys));
+    for (const surplus of surplusGroups(report.entries, matches)) {
+      for (const at of surplus.entries) matches[at] = { family: "javascript", ambiguous: true, tests: [surplus.test], surplus };
+    }
+    for (const [at, entry] of report.entries.entries()) {
+      const match = matches[at]!;
       if (match.family) covered.add(match.family);
       if (match.ambiguous) {
         ambiguousCount++;
         for (const test of match.tests) ambiguous.add(test);
-        warn({
-          code: "report-entry-ambiguous", path: report.path,
-          message: `${report.path}: ambiguous report entry ${JSON.stringify(entry.file ?? (entry.kind === "junit" ? entry.classname : ""))}${entry.title === undefined ? "" : ` :: ${JSON.stringify(entry.title)}`}${match.declarations ? ` (could be any of ${match.declarations.join(", ")})` : ""}`,
-        });
+        const named = `${reportText(entry.file ?? (entry.kind === "junit" ? entry.classname : ""))}${entry.title === undefined ? "" : ` :: ${reportText(entry.title)}`}`;
+        const detail = match.surplus
+          ? ` (more report entries than scanned tests for this title: ${match.surplus.entries.length} entries, ${match.surplus.declarations.length} declaration${match.surplus.declarations.length === 1 ? "" : "s"} at ${match.surplus.declarations.join(", ")}; a test registered outside the file, for example by an imported helper, may share the title)`
+          : match.declarations ? ` (could be any of ${match.declarations.join(", ")})` : "";
+        const key = `${named}\0${detail}\0${match.surplus ? "surplus" : ""}`;
+        const seen = collisions.get(key);
+        if (seen) seen.count++;
+        else {
+          collisions.set(key, {
+            count: 1,
+            message: (count) => match.surplus || count === 1
+              ? `${report.path}: ambiguous report entry ${named}${detail}`
+              : `${report.path}: ambiguous report entry ${named} (${count} entries${detail ? `; ${detail.slice(2)}` : ")"}`,
+          });
+        }
         continue;
       }
       const test = match.tests[0];
       if (!match.family || (entry.title !== undefined && !test)) {
         unmatched++;
+        if (unmatchedNames.length < UNMATCHED_NAMED) {
+          const file = entry.file ?? (entry.kind === "junit" ? entry.classname : "");
+          unmatchedNames.push(`${reportText(file)}${entry.title === undefined ? "" : ` :: ${reportText(entry.title)}`}`);
+        }
         continue;
       }
       matched++;
@@ -994,10 +1084,17 @@ export function matchRunnerReports(
         }
       }
     }
+    for (const { message, count } of collisions.values()) warn({ code: "report-entry-ambiguous", path: report.path, message: message(count) });
     const entries = report.entries.length;
     if (entries && covered.size === 0) throw new UnmappedReportError(report.path, entries);
     if (!entries) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
-    if (unmatched) warn({ code: "report-entries-unmatched", message: `${report.path}: ${unmatched} unmatched report entries`, path: report.path });
+    if (unmatched) {
+      const more = unmatched - unmatchedNames.length;
+      warn({
+        code: "report-entries-unmatched", path: report.path,
+        message: `${report.path}: ${unmatched} unmatched report entries: ${unmatchedNames.join(", ")}${more ? ` and ${more} more` : ""}`,
+      });
+    }
     for (const family of covered) families.add(family);
     return { path: report.path, format: report.format, families: [...covered], entries, matched, ambiguous: ambiguousCount };
   });

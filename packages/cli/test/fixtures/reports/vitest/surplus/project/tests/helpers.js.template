@@ -1,0 +1,6 @@
+import { it } from "vitest";
+
+// Registers a test from outside the test file: the scan of a test file cannot see it.
+export function addCase() {
+  it("refund 1", () => {});
+}

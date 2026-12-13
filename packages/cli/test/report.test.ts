@@ -64,8 +64,20 @@ describe("runner report reader", () => {
     expect((await readReport(report("<?xml version='1.0'?><testsuites><!-- empty --></testsuites>"))).entries).toEqual([]);
     const path = report('<testsuite><testcase name="one &amp; &#x32; &gt; three"><failure><![CDATA[<broken>]]></failure></testcase></testsuite>');
     expect((await readReport(path)).entries).toEqual([
-      { kind: "junit", classname: "", title: "one & 2 > three", status: "failed" },
+      { kind: "junit", classname: "", title: "one & 2 > three", status: "failed", record: 0 },
     ]);
+  });
+
+  it("numbers file records: one per JSON testResults item, one per JUnit testsuite", async () => {
+    const json = report(JSON.stringify({ testResults: [
+      { name: "a.test.js", assertionResults: [{ ancestorTitles: [], title: "x", status: "passed" }] },
+      { name: "a.test.js", assertionResults: [{ ancestorTitles: [], title: "x", status: "pending" }] },
+    ] }));
+    expect((await readReport(json)).entries.map((entry) => [entry.title, entry.status, entry.record])).toEqual([
+      [undefined, undefined, 0], ["x", "passed", 0], [undefined, undefined, 1], ["x", "skipped", 1],
+    ]);
+    const xml = report('<testsuites><testsuite><testcase name="x"/></testsuite><testsuite><testcase name="x"/><testcase name="y"/></testsuite></testsuites>');
+    expect((await readReport(xml)).entries.map((entry) => [entry.title, entry.record])).toEqual([["x", 0], ["x", 1], ["y", 1]]);
   });
 
   it("[INV-23] handles truncated payloads and mixed arbitrary bytes with typed errors", async () => {

@@ -8,8 +8,14 @@ export type ReportEntry =
     kind: "json"; file: string; title?: string; status?: ReportStatus;
     /** `ancestorTitles` and `title`, separately: the joined `title` cannot tell a ` > ` inside a title from a level. */
     titles?: string[];
+    /** The file record the entry came from: the index of its `testResults` item. */
+    record?: number;
   }
-  | { kind: "junit"; file?: string; classname: string; title: string; status: ReportStatus };
+  | {
+    kind: "junit"; file?: string; classname: string; title: string; status: ReportStatus;
+    /** The file record the entry came from: a number per `<testsuite>`, the nearest one enclosing the testcase. */
+    record?: number;
+  };
 
 export interface RunnerReport {
   path: string;
@@ -91,7 +97,7 @@ function parseJson(source: string, fail: Fail): ReportEntry[] {
     if (typeof name !== "string" || !Array.isArray(assertionResults)) {
       return fail(`${location}: expected string name and assertionResults array`);
     }
-    entries.push({ kind: "json", file: name });
+    entries.push({ kind: "json", file: name, record: fileIndex });
     for (const [assertionIndex, assertion] of assertionResults.entries()) {
       const { ancestorTitles, title, status } = object(assertion);
       if (!Array.isArray(ancestorTitles) || !ancestorTitles.every((part) => typeof part === "string")
@@ -100,7 +106,7 @@ function parseJson(source: string, fail: Fail): ReportEntry[] {
       }
       entries.push({
         kind: "json", file: name, title: [...ancestorTitles, title].join(" > "), titles: [...ancestorTitles, title],
-        status: status === "passed" || status === "failed" ? status : "skipped",
+        status: status === "passed" || status === "failed" ? status : "skipped", record: fileIndex,
       });
     }
   }
@@ -130,11 +136,12 @@ function decodeXml(text: string, fail: Fail): string {
 
 function parseJunit(source: string, fail: Fail): ReportEntry[] {
   if (XML_INVALID_CHAR.test(source)) return fail("invalid XML character");
-  type Frame = { name: string; suite: boolean; testcase?: Extract<ReportEntry, { kind: "junit" }> };
+  type Frame = { name: string; suite: boolean; record?: number; testcase?: Extract<ReportEntry, { kind: "junit" }> };
   const stack: Frame[] = [];
   const entries: ReportEntry[] = [];
   let root = false;
   let index = 0;
+  let suites = 0;
   const malformed = (): never => fail(`malformed XML near character ${index + 1}`);
   const take = (regex: RegExp): string => {
     regex.lastIndex = index;
@@ -232,7 +239,7 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
     const suite = name === "testsuite" && (
       stack.length === 0 || stack.at(-1)?.suite === true || (stack.length === 1 && stack[0]?.name === "testsuites")
     );
-    const frame: Frame = { name, suite };
+    const frame: Frame = { name, suite, ...(suite ? { record: suites++ } : {}) };
     if (name === "testcase") {
       if (!stack.at(-1)?.suite) fail(`testcase ${entries.length + 1}: expected a testsuite parent`);
       const title = attributes.get("name");
@@ -240,7 +247,7 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
       const file = attributes.get("file");
       frame.testcase = {
         kind: "junit", classname: attributes.get("classname") ?? "", title,
-        ...(file === undefined ? {} : { file }), status: "passed",
+        ...(file === undefined ? {} : { file }), status: "passed", record: stack.at(-1)!.record!,
       };
       entries.push(frame.testcase);
     }
