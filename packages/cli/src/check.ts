@@ -112,9 +112,34 @@ export interface FoundTest {
   /**
    * The enclosing suites and this call, outermost first: each one's literal title (as in `titles`; absent when
    * it is not a plain string literal) and whether `.each` / `.for` created it. What report entries are matched
-   * against when a level is a template or unknown.
+   * against when a level is a template or unknown. A level's title is absent too when the string literal is not
+   * the whole argument (`it("adds " + n)`): the runner's title is then unknown.
    */
   levels: TitleLevel[];
+  /**
+   * The call may run under suites the scan does not see: it sits in a function or block that is not the body of a
+   * `describe` / `it` callback (a shared helper, a loop), so its reported title chain may have extra outer levels.
+   */
+  floating?: true;
+  /**
+   * Not a test call after all: the chain uses a name outside vitest's test API and the first argument is not a
+   * string (`test.ref.slice(0, n)` on a variable named `test`). Such a call never competes for report entries.
+   */
+  notTest?: true;
+}
+
+/** Modifiers of vitest's (and jest's) `test` / `describe` API. */
+const TEST_API = new Set([
+  "skip", "only", "todo", "each", "for", "concurrent", "sequential", "fails", "failing", "skipIf", "runIf",
+  "extend", "scoped", "shuffle", "override",
+]);
+
+/** A test call the scan cannot read (a tagged-template `.each` table): only where it is, never what it is called. */
+export interface HiddenTest {
+  line: number;
+  /** The enclosing levels and one unknown level for the call itself. */
+  levels: TitleLevel[];
+  floating?: true;
 }
 
 /** One level of a test's title chain. */
@@ -235,7 +260,7 @@ export async function checkRegistryText(
       faulted.add(rel);
       continue;
     }
-    indexJsTests(index, rel, scan.tests);
+    indexJsTests(index, rel, scan.tests, scan.hidden);
     for (const t of scan.tests) {
       const ref = jsTestRef(rel, t);
       if (t.kind !== "test") continue;
@@ -371,12 +396,16 @@ export class TestIndex {
   /** Per file, the vitest tests whose title the runner may expand or the scan cannot read (phase 4, Q10). */
   private readonly patterns = new Map<string, PatternTest[]>();
 
-  /** Records a vitest test created by (or inside) `.each` / `.for`, or with a non-literal title, for `matchTemplate`. */
-  addPattern(file: string, levels: readonly TitleLevel[], test?: IndexedTest): void {
+  /**
+   * Records, for `matchTemplate`, a vitest test created by (or inside) `.each` / `.for`, one with a title the scan
+   * cannot read, one that may run under suites the scan does not see (`floating`), or a hidden test call. `test`
+   * is set for an indexed test; only a parameterised, non-floating one with every title known can be attributed.
+   */
+  addPattern(file: string, levels: readonly TitleLevel[], test?: IndexedTest, floating = false): void {
     const key = file.normalize("NFC");
     let list = this.patterns.get(key);
     if (!list) this.patterns.set(key, list = []);
-    list.push(compilePatternTest(levels, test));
+    list.push(compilePatternTest(levels, test, floating));
   }
 
   /**
@@ -388,12 +417,18 @@ export class TestIndex {
   matchTemplate(file: string, title: string, segments?: readonly string[]): { test?: IndexedTest; ambiguous: IndexedTest[] } {
     const list = this.patterns.get(file.normalize("NFC")) ?? [];
     const text = title.normalize("NFC");
-    const parts = (segments ?? text.split(TITLE_SEPARATOR)).map((part) => part.normalize("NFC"));
-    const candidates = list.filter((p) => p.test !== undefined && matchesLevels(parts, p.strict!, 1));
+    const rawParts = segments ?? title.split(TITLE_SEPARATOR);
+    const parts = rawParts.map((part) => part.normalize("NFC"));
+    const candidates = list.filter((p) => p.strict !== undefined && matchesLevels(parts, p.strict, 1));
     if (!candidates.length) return { ambiguous: [] };
     // Every scanned test that could have produced the entry, read generously: a placeholder may be empty, any
-    // `%x` or `$…` may be one, an unreadable title matches anything.
-    const fits = list.filter((p) => segments ? matchesLevels(parts, p.liberal, 0) : matchesPattern(text, p.joined, 0));
+    // `%x` or `$…` may be one, an unreadable title matches anything, a floating test may have outer levels.
+    // Read both after NFC (as identifiers are compared) and as written: vitest does not normalize, so a case value
+    // such as a combining accent may merge with the template's text only after NFC.
+    const fit = (p: PatternTest, levels: TitlePattern[], joined: TitlePattern, words: readonly string[], whole: string): boolean => segments
+      ? matchesLevels(p.floating ? words.slice(Math.max(0, words.length - levels.length)) : words, levels, 0)
+      : matchesPattern(whole, joined, 0) || (p.floating === true && matchesPattern(whole, floatingPattern(joined), 0));
+    const fits = list.filter((p) => fit(p, p.liberal, p.joined, parts, text) || fit(p, p.rawLiberal, p.rawJoined, rawParts, title));
     if (candidates.length === 1 && fits.length === 1 && fits[0] === candidates[0]) return { test: candidates[0]!.test, ambiguous: [] };
     return { ambiguous: [...new Set([...candidates, ...fits].flatMap((p) => (p.test ? [p.test] : [])))] };
   }
@@ -424,29 +459,35 @@ export class TestIndex {
  * Adds every test and suite of a vitest file whose titles are literal to the index, and records every test
  * whose title chain holds a template or a non-literal title for report matching.
  */
-export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[]): void {
+export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], hidden: readonly HiddenTest[] = []): void {
   for (const t of tests) {
     const ref = jsTestRef(rel, t);
     const indexed: IndexedTest | undefined = ref === undefined
       ? undefined
       : { kind: t.kind, file: rel, line: t.line, test: t.name, active: t.active, ref, conditional: false, ...(t.parameterized ? { parameterized: true } : {}) };
     if (indexed) index.add(indexed);
-    if (t.kind === "test" && (t.parameterized || indexed === undefined)) index.addPattern(rel, t.levels, indexed);
+    const unknown = t.levels.some((level) => level.title === undefined);
+    if (t.kind === "test" && !t.notTest && (t.parameterized || unknown || t.floating)) index.addPattern(rel, t.levels, indexed, t.floating === true);
   }
+  for (const h of hidden) index.addPattern(rel, h.levels, undefined, true);
 }
 
 // ---------------------------------------------------------------------------
 // `.each` / `.for` title templates (phase 4, Q10). vitest reports the expanded title (`adds 1`), the scan knows
 // the template (`adds %i`). A template becomes the literal parts between its placeholders; matching is a scan
-// with `startsWith`, `indexOf` and `endsWith`, linear in practice, with no regular expression over report text.
+// with `startsWith`, one `indexOf` per part and `endsWith`: no backtracking and no regular expression over report
+// text, so the time is bounded by the title's length times the template's (source text, not report data).
 
 const TITLE_SEPARATOR = " > ";
 /** vitest's documented placeholders after `%`; `%%` is a literal `%`. */
 const PRINTF = new Set(["s", "d", "i", "f", "j", "o", "O", "#"]);
 /** `$name` and `$name.path`. */
 const STRICT_VARIABLE = /\$[$_\p{ID_Start}][$\p{ID_Continue}]*(?:\.[$\p{ID_Continue}]+)*/uy;
-/** Anything vitest (5.1) reads as a variable: `$` and then `[$\p{ID_Continue}.]+`. */
-const LIBERAL_VARIABLE = /\$[$\p{ID_Continue}.]+/uy;
+/**
+ * Anything vitest (5.1) reads as a variable: `$` and then `[$\p{ID_Continue}.]+`, after it has replaced `%#` and
+ * `%$` by the case index (so `$%#` and `$a%#b` are variables too).
+ */
+const LIBERAL_VARIABLE = /\$(?:[$\p{ID_Continue}.]|%[#$])+/uy;
 
 /** Literal text between placeholders: a template with `n` placeholders has `n + 1` parts. */
 type TitlePattern = string[];
@@ -460,18 +501,46 @@ interface PatternTest {
   liberal: TitlePattern[];
   /** `liberal` joined by ` > `, for a report that gives only the joined title (JUnit). */
   joined: TitlePattern;
+  /** `liberal` and `joined` from the titles as written, not NFC-normalized. */
+  rawLiberal: TitlePattern[];
+  rawJoined: TitlePattern;
+  /** May run under outer suites the scan does not see: its reported chain may have extra outer levels. */
+  floating?: true;
 }
 
-function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest): PatternTest {
-  const level = (l: TitleLevel, strict: boolean): TitlePattern =>
-    l.title === undefined ? ["", ""] : l.each ? compileTemplate(l.title.normalize("NFC"), strict) : [l.title.normalize("NFC")];
-  const liberal = levels.map((l) => level(l, false));
+/** `joined` after any ` > `-ended prefix: the chain of a floating test under suites the scan does not see. */
+function floatingPattern(joined: TitlePattern): TitlePattern {
+  return ["", TITLE_SEPARATOR + joined[0], ...joined.slice(1)];
+}
+
+function joinLevels(levels: TitlePattern[]): TitlePattern {
   const joined: TitlePattern = [""];
-  liberal.forEach((parts, i) => {
+  levels.forEach((parts, i) => {
     joined[joined.length - 1] += (i > 0 ? TITLE_SEPARATOR : "") + parts[0];
     joined.push(...parts.slice(1));
   });
-  return { ...(test ? { test, strict: levels.map((l) => level(l, true)) } : {}), liberal, joined };
+  return joined;
+}
+
+function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, floating = false): PatternTest {
+  const level = (l: TitleLevel, strict: boolean, nfc = true): TitlePattern => {
+    if (l.title === undefined) return ["", ""];
+    const title = nfc ? l.title.normalize("NFC") : l.title;
+    return l.each ? compileTemplate(title, strict) : [title];
+  };
+  const liberal = levels.map((l) => level(l, false));
+  const joined = joinLevels(liberal);
+  const rawLiberal = levels.map((l) => level(l, false, false));
+  const attributable = test?.parameterized === true && !floating && levels.every((l) => l.title !== undefined);
+  return {
+    ...(test ? { test } : {}),
+    ...(attributable ? { strict: levels.map((l) => level(l, true)) } : {}),
+    liberal,
+    joined,
+    rawLiberal,
+    rawJoined: joinLevels(rawLiberal),
+    ...(floating ? { floating: true as const } : {}),
+  };
 }
 
 /**
@@ -793,8 +862,10 @@ function matchReportEntry(
   if (jsPaths.size) {
     const tests = entry.title === undefined ? [] : [...jsPaths].flatMap((file) => index.tests(`${file}::${entry.title}`).filter((test) => test.file === file));
     if (jsPaths.size > 1) return { ambiguous: true, tests };
-    // A literal title always wins over a template (phase 4, Q10).
+    // A literal title wins over a template with placeholders (phase 4, Q10). An `.each` test whose title is the
+    // same literal string produces identical entries, so that pair stays ambiguous, as before phase 4.
     const literal = tests.filter((test) => !test.parameterized);
+    if (literal.length && literal.length < tests.length) return { family: "javascript", ambiguous: true, tests };
     if (literal.length || entry.title === undefined) return { family: "javascript", ambiguous: literal.length > 1, tests: literal };
     const [file] = jsPaths;
     const template = index.matchTemplate(file!, entry.title, entry.kind === "json" ? entry.titles : undefined);
@@ -944,17 +1015,26 @@ export interface JsScan {
   tests: FoundTest[];
   /** The first lexical fault; when set, the file supplies no coverage. */
   fault?: LexicalFault;
+  /** Test calls found but not read (phase 4): they can produce report entries no scanned test accounts for. */
+  hidden?: HiddenTest[];
 }
 
 /** Scans a vitest/jest test file: its tests and suites, and the first lexical fault, if any. */
 export function scanTests(source: string, options: ScanOptions = {}): JsScan {
   const { tokens, fault } = tokenize(source, options.jsx === true);
-  return { tests: testsIn(tokens), fault };
+  const { found, hidden } = testsIn(tokens);
+  return { tests: found, fault, ...(hidden.length ? { hidden } : {}) };
 }
 
-function testsIn(tokens: Token[]): FoundTest[] {
+function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } {
   const found: FoundTest[] = [];
-  type Frame = { close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true; levels: TitleLevel[] };
+  const hidden: HiddenTest[] = [];
+  type Frame = {
+    close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true; levels: TitleLevel[];
+    /** Opened by a test or suite call (its argument list). */
+    call?: true;
+    floating?: true;
+  };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [], levels: [] }];
   const pending = new Map<number, Omit<Frame, "close">>();
 
@@ -964,7 +1044,12 @@ function testsIn(tokens: Token[]): FoundTest[] {
     if (tok.type === "punct") {
       const close = CLOSE[tok.value];
       if (close) {
-        stack.push({ close, ...(pending.get(k) ?? { active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels }) });
+        const own = pending.get(k);
+        // A block that is not a callback passed straight to a test or suite call: a helper function, a loop.
+        const floating = top.floating || (tok.value === "{" && !top.call) ? { floating: true as const } : {};
+        stack.push(own
+          ? { close, ...own, call: true, ...(top.floating ? { floating: true as const } : {}) }
+          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating });
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
       }
@@ -974,6 +1059,13 @@ function testsIn(tokens: Token[]): FoundTest[] {
     const base = tok.value;
     if (tok.type !== "id" || !(SUITES.has(base) || TESTS.has(base) || ALWAYS_SKIPPED.has(base))) continue;
     if (tokens[k - 1]?.value === ".") continue; // obj.it(…) is not a test call
+    if (tokens[k + 1]?.type === "id" && tokens[k + 1]!.value === "as") {
+      // `import { test as check }`: tests called through the alias are invisible; they could be anywhere.
+      hidden.push({ line: tok.line, levels: [{}], floating: true });
+      continue;
+    }
+    // `const t = test`, `const myTest = test.extend({…})`: tests called through the new name are invisible too.
+    const aliased = tokens[k - 1]?.value === "=" && tokens[k - 2]?.value !== "=" && tokens[k - 2]?.value !== "!";
 
     // Follow the call chain: it.skip(…), test.each([…])(…), describe.skipIf(x)(…).
     const modifiers: string[] = [];
@@ -1001,7 +1093,17 @@ function testsIn(tokens: Token[]): FoundTest[] {
         break;
       }
     }
-    if (call < 0) continue;
+    if (aliased || modifiers.includes("extend")) hidden.push({ line: tok.line, levels: [{}], floating: true });
+    // An arrow function whose body is the call itself (`(c) => it(c.name, …)`) floats like a helper's block.
+    const floating = top.floating || (tokens[k - 1]?.value === ">" && tokens[k - 2]?.value === "=") ? { floating: true as const } : {};
+    if (call < 0) {
+      // `it.each\`table\`(…)`: a tagged-template table the scan does not read. Its entries must still compete.
+      const t = tokens[j];
+      if (t?.type === "str" && t.quoted !== true && (modifiers.includes("each") || modifiers.includes("for"))) {
+        hidden.push({ line: tok.line, levels: [...top.levels, {}], ...floating });
+      }
+      continue;
+    }
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
@@ -1018,11 +1120,14 @@ function testsIn(tokens: Token[]): FoundTest[] {
 
     const each = modifiers.includes("each") || modifiers.includes("for") ? { each: true as const } : {};
     const parameterized = top.parameterized || each.each ? { parameterized: true as const } : {};
-    const levels = [...top.levels, { ...(nameTok?.quoted === true ? { title: name } : {}), ...each }];
-    found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized, ...each, levels });
-    pending.set(call, { active, markers, titles, ...parameterized, levels });
+    // The title is known only when the literal is the whole first argument (not `"adds " + n`).
+    const whole = nameTok?.quoted === true && (tokens[call + 2]?.value === "," || tokens[call + 2]?.value === ")");
+    const levels = [...top.levels, { ...(whole ? { title: name } : {}), ...each }];
+    const notTest = nameTok?.type !== "str" && modifiers.some((m) => !TEST_API.has(m)) ? { notTest: true as const } : {};
+    found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized, ...each, levels, ...floating, ...notTest });
+    pending.set(call, { active, markers, titles, ...parameterized, levels, ...floating });
   }
-  return found;
+  return { found, hidden };
 }
 
 /**

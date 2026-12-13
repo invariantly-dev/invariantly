@@ -17,9 +17,9 @@ describe("scanner: .each / .for", () => {
   const corpus = readFileSync(join(fixtures, "scan-corpus.ts.template"), "utf8");
   const before = JSON.parse(readFileSync(join(fixtures, "scan-corpus.before.json"), "utf8")) as unknown;
   const withoutPhase4 = (value: unknown): unknown =>
-    JSON.parse(JSON.stringify(value, (key, field: unknown) => (key === "each" || key === "levels" ? undefined : field)));
+    JSON.parse(JSON.stringify(value, (key, field: unknown) => (["each", "levels", "floating", "hidden", "notTest"].includes(key) ? undefined : field)));
 
-  it.each([false, true])("[INV-07] changes no scan result but the new each and levels fields (jsx: %s)", (jsx) => {
+  it.each([false, true])("[INV-07] changes no scan result but the new each, levels, floating, notTest and hidden fields (jsx: %s)", (jsx) => {
     // scan-corpus.before.json is the scanner's output on the corpus before phase 4, written by the 0.0.8 code.
     expect(withoutPhase4(scanTests(corpus, { jsx }))).toEqual(before);
   });
@@ -87,7 +87,7 @@ describe("title templates", () => {
     expect(matchesPattern(title, compileTemplate(template, true), 1)).toBe(expected);
   });
 
-  it("[INV-07] matches a long adversarial title in linear time", () => {
+  it("[INV-07] matches a long adversarial title without backtracking", () => {
     // A regular expression `^a.+a.+…a{1000}b.+a$` would backtrack through every split of the title.
     const pattern = compileTemplate("a%s".repeat(64) + "a".repeat(1000) + "b%sa", true);
     const title = "a".repeat(4_000_000);
@@ -106,7 +106,8 @@ const FILE = "a.test.ts";
 
 function attribute(source: string, entries: Entry[], format: "json" | "junit" = "json") {
   const index = new TestIndex();
-  indexJsTests(index, FILE, findTests(source));
+  const scan = scanTests(source);
+  indexJsTests(index, FILE, scan.tests, scan.hidden);
   const warnings: Warning[] = [];
   const report: RunnerReport = {
     path: "report",
@@ -223,6 +224,93 @@ describe("attributing report entries to .each tests", () => {
     // `rate %% %s` with the case `5` is rendered `rate % 5 undefined`, which `rate %i` also fits.
     const source = 'it.each([1])("rate %i", () => {});\nit.each(["5"])("rate %% %s", () => {});';
     expect(attribute(source, [[["rate % 5 undefined"]]]).states).toEqual({});
+  });
+
+  it("[INV-07] records titles that are not the whole argument as unknown, helper-function tests as floating, and tagged .each tables as hidden", () => {
+    const scan = scanTests([
+      'it("adds " + n, () => {});',
+      'function shared() { it("in helper", () => {}); }',
+      'const arrow = () => it("in arrow", () => {});',
+      'describe("x", () => { it("in callback", () => {}); for (const n of [1]) { it("in loop", () => {}); } });',
+      'describe("y", function () { it.each`a ${1}`("returns $a", () => {}); });',
+    ].join("\n"));
+    const by = (name: string) => scan.tests.find((t) => t.name === name)!;
+    expect(by("adds ")).toMatchObject({ titles: ["adds "], levels: [{}] });
+    expect(by("adds ")).not.toHaveProperty("floating");
+    expect(by("in helper").floating).toBe(true);
+    expect(by("in arrow").floating).toBe(true);
+    expect(by("in callback")).not.toHaveProperty("floating");
+    expect(by("in loop").floating).toBe(true);
+    expect(scan.hidden).toEqual([{ line: 5, levels: [{ title: "y" }, {}] }]);
+  });
+
+  it("[INV-07] attributes nothing when a concatenated title could have produced the entry", () => {
+    const source = 'it.skipIf(env).each([1, 2])("adds %i", () => {});\nfor (const n of [1, 2]) it("adds " + n, () => {});';
+    for (const format of ["json", "junit"] as const) {
+      const { states, ambiguous } = attribute(source, [[["adds 1"]], [["adds 2"]]], format);
+      expect(states).toEqual({});
+      expect(ambiguous).toEqual(["adds ", "adds %i"]);
+    }
+  });
+
+  it("[INV-07] attributes nothing when a tagged-template .each table could have produced the entry", () => {
+    const source = 'it.each`a ${1}`("returns $a", () => {});\nit.skipIf(env).each([1])("returns %s", () => {});';
+    expect(attribute(source, [[["returns 1"]]]).states).toEqual({});
+    expect(attribute(source, [[["returns 1"]]], "junit").states).toEqual({});
+  });
+
+  it("[INV-07] attributes nothing when a test in a shared helper, run under an outer suite, could have produced the entry", () => {
+    for (const helper of ['function shared() { it("returns 1", () => {}); }', 'const shared = () => it("returns 1", () => {});']) {
+      const source = helper + '\ndescribe("x", () => { shared(); it.skipIf(env).each([1])("returns %i", () => {}); });';
+      expect(attribute(source, [[["x", "returns 1"]]]).states).toEqual({});
+      expect(attribute(source, [[["x", "returns 1"]]], "junit").states).toEqual({});
+      // An entry the helper cannot have produced is still attributed.
+      expect(attribute(source, [[["x", "returns 2"]]]).states).toEqual({ "x > returns %i": "passed" });
+    }
+  });
+
+  it("[INV-07] keeps a literal test and an .each test with the same title ambiguous", () => {
+    const source = 'it.skipIf(env)("same", () => {});\nit.each([1])("same", () => {});';
+    for (const format of ["json", "junit"] as const) {
+      const { states, ambiguous } = attribute(source, [[["same"]]], format);
+      expect(states).toEqual({});
+      expect(ambiguous).toEqual(["same", "same"]);
+    }
+  });
+
+  it("[INV-07] attributes nothing when a $ variable built with %# could have produced the entry", () => {
+    // vitest 5.1 replaces %# by the case index before reading variables: `x $%#` + ["hello"] renders `x hello`.
+    expect(attribute('it.each(["hello"])("x $%#", () => {});\nit.each(["a"])("x %s", () => {});', [[["x hello"]]]).states).toEqual({});
+    expect(attribute('it.each([{ a: 1 }])("when $a%#b", () => {});\nit.each(["a"])("when %s", () => {});', [[["when undefined"]]]).states).toEqual({});
+  });
+
+  it("[INV-07] attributes nothing when tests are called through an imported alias of test or it", () => {
+    const source = 'import { test as check } from "vitest";\ncheck("adds 1", () => {});\nit.skipIf(env).each([1])("adds %i", () => {});';
+    expect(attribute(source, [[["adds 1"]]]).states).toEqual({});
+    expect(attribute(source, [[["adds 1"]]], "junit").states).toEqual({});
+  });
+
+  it("[INV-07] keeps a method call on a variable named test out of the competitors", () => {
+    const source = 'const refs = [].map((test) => test.ref.slice(2));\nit.each([1])("adds %i", () => {});';
+    expect(scanTests(source).tests[0]).toMatchObject({ name: "", notTest: true });
+    expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
+    // A call through an API name vitest may add later, with a string title, still competes.
+    expect(attribute('test.newApi(`adds ${1}`, () => {});\nit.each([1])("adds %i", () => {});', [[["adds 1"]]]).states).toEqual({});
+  });
+
+  it.each([
+    ["a test.extend fixture", 'const myTest = test.extend({});\ndescribe("x", () => { myTest("adds 1", () => {}); it.skipIf(env).each([1])("adds %i", () => {}); });'],
+    ["an assigned alias", 'const check = test;\ndescribe("x", () => { check("adds 1", () => {}); it.skipIf(env).each([1])("adds %i", () => {}); });'],
+  ])("[INV-07] attributes nothing when tests are called through %s", (_label, source) => {
+    expect(attribute(source, [[["x", "adds 1"]]]).states).toEqual({});
+    expect(attribute(source, [[["x", "adds 1"]]], "junit").states).toEqual({});
+  });
+
+  it("[INV-07] attributes nothing when a case value merges with the template's text only after Unicode NFC", () => {
+    // `e%s` with a combining acute accent renders `e\u0301`, which NFC turns into `é`, what `%s` with `é` renders.
+    const source = 'it.each(["\\u0301"])("e%s", () => {});\nit.skipIf(env).each(["é"])("%s", () => {});';
+    expect(attribute(source, [[["e\u0301"]]]).states).toEqual({});
+    expect(attribute(source, [[["é"], "skipped"]]).states).toEqual({ "%s": "skipped" });
   });
 
   it("[INV-07] [INV-23] matches a long adversarial report title quickly", () => {
