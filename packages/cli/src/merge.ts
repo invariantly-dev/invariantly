@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { Document, isMap, isScalar, isSeq, parse, parseAllDocuments, parseDocument, Scalar, type ToStringOptions, type YAMLMap, type YAMLSeq } from "yaml";
+import { Document, isAlias, isMap, isScalar, isSeq, parse, parseAllDocuments, parseDocument, Scalar, type ToStringOptions, type YAMLMap, type YAMLSeq } from "yaml";
 import { linkFile, type TestScan } from "./check.js";
 import { validateText, type Problem } from "./validate.js";
 
@@ -55,7 +55,7 @@ export interface MergeProblem {
   path: string;
   /** The rule the item belongs to, when known. */
   id?: string;
-  /** An open enum: `draft-invalid`, `version-differs`, `contract-paths`, `id-taken`, `statement-present`, `link-unknown-rule`, `link-not-found`, `link-ambiguous`, `link-inactive`, `link-present`, `link-repeated`, `result-invalid`, `result-changed`, `nothing-to-apply`. */
+  /** An open enum: `draft-invalid`, `version-differs`, `contract-paths`, `id-taken`, `statement-present`, `link-unknown-rule`, `link-not-found`, `link-ambiguous`, `link-inactive`, `link-present`, `link-repeated`, `link-target-alias`, `result-invalid`, `result-changed`, `nothing-to-apply`. */
   code: string;
   message: string;
 }
@@ -229,6 +229,9 @@ export function mergeDrafts(input: MergeInput): MergeResult {
   // What a link may target, and what each rule already lists in `tests` (NFC).
   const testsOf = new Map<string, Set<string>>();
   const statements = new Map<string, string>();
+  const registryIds = new Set((registry?.rules ?? []).map((r) => r.id));
+  /** Id → the draft label of the first new rule with it. */
+  const newIds = new Map<string, string>();
   for (const rule of registry?.rules ?? []) {
     testsOf.set(rule.id, new Set((rule.tests ?? []).map((t) => t.normalize("NFC"))));
     const key = normaliseStatement(rule.statement);
@@ -238,6 +241,8 @@ export function mergeDrafts(input: MergeInput): MergeResult {
   const newRules: Array<{ data: RuleData; draft: string }> = [];
   const newStatements = new Map<string, string>();
   const links: AddedLink[] = [];
+  /** Links from a links draft: appended to a rule's `tests`. Links inside a new rule travel with it. */
+  const appended: AddedLink[] = [];
   let version: unknown = registry?.version;
 
   const linkCheck = (draft: string, path: string, id: string, test: string): boolean => {
@@ -273,8 +278,11 @@ export function mergeDrafts(input: MergeInput): MergeResult {
       if (!isRecord(rule)) return;
       const id = typeof rule.id === "string" ? rule.id : undefined;
       const at = `/rules/${i}`;
-      if (id !== undefined && testsOf.has(id) && !newRules.some((r) => r.data.id === id)) {
+      if (id !== undefined && registryIds.has(id)) {
         problems.push({ draft: draft.label, path: at, id, code: "id-taken", message: "id already in invariants.yaml" });
+      } else if (id !== undefined && newIds.has(id) && newIds.get(id) !== draft.label) {
+        // A repeat inside one draft is that draft's own duplicate-id problem, reported by validation.
+        problems.push({ draft: draft.label, path: at, id, code: "id-taken", message: `id already used in ${newIds.get(id)}` });
       }
       if (typeof rule.statement === "string") {
         const key = normaliseStatement(rule.statement);
@@ -285,11 +293,18 @@ export function mergeDrafts(input: MergeInput): MergeResult {
         else newStatements.set(key, `${draft.label}${at}`);
       }
       if (id === undefined) return;
+      if (!newIds.has(id)) newIds.set(id, draft.label);
       const own = new Set<string>();
       if (Array.isArray(rule.tests)) {
         rule.tests.forEach((test, j) => {
           if (typeof test !== "string") return;
-          if (linkCheck(draft.label, `${at}/tests/${j}`, id, test)) links.push({ id, test, draft: draft.label });
+          const path = `${at}/tests/${j}`;
+          // Exact repeats are the schema's uniqueItems problem above; this catches spellings equal only after NFC.
+          if (own.has(test.normalize("NFC"))) {
+            if ((rule.tests as unknown[]).indexOf(test) === j) problems.push({ draft: draft.label, path, id, code: "link-repeated", message: `repeated in the rule's own tests (after Unicode normalisation): ${test}` });
+            return;
+          }
+          if (linkCheck(draft.label, path, id, test)) links.push({ id, test, draft: draft.label });
           own.add(test.normalize("NFC"));
         });
       }
@@ -322,7 +337,9 @@ export function mergeDrafts(input: MergeInput): MergeResult {
           continue;
         }
         seen.set(key, item.path);
-        links.push({ id: entry.id, test: item.test, ...(item.reason !== undefined ? { reason: item.reason } : {}), draft: draft.label });
+        const added: AddedLink = { id: entry.id, test: item.test, ...(item.reason !== undefined ? { reason: item.reason } : {}), draft: draft.label };
+        links.push(added);
+        appended.push(added);
       }
     }
   }
@@ -334,7 +351,8 @@ export function mergeDrafts(input: MergeInput): MergeResult {
   if (problems.length > 0) return { ok: false, problems };
 
   // Build: the registry document, nodes appended with createNode.
-  const format = input.registry === undefined ? FORMAT_CANDIDATES[0]! : chooseFormat(input.registry).format;
+  const chosen = input.registry === undefined ? { format: FORMAT_CANDIDATES[0]!, lines: [] as number[] } : chooseFormat(input.registry);
+  const format = chosen.format;
   const doc = input.registry === undefined ? new Document({ version, rules: [] }) : parseDocument(input.registry);
   const rulesSeq = doc.get("rules", true) as YAMLSeq;
   for (const { data } of newRules) {
@@ -345,12 +363,14 @@ export function mergeDrafts(input: MergeInput): MergeResult {
     }
     rulesSeq.items.push(node);
   }
-  // Only links that are not already part of a new rule's own `tests` list.
-  const appended = links.filter((l) => !newRules.some((r) => r.data.id === l.id && r.draft === l.draft));
   for (const link of appended) {
     const rule = rulesSeq.items.find((item) => isMap(item) && item.get("id") === link.id) as YAMLMap | undefined;
-    if (rule === undefined) throw new Error(`mergeDrafts: rule ${link.id} vanished while merging`);
-    const found: unknown = rule.get("tests", true);
+    const found: unknown = rule?.get("tests", true);
+    // A rule, or its `tests` list, shared through a YAML anchor or alias: appending would change another rule too.
+    if (rule === undefined || rule.anchor || isAlias(found) || (isSeq(found) && found.anchor)) {
+      problems.push({ draft: link.draft, path: "", id: link.id, code: "link-target-alias", message: `${link.id} or its tests list is a YAML anchor or alias in invariants.yaml; add this link by hand: ${link.test}` });
+      continue;
+    }
     let tests: YAMLSeq;
     if (isSeq(found)) tests = found;
     else {
@@ -366,8 +386,10 @@ export function mergeDrafts(input: MergeInput): MergeResult {
   // Check 5: the result is a valid registry, and every value but the appended ones is unchanged.
   const result = validateText(text, input.schema, REGISTRY_NAME);
   for (const p of result.problems) problems.push({ path: p.path, code: "result-invalid", message: p.message });
-  const expected = structuredClone(registry ?? { version, rules: [] as RuleData[] });
-  for (const { data } of newRules) expected.rules.push(structuredClone(data));
+  if (problems.length > 0) return { ok: false, problems };
+  // A JSON copy, so values YAML aliases share in `registry` are separate here and a shared change shows.
+  const expected = JSON.parse(JSON.stringify(registry ?? { version, rules: [] as RuleData[] })) as { version: unknown; rules: RuleData[] };
+  for (const { data } of newRules) expected.rules.push(JSON.parse(JSON.stringify(data)) as RuleData);
   for (const link of appended) {
     const rule = expected.rules.find((r) => r.id === link.id)!;
     (rule.tests ??= []).push(link.test);
@@ -389,7 +411,7 @@ export function mergeDrafts(input: MergeInput): MergeResult {
     created: input.registry === undefined,
     rules: newRules.map(({ data, draft }) => ({ id: data.id, statement: data.statement, ...(typeof data.status === "string" ? { status: data.status } : {}), draft })),
     links,
-    formatting: input.registry === undefined ? [] : chooseFormat(input.registry).lines,
+    formatting: chosen.lines,
   };
 }
 

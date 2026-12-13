@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { apply, isCi as applyIsCi, printable as applyPrintable, TEMP_NAME, WRITE_FLAGS, type ApplyFs } from "../dist/apply.js";
@@ -151,7 +151,8 @@ function cli(r: Repo, args: string[], options: { env?: Record<string, string>; c
   writeFileSync(fsTrace, "");
   writeFileSync(importTrace, "");
   // import-trace first, so fs-trace (which wraps fs once loaded) does not see import-trace open its own file.
-  const pre = options.trace ? ["--import", importPreload, "--import", fsPreload] : [];
+  // As file: URLs: a bare C:\… path is read as a URL scheme by --import on Windows.
+  const pre = options.trace ? ["--import", pathToFileURL(importPreload).href, "--import", pathToFileURL(fsPreload).href] : [];
   const env = environment({ ...(options.trace ? { INVARIANTLY_FS_TRACE: fsTrace, INVARIANTLY_IMPORT_TRACE: importTrace } : {}), ...options.env });
   const run = spawnSync(process.execPath, [...pre, bin, "apply", ...args], { cwd: options.cwd ?? r.dir, env, encoding: "utf8", timeout: 20_000 });
   const lines = (file: string) => readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
@@ -569,6 +570,59 @@ rules:
       "",
     ].join("\n"));
     expect(readFileSync(r.registry, "utf8")).toBe(REGISTRY);
+  });
+});
+
+describe("invariantly apply: shared YAML nodes and bytes it cannot keep", () => {
+  it("[INV-24] refuses a link whose target tests list is a YAML anchor or alias, so no other rule changes", () => {
+    const registry = `version: 0
+rules:
+  - id: INV-01
+    statement: One.
+    source: s
+    rationale: r
+    tests: &shared ["test/orders.test.ts::orders > ships only paid orders"]
+  - id: INV-02
+    statement: Two.
+    source: s
+    rationale: r
+    tests: *shared
+`;
+    for (const id of ["INV-01", "INV-02"]) {
+      const r = repo({ [LINKS]: `links:\n  - id: ${id}\n    tests:\n      - test: "test/orders.test.ts::orders > refuses an unpaid order"\n` }, { registry });
+      const run = cli(r, []);
+      expect(run.status, id).toBe(1);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain(`${id} or its tests list is a YAML anchor or alias in invariants.yaml; add this link by hand`);
+      expect(readFileSync(r.registry, "utf8")).toBe(registry);
+    }
+  }, SLOW);
+
+  it("[INV-25] an id used by two rules drafts in one run is reported at the draft path", () => {
+    const rule = (statement: string) => `version: 0\nrules:\n  - id: INV-09\n    statement: ${statement}\n    source: s\n    rationale: r\n`;
+    const r = repo({ [RULES]: rule("First."), [LINKS]: rule("Second.") });
+    const run = cli(r, []);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(`  /rules/0  INV-09  id already used in ${RULES}\n`);
+    expect(readFileSync(r.registry, "utf8")).toBe(REGISTRY);
+  });
+
+  it("[INV-25] a registry that is not UTF-8 text exits 2 and is not rewritten", () => {
+    const bytes = Buffer.concat([Buffer.from("# caf"), Buffer.from([0xe9]), Buffer.from(`\n${REGISTRY}`)]);
+    const r = repo({ [LINKS]: LINKS_DRAFT }, { registry: bytes });
+    const run = cli(r, []);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toBe("✖ apply: invariants.yaml is not UTF-8 text; nothing was written\n");
+    expect(readFileSync(r.registry).equals(bytes)).toBe(true);
+  });
+
+  it("[INV-25] two tests of a new rule equal only after Unicode normalisation are one repeated link", () => {
+    const nfd = "e" + String.fromCharCode(0x301);
+    const rules = `version: 0\nrules:\n  - id: INV-03\n    statement: New.\n    source: s\n    rationale: r\n    tests: ["test/orders.test.ts::orders > caf${String.fromCharCode(0xe9)}", "test/orders.test.ts::orders > caf${nfd}"]\n`;
+    const r = repo({ [RULES]: rules, "test/cafe.test.ts": `import { describe, it } from "vitest";\ndescribe("orders", () => { it("caf${String.fromCharCode(0xe9)}", () => {}); });\n` });
+    const run = cli(r, []);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("/rules/0/tests/1  INV-03  repeated in the rule's own tests (after Unicode normalisation)");
   });
 });
 

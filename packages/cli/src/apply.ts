@@ -133,6 +133,7 @@ export const MESSAGES = {
   draftNotText: (draft: string) => [`✖ apply: ${printable(draft)} is not UTF-8 text; nothing was written`],
   draftIsRegistry: (draft: string) => [`✖ apply: ${printable(draft)} is the registry itself; name a draft written by invariantly propose or invariantly link`],
   registryLink: (file: string) => [`✖ apply: ${printable(file)} is a symbolic link; apply replaces only a regular file. Nothing was written.`],
+  registryNotText: (file: string) => [`✖ apply: ${printable(file)} is not UTF-8 text; nothing was written`],
   registryNotFile: (file: string) => [`✖ apply: ${printable(file)} is not a regular file; nothing was written`],
   registryInvalid: (file: string, count: number) => [
     `✖ apply: ${printable(file)} is not a valid registry (${count} problem(s)); nothing was written`,
@@ -171,6 +172,7 @@ export const MESSAGES = {
   },
   mixedEndings: (file: string) => `⚠ ${printable(file)} had mixed line endings; it now uses LF`,
   keptChanged: (draft: string) => `⚠ kept ${printable(draft)}: it changed after apply read it; review it and delete it yourself`,
+  keptLink: (draft: string) => `⚠ kept ${printable(draft)}: it is a symbolic link; delete it yourself when you are done`,
   keptFailed: (draft: string, code: string) => `⚠ kept ${printable(draft)}: deleting it failed (${printable(code, 40)}); delete it yourself`,
 };
 
@@ -271,7 +273,13 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
     } catch (error) {
       return fail(2, MESSAGES.unreadable(registryLabel, codeOf(error)));
     }
-    const decoded = bytes.toString("utf8");
+    let decoded: string;
+    try {
+      decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      // Decoding leniently would turn a stray byte into U+FFFD in the written file, unseen by every check.
+      return fail(2, MESSAGES.registryNotText(registryLabel));
+    }
     const bom = decoded.startsWith(BOM);
     const raw = bom ? decoded.slice(1) : decoded;
     const crlfCount = raw.match(/\r\n/g)?.length ?? 0;
@@ -355,7 +363,8 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
   if (registry?.mixed) warnings.push(MESSAGES.mixedEndings(registryLabel));
   for (const draft of drafts) {
     if (!(await unchanged(draft.path, draft, fs, "lstat"))) {
-      warnings.push(MESSAGES.keptChanged(draft.label));
+      const link = await fs.lstat(draft.path).then((e) => e.isSymbolicLink(), () => false);
+      warnings.push(link ? MESSAGES.keptLink(draft.label) : MESSAGES.keptChanged(draft.label));
       continue;
     }
     try {
