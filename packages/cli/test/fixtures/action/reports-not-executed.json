@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 5,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-01] passes",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::suite > [INV-01] passes",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "[INV-02] never runs",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::suite > [INV-02] never runs",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/a.test.ts",
+      "line": 4,
+      "test": "[INV-03] fails",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::suite > [INV-03] fails",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-04",
+      "file": "test/a.test.ts",
+      "line": 5,
+      "test": "[INV-04] case %i",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::suite > [INV-04] case %i",
+      "execution": "unmatchable"
+    },
+    {
+      "id": "INV-05",
+      "file": "test/a.test.ts",
+      "line": 6,
+      "test": "[INV-05] skipped at run time",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::suite > [INV-05] skipped at run time",
+      "execution": "skipped"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "report.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 5,
+      "matched": 4,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-03",
+      "path": "/rules/2",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-04",
+      "path": "/rules/3",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-05",
+      "path": "/rules/4",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    },
+    {
+      "id": "INV-05",
+      "path": "/rules/4"
+    }
+  ],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "report-entries-unmatched",
+      "message": "report.json: 1 unmatched report entries",
+      "path": "report.json"
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-03: linked test failed in a report: test/a.test.ts::suite > [INV-03] fails",
+      "path": "test/a.test.ts",
+      "line": 4
+    },
+    {
+      "code": "report-test-unmatchable",
+      "message": "INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite > [INV-04] case %i",
+      "path": "test/a.test.ts",
+      "line": 5
+    }
+  ]
+}

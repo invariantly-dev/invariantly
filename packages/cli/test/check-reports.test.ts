@@ -140,6 +140,63 @@ describe("runner execution facts", () => {
   });
 });
 
+describe("conflicting results across reports (amendment A1)", () => {
+  const source = 'it("[INV-101] counts", () => {});';
+  const json = (status: string) => JSON.stringify({
+    testResults: [{ name: "a.test.ts", assertionResults: [{ ancestorTitles: [], title: "[INV-101] counts", status }] }],
+  });
+  const junit = (child: string) =>
+    `<?xml version="1.0"?><testsuites><testsuite name="a"><testcase classname="a.test.ts" name="[INV-101] counts">${child}</testcase></testsuite></testsuites>`;
+  const forms = {
+    json: { pass: ["pass.json", json("passed")], fail: ["fail.json", json("failed")] },
+    "junit failure": { pass: ["pass.xml", junit("")], fail: ["fail.xml", junit('<failure message="boom"/>')] },
+    "junit error": { pass: ["pass.xml", junit("")], fail: ["error.xml", junit('<error message="setup"/>')] },
+  } as const;
+  const cases = Object.entries(forms).flatMap(([form, { pass, fail }]) => [
+    { form, order: "passed first", reports: [pass, fail] },
+    { form, order: "failed first", reports: [fail, pass] },
+  ]);
+
+  it.each(cases)("[INV-07] [INV-08] keeps the link passed and warns report-test-conflict ($form, $order)", async ({ reports }) => {
+    const { file, root } = project(["INV-101"], { "a.test.ts": source });
+    for (const [name, content] of reports) writeFileSync(join(root, name), content);
+    const read = await Promise.all(reports.map(([name]) => readReport(join(root, name))));
+    const result = await checkFile(file, schema, { runnerReports: { reports: read, roots: [] } });
+    expect(result.ok).toBe(true);
+    expect(result.links[0]?.execution).toBe("passed");
+    expect(result.ruleFacts).toEqual([{ id: "INV-101", path: "/rules/0", linked: true, executed: "yes" }]);
+    const conflicts = result.warnings.filter(({ code }) => code === "report-test-conflict");
+    expect(conflicts).toHaveLength(1);
+    const [passed, failed] = [reports.find(([n]) => n.startsWith("pass"))![0], reports.find(([n]) => !n.startsWith("pass"))![0]];
+    expect(conflicts[0]).toMatchObject({ path: "a.test.ts", line: 1 });
+    expect(conflicts[0]?.message).toBe(
+      `INV-101: linked test passed in ${join(root, passed)} but failed in ${join(root, failed)}: a.test.ts::[INV-101] counts`,
+    );
+    expect(result.warnings.map(({ code }) => code)).not.toContain("report-test-failed");
+  });
+
+  it("[INV-07] gives no conflict for agreeing reports or a skipped entry", async () => {
+    const { file, root } = project(["INV-101"], { "a.test.ts": source });
+    writeFileSync(join(root, "one.json"), json("passed"));
+    writeFileSync(join(root, "two.json"), json("passed"));
+    writeFileSync(join(root, "skip.json"), json("skipped"));
+    const read = await Promise.all(["one.json", "two.json", "skip.json"].map((name) => readReport(join(root, name))));
+    const result = await checkFile(file, schema, { runnerReports: { reports: read, roots: [] } });
+    expect(result.warnings.map(({ code }) => code)).not.toContain("report-test-conflict");
+  });
+
+  it("[INV-08] keeps exit 0 and prints the conflict warning on the built CLI", () => {
+    const { root } = project(["INV-101"], { "a.test.ts": source });
+    writeFileSync(join(root, "fail.json"), json("failed"));
+    writeFileSync(join(root, "pass.xml"), junit(""));
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL("../dist/index.js", import.meta.url)), "check", "--report", "fail.json", "--report", "pass.xml"], {
+      cwd: root, encoding: "utf8", timeout: 10_000,
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stderr).toContain("⚠ INV-101: linked test passed in pass.xml but failed in fail.json: a.test.ts::[INV-101] counts");
+  });
+});
+
 const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 function cli(root: string, ...args: string[]) {
   return spawnSync(process.execPath, [bin, "check", ...args], { cwd: root, encoding: "utf8", timeout: 10_000 });
@@ -167,11 +224,33 @@ describe("check --report on the built CLI", () => {
     expect(human.status).toBe(1);
     expect(human.stderr).toContain("5 problem(s)");
     expect(human.stderr).toMatch(/INV-108: linked but not executed: .*absent from reports/);
+    // Amendment A2: the INV-107 test has an expanded (.each) title, so no report entry can match it.
+    expect(human.stderr).toMatch(/^Executed: .*\n1 linked test could not be matched to a report entry\n/m);
     const json = cli(root, ...flags, "--json");
     expect(json.status).toBe(1);
     expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, notExecuted: [
       { id: "INV-105", path: "/rules/4" }, { id: "INV-106", path: "/rules/5" }, { id: "INV-108", path: "/rules/7" },
     ] });
+  });
+
+  it("[INV-08] counts unmatchable links next to the executed line and prints nothing when there are none", () => {
+    const { root } = project(["INV-101", "INV-102"], {
+      "a.test.ts": 'it("[INV-101] counts", () => {});\nit.each([1, 2])("[INV-102] adds %i", () => {});\nit.each([3])("[INV-102] subtracts %i", () => {});',
+    });
+    writeFileSync(join(root, "run.json"), JSON.stringify({ testResults: [{ name: "a.test.ts", assertionResults: [
+      { ancestorTitles: [], title: "[INV-101] counts", status: "passed" },
+    ] }] }));
+    const human = cli(root, "--report", "run.json");
+    expect(human.status, human.stderr).toBe(0);
+    expect(human.stdout).toMatch(/^Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report .*\n2 linked tests could not be matched to a report entry\n$/m);
+    const plain = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
+    writeFileSync(join(plain.root, "run.json"), JSON.stringify({ testResults: [{ name: "a.test.ts", assertionResults: [
+      { ancestorTitles: [], title: "[INV-101] counts", status: "passed" },
+    ] }] }));
+    const clean = cli(plain.root, "--report", "run.json");
+    expect(clean.status).toBe(0);
+    expect(clean.stdout).not.toContain("could not be matched");
+    expect(cli(plain.root).stdout).not.toContain("could not be matched");
   });
 
   it("[INV-08] [INV-23] preserves coverage for an empty report and adds fields only with reports", () => {

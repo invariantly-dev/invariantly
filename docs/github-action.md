@@ -26,5 +26,78 @@ jobs:
 - **Versions and pinning.** Action releases are tagged `vX.Y.Z`, and tag `vX.Y.Z` runs `@invariantly/cli@X.Y.Z` (the version in that tag's `packages/cli/package.json`). The `cli-vX.Y.Z` tags mark npm publishes of the CLI and are not Action references. There is no moving major tag (such as `v0`) before 1.0. **Recommended:** pin the full commit SHA of a `vX.Y.Z` tag, with the tag in a comment, since tags can move and the job downloads `@invariantly/cli` from npm at run time (install scripts disabled).
 - **Minimal trust.** The Action needs only `contents: read`. It reads no token and no secret, drops credential-looking variables (`*TOKEN*`, `*SECRET*`, `*_AUTH*`, …) from the environment it gives npm and the CLI, and makes no AI call. Because credential-like variables are removed before npm runs, authenticated or private npm mirrors are not supported. It pins `@invariantly/cli` exactly; the CLI's own dependencies resolve within their semver ranges at run time.
 - **Events.** Use `pull_request`. `pull_request_target` is unsupported and exits `2`: its default checkout is the base branch, so it would check the wrong code. On `push` and `workflow_dispatch` the Action runs coverage only, and the summary says the contract change was not evaluated.
-- **Input.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. There are no outputs.
+- **Inputs.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. `reports` and `report-roots` (both default empty) check execution; see [Check that linked tests ran](#check-that-linked-tests-ran). There are no outputs.
 - **Runners.** The Action is tested on ubuntu-latest only.
+
+## Check that linked tests ran
+
+> **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references after `0.0.8` (the next release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked, and its summary has no Execution section and no `Execution not checked` line. If you pass `reports` and the summary shows neither, the pinned Action is too old.
+
+Without reports, `check` knows that a rule has a linked test, not that the test ran. Give the Action the test runner's reports and it also checks that every linked rule has a test the reports show as executed (`check --report`, see [commands](commands.md)).
+
+- **`reports`**: test-runner reports (Vitest/Jest JSON or JUnit XML), one path per line, relative to the workspace or absolute. Blank lines and surrounding spaces are ignored; there is no glob expansion, so list every file.
+- **`report-roots`**: one directory per line, the path prefix the reports were written under when it is not the registry's directory (for example `/__w/repo/repo` for tests run in a container), or a project root relative to the workspace. Requires `reports`.
+
+Each line becomes one `--report=<path>` or `--report-root=<dir>` argument; the inputs reach the script only through `env:` and no shell sees them.
+
+- **Job result.** A linked rule whose tests the reports show as absent or skipped fails the job (exit `1`). A missing, unreadable or malformed report, or a report with entries none of which maps to a scanned test file, fails it with exit `2`, and the summary shows the CLI's message under *could not run*; for the last case check `report-roots`.
+- **Summary.** An *Execution (from N reports)* section lists each report with its format, entries and matched entries, then `Executed: X of Y linked rules; Z not executed; W not covered by a report.` A rule is *not covered* when none of its tests lies in a report's scope (for example a pytest-only rule with only a Vitest report) or none can be matched. `U linked tests could not be matched to a report entry.` follows when some cannot: parameterised `.each`/`.for` tests are not matched yet. Rules linked but not executed are listed with their tests (*absent from reports* or *skipped in reports*), and linked tests that failed are listed as notes; failing tests are the test job's business, so they do not fail this job.
+- **Pass every report.** Evidence is combined across reports, and a test in a report's scope that appears in none of them counts as not executed. Pass every shard's and every job's report, or the job fails for tests that ran elsewhere.
+- **Same run, same commit.** Pass only reports produced by the same workflow run on the same commit. Because evidence is combined across reports, a stale report can hide a test that no longer runs. Write reports to a per-run location (for example `$RUNNER_TEMP`, outside the work tree) and move them between jobs only as artifacts of the same run.
+
+### Two jobs
+
+The test job writes a Vitest JSON report and uploads it; the check job downloads it and passes it:
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # … set up Node and install dependencies …
+      - run: npx vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-reports
+          path: ${{ runner.temp }}/vitest.json
+  invariants:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+          path: ${{ runner.temp }}/reports
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a release after 0.0.8
+        with:
+          reports: |
+            ${{ runner.temp }}/reports/vitest.json
+```
+
+Both jobs check out to the same path on `ubuntu-latest`, so the report's absolute paths map without `report-roots`. With sharded tests, upload each shard's report (for example under its own artifact name) and list every file under `reports:`.
+
+### One job
+
+Run the Action after the tests. `if: ${{ !cancelled() }}` makes it run when tests fail, so a failing test does not hide the check:
+
+```yaml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # … set up Node and install dependencies …
+      - run: npx vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a release after 0.0.8
+        if: ${{ !cancelled() }}
+        with:
+          reports: ${{ runner.temp }}/vitest.json
+```

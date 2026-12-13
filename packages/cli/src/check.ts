@@ -78,7 +78,7 @@ interface RuleFact extends RuleLocation {
 /**
  * A diagnostic that does not change `ok` or the exit code.
  * `code` is an open enum: `pytest-config-invalid`, `pytest-option-ignored`, `lexical-fault`,
- * `skipif-runtime-condition`, `link-outside-test-set` today; consumers must ignore codes they do not know.
+ * `skipif-runtime-condition`, `link-outside-test-set`, and with `--report` the `report-*` codes, today; consumers must ignore codes they do not know.
  */
 export interface Warning {
   code: string;
@@ -656,12 +656,16 @@ function matchReportEntry(
 export function matchRunnerReports(
   reports: readonly RunnerReport[], root: string, reportRoots: readonly string[], index: TestIndex,
   scannedJs: readonly string[], scannedPy: readonly string[], warn: (warning: Warning) => void,
-): { summaries: ReportSummary[]; families: Set<ReportFamily>; states: Map<IndexedTest, ReportStatus>; ambiguous: Set<IndexedTest> } {
+): {
+  summaries: ReportSummary[]; families: Set<ReportFamily>; states: Map<IndexedTest, ReportStatus>; ambiguous: Set<IndexedTest>;
+  outcomes: Map<IndexedTest, ReportOutcomes>;
+} {
   const roots = [...new Set([resolve(root), "", ...reportRoots].map(reportPath).filter((path) => path !== undefined))];
   const jsFiles = reportFileIndex(scannedJs);
   const pyFiles = reportFileIndex(scannedPy);
   const pytestKeys = pytestReportKeys(index, pyFiles, roots);
   const states = new Map<IndexedTest, ReportStatus>();
+  const outcomes = new Map<IndexedTest, ReportOutcomes>();
   const ambiguous = new Set<IndexedTest>();
   const families = new Set<ReportFamily>();
   const strength: Record<ReportStatus, number> = { error: 0, skipped: 0, failed: 1, passed: 2 };
@@ -691,6 +695,12 @@ export function matchRunnerReports(
       if (test && entry.status !== undefined) {
         const previous = states.get(test);
         if (previous === undefined || strength[entry.status] > strength[previous]) states.set(test, entry.status);
+        // Which reports say passed and which say failed (or error), for `report-test-conflict` (amendment A1).
+        if (entry.status !== "skipped") {
+          let seen = outcomes.get(test);
+          if (!seen) outcomes.set(test, seen = { passed: new Set(), failed: new Set() });
+          seen[entry.status === "passed" ? "passed" : "failed"].add(report.path);
+        }
       }
     }
     const entries = report.entries.length;
@@ -700,8 +710,11 @@ export function matchRunnerReports(
     for (const family of covered) families.add(family);
     return { path: report.path, format: report.format, families: [...covered], entries, matched, ambiguous: ambiguousCount };
   });
-  return { summaries, families, states, ambiguous };
+  return { summaries, families, states, ambiguous, outcomes };
 }
+
+/** The reports in which a matched test passed, and those in which it failed or had a JUnit `<error>`. */
+interface ReportOutcomes { passed: Set<string>; failed: Set<string> }
 
 function applyRunnerEvidence(
   evidence: ReturnType<typeof matchRunnerReports>, rules: readonly { id: string }[], index: TestIndex,
@@ -730,6 +743,12 @@ function applyRunnerEvidence(
     if (didRun) {
       execution = status;
       if (status === "failed") note("report-test-failed", "linked test failed in a report");
+      const seen = evidence.outcomes.get(test!);
+      if (seen?.passed.size && seen.failed.size) {
+        // The pass still counts (execution stays `passed`); the disagreement is shown, never resolved.
+        const list = (paths: Set<string>): string => [...paths].join(", ");
+        note("report-test-conflict", `linked test passed in ${list(seen.passed)} but failed in ${list(seen.failed)}`);
+      }
     } else if (status !== undefined) {
       execution = "skipped";
     } else if (test === undefined || test.parameterized || tests.length > 1 || evidence.ambiguous.has(test)) {

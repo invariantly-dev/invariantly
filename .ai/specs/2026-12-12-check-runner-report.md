@@ -28,6 +28,14 @@ The owner answered the blocking questions Q1–Q6 on 2026-12-12, each as recomme
 | Q12 | *Non-blocking.* **Place in the roadmap** (0.1 or Later), next to Q14 (verify step). | **0.1**, after registry links (shipped in 0.0.7). It closes the A08 gap that D23 counts against `check` ("catches promise violations that pass existing CI") without touching R09. | — | Scope sequencing is the owner's. |
 | Q13 | **A report that maps nothing.** A report has at least one entry, but no entry maps to a scanned file. Warning with exit `0`, or report error? | **Answered: owner decision 2026-12-12: exit `2`.** The error names the report, its number of entries and a hint to check `--report-root`. A report with **zero** entries stays valid and puts nothing in scope (warning `report-empty`). An *entry* is a vitest JSON `testResults` element or one of its `assertionResults`, or a JUnit `testcase`. A JUnit pytest entry without a `file` attribute maps to a scanned file only through its key matching a scanned test. | A mis-set root (a container path, a Windows path, a runner root below the registry) can no longer switch the gate off silently in CI: with a warning, every rule of that family would be *not covered by a report* and `check` would stay green. A report whose tests all lie outside the scan (another package's report; an integration job whose files are outside `testpaths`, which Q9 leaves out) is also exit `2`: it carries no usable evidence, and the user removes it or fixes the root. | It turns a case the earlier draft treated as data into a failure of the job. |
 
+## 📝 Amendments (2026-12-13, owner-approved)
+
+Approved by the owner on 2026-12-13 for the phase 3 PR. Each change below is also marked *Amended 2026-12-13, owner-approved* where it applies in the text.
+
+- **A1. Conflicting results.** When the reports passed to one `check` run contain both a passed and a failed (or JUnit `<error>`) entry for the same linked test, the link's `execution` stays `passed` (unchanged), and `check` adds a warning with the new code `report-test-conflict` naming the test and the reports that disagree. The exit code is unchanged. `warnings[].code` is an open enum, so this is compatible (`BACKWARD_COMPATIBILITY.md` §3).
+- **A2. Unmatchable links are visible.** The human output of `check --report` and the Action summary state the number of active links whose `execution` is `unmatchable`, next to the executed-rules line, for example `43 linked tests could not be matched to a report entry`. No new exit code. On this repository the number is not zero (`.each` tests, until phase 4) and the dogfooding step shows it.
+- **A3. Same-run reports.** `docs/github-action.md` and `docs/commands.md` say plainly: pass only reports produced by the same workflow run on the same commit; evidence is combined across reports, so a stale report can hide a test that no longer runs; write reports to a per-run location (for example `$RUNNER_TEMP`) and move them between jobs only as artifacts of the same run. Documentation only.
+
 ## 📝 TLDR
 
 A green `invariantly check` today proves a rule has an **active linked test in the source** (D27: *linked*). It cannot see whether the test runner actually collected and ran that test: vitest `include`/`exclude`, runtime skips, `ctx.skip()`, pytest `-m` deselection all break that silently. This spec proposes a future, optional `check --report <path>` (repeatable) that reads a vitest JSON or JUnit XML report produced earlier in CI, matches its entries to linked tests through the existing test identifier `<file>::<name>`, and reports per rule a second fact, *executed*, next to *linked*. With the flag (Q1), a rule linked but not executed fails `check`. Without the flag, `check` behaves exactly as today, byte for byte. invariantly still runs nothing: it only reads the files named on the command line.
@@ -114,7 +122,7 @@ Computed only with `--report`, for each test linked to a rule (by marker or regi
 
 | `execution` | Meaning | Executed |
 |---|---|---|
-| `passed` | at least one matching entry passed | yes |
+| `passed` | at least one matching entry passed (when another entry for the same test failed or had a JUnit `<error>`, also a `report-test-conflict` warning; *Amended 2026-12-13, owner-approved*, A1) | yes |
 | `failed` | no entry passed, at least one failed (warning `report-test-failed`, Q3) | yes |
 | `skipped` | matching entries exist, none passed or failed (skipped, pending, todo, disabled, JUnit `<error>`) | no |
 | `absent` | the family is in scope, no entry matches | no |
@@ -149,7 +157,7 @@ With at least one `--report`: `0` when today's conditions hold **and** no rule h
 - `ruleFacts[]`: one per rule in registry order: `{ "id", "path", "linked": boolean, "executed": "yes" | "no" | "unknown" | null }` (`null` when not linked). The key `verified` is reserved for R09.
 - `ok` is `false` when `notExecuted[]` is non-empty, as for `untested[]`.
 - `untested[]` keeps its meaning, with *linked* as defined above: a rule upgraded by Q4 leaves `untested`. `untested[].skipped` is computed exactly as today, with or without `--report`: deselected marker links made visible by `--report` do not add to it.
-- `warnings[].code` gains (open enum, compatible): `report-entry-ambiguous`, `report-empty` (a report with zero entries), `report-contradicts-source`, `report-test-failed`, `report-test-unmatchable`. One `report-entries-unmatched` warning per report carries the count of unmatched entries (not one per entry).
+- `warnings[].code` gains (open enum, compatible): `report-entry-ambiguous`, `report-empty` (a report with zero entries), `report-contradicts-source`, `report-test-failed`, `report-test-unmatchable`, and `report-test-conflict` (A1, *Amended 2026-12-13, owner-approved*: a linked test with both a passed and a failed or `<error>` entry; names the test and the reports on each side). One `report-entries-unmatched` warning per report carries the count of unmatched entries (not one per entry).
 - When the registry is invalid: `reports[]` is filled, `notExecuted[]` and `ruleFacts[]` are empty.
 - A report that has at least one entry but none that maps to a scanned file is a report error (Q13): exit `2`, and, as for every exit-`2` file error, no result document.
 
@@ -158,13 +166,15 @@ With at least one `--report`: `0` when today's conditions hold **and** no rule h
 - One line per rule with executed `no`: `✖ INV-07: linked but not executed: tests/test_orders.py::TestShip::test_unpaid (absent from reports)`, listing each counted test with its state.
 - One warning line per `report-test-failed`: `⚠ INV-03: linked test failed in a report: …`.
 - The summary gains: `Executed: 40 of 45 linked rules; 3 not executed; 2 not covered by a report (2 reports, 1,204 entries, 1,190 matched)`.
+- *Amended 2026-12-13, owner-approved* (A2): when any active link is `unmatchable`, the next line gives their number: `43 linked tests could not be matched to a report entry`.
+- *Amended 2026-12-13, owner-approved* (A1): one warning line per `report-test-conflict`: `⚠ INV-03: linked test passed in a.json but failed in b.xml: …`.
 
 ### GitHub Action
 
 - **New optional inputs `reports` and `report-roots`**: newline-separated report paths relative to the workspace, and newline-separated roots; blank lines and surrounding spaces are ignored; no glob expansion. Passed only through `env:` (`INV_REPORTS: ${{ inputs.reports }}`, `INV_REPORT_ROOTS: ${{ inputs.report-roots }}`), never interpolated into a script (INV-10). `run.mjs` adds one `--report <path>` per report line and one `--report-root <dir>` per root line.
 - **Job result:** unchanged mapping (exit `1` and `2` fail the job). With reports, a rule linked but not executed fails it (Q1); a missing or malformed report, or a report that has at least one entry but none that maps to a scanned file (Q13), is exit `2`, and the summary's *could not run* section shows the CLI's message with the entry count and the `report-roots` hint.
-- **Summary:** a new section *Execution (from N reports)* listing each report (`format`, `entries`, `matched`), the rules linked but not executed with their tests and states, the count of rules not covered by a report, and failed linked tests as notes. Without `reports` the summary is unchanged except for one line, `Execution not checked (no reports input).`, so a user who expects the check sees that it did not run.
-- **Example in `docs/github-action.md`:** the test job writes reports and uploads them as an artifact; the invariantly job downloads them, or runs in the same job after the tests with `if: ${{ !cancelled() }}` so failing tests do not hide the check. Every shard's and every job's report must be passed.
+- **Summary:** a new section *Execution (from N reports)* listing each report (`format`, `entries`, `matched`), the rules linked but not executed with their tests and states, the count of rules not covered by a report, the number of linked tests that could not be matched to a report entry (A2, *Amended 2026-12-13, owner-approved*), and failed or conflicting (A1) linked tests as notes. Without `reports` the summary is unchanged except for one line, `Execution not checked (no reports input).`, so a user who expects the check sees that it did not run.
+- **Example in `docs/github-action.md`:** the test job writes reports and uploads them as an artifact; the invariantly job downloads them, or runs in the same job after the tests with `if: ${{ !cancelled() }}` so failing tests do not hide the check. Every shard's and every job's report must be passed. *Amended 2026-12-13, owner-approved* (A3): the docs say to pass only reports produced by the same workflow run on the same commit, that evidence is combined so a stale report can hide a test that no longer runs, and to write reports to a per-run location (for example `$RUNNER_TEMP`) moved between jobs only as artifacts of the same run.
 
 ## 📝 Delta
 
@@ -239,7 +249,7 @@ Takeaway: the report is a second input to the same index registry links already 
 
 ## 📝 Edge Cases & Failure Scenarios
 
-- **Stale report** (written by an earlier commit): `check` cannot tell. A test renamed since then is `absent` (loud); a test skipped in source since then gives `report-contradicts-source` and no coverage. A test whose body changed is not detected (#30). The docs say to produce the report in the same workflow run.
+- **Stale report** (written by an earlier commit): `check` cannot tell. A test renamed since then is `absent` (loud); a test skipped in source since then gives `report-contradicts-source` and no coverage. A test whose body changed is not detected (#30). The docs say to produce the report in the same workflow run (A3, *Amended 2026-12-13, owner-approved*: same run, same commit, per-run location, artifacts of the same run only; a stale report can hide a test that no longer runs, because evidence is combined).
 - **Retries:** vitest JSON records the final status; JUnit retry plugins may write several `testcase` elements: any passed one wins.
 - **A file that failed to collect** (syntax error, import error): vitest lists it with no assertions, so its tests are `absent`; pytest writes an `<error>` testcase for the module, which matches no test (unmatched), and its tests are `absent`.
 - **Duplicate identifiers in the scan** (`link-ambiguous` today): entries matching them are ambiguous and attribute nothing.
@@ -337,9 +347,10 @@ Not a gate for implementation. Before the release that ships phase 1, and again 
 
 ### Phase 3: Action and dogfooding
 
-1. `action.yml` input `reports` → `INV_REPORTS`; `run.mjs` splits lines and adds `--report`. `[INV-10]` tests: input only via env, a path with spaces and `$()` passes as data, missing report fails with exit 2, summary section and the `Execution not checked` line.
+1. `action.yml` inputs `reports` → `INV_REPORTS` and `report-roots` → `INV_REPORT_ROOTS`; `run.mjs` splits lines and adds `--report` / `--report-root`. `[INV-10]` tests: input only via env, a path with spaces and `$()` passes as data, missing report fails with exit 2, summary section and the `Execution not checked` line.
 2. `.github/workflows/ci.yml`: vitest writes JSON to `$RUNNER_TEMP`; `pnpm run check -- --report …` and the Action step pass it. Node 22 and 24 unchanged; no AI.
 3. `invariants.yaml` (maintainer approves): INV-10 re-worded. `docs/github-action.md` with the two-job and same-job examples and the minimum version.
+4. *Amended 2026-12-13, owner-approved:* A1 (`report-test-conflict` in `check.ts`, tests for both report orders, JSON and JUnit), A2 (unmatchable count in the human output and the Action summary), A3 (same-run wording in `docs/github-action.md` and `docs/commands.md`); `docs/commands.md`, `docs/format.md` and `BACKWARD_COMPATIBILITY.md` list the new warning code.
 
 ### Phase 4: `.each` templates
 

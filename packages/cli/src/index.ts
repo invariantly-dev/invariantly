@@ -291,6 +291,9 @@ function printExecutionSummary(result: CheckResult): void {
   const matched = result.reports.reduce((sum, report) => sum + report.matched, 0);
   const output = result.ok ? console.log : console.error;
   output(`Executed: ${count(executed)} of ${count(linked)} linked rules; ${count(notExecuted)} not executed; ${count(linked - executed - notExecuted)} not covered by a report (${count(result.reports.length)} reports, ${count(entries)} entries, ${count(matched)} matched)`);
+  // Amendment A2: links whose tests no report entry can match (parameterised titles, non-literal titles, ambiguity).
+  const unmatchable = result.links.filter((link) => link.execution === "unmatchable").length;
+  if (unmatchable) output(`${count(unmatchable)} linked ${unmatchable === 1 ? "test" : "tests"} could not be matched to a report entry`);
 }
 
 function printContractChange({ ref, contractChange, globs }: BaseComparison): void {
