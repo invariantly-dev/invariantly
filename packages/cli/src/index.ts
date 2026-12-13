@@ -76,6 +76,23 @@ Exit codes:
 --json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
 Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json`;
 
+// `apply` is listed in --help only, so the usage errors of the other commands, which print HELP,
+// keep their output byte for byte (golden snapshots).
+const HELP_APPLY = `  invariantly apply [draft]              Merge a draft you reviewed (from propose or link) into
+                                         invariants.yaml at the root of the git work tree that
+                                         contains the current directory. Without [draft]: the
+                                         drafts at that root, rules first. Takes everything still
+                                         in the draft, checks every item first and writes nothing
+                                         if any fails; then deletes the draft. No agent, no
+                                         network; does not run in CI
+  invariantly --version`;
+const HELP_APPLY_EXIT = `  apply     0 invariants.yaml written, 1 not a draft or an item failed a check (nothing
+            written), 2 usage error, CI set, not in a git work tree, no draft found, a draft
+            unreadable or over 4 MiB, invariants.yaml missing for a links draft, unreadable,
+            invalid or changed while apply ran, test files unreadable, a leftover temporary
+            file, or writing failed. Failures print nothing to stdout and write nothing.
+--json documents carry`;
+
 async function main(argv: string[]): Promise<number> {
   let parsed;
   try {
@@ -109,7 +126,7 @@ async function main(argv: string[]): Promise<number> {
                                          exits 1. A bad or unmapped report exits 2.
     --report-root <dir>                  Declare a runner path prefix or relative project root.
                                          Repeat as needed. Requires --report.
-  invariantly doctor`) : HELP);
+  invariantly doctor`).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
   const reportPaths = values.report ?? [];
@@ -168,6 +185,17 @@ async function main(argv: string[]): Promise<number> {
     // Loaded only for `link`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { link } = await import("./link.js");
     const { exitCode, stdout } = await link(positionals[1] ?? ".", { json: values.json, schema }, { stderr: (line) => console.error(line) });
+    for (const line of stdout) console.log(line);
+    return exitCode;
+  }
+  if (command === "apply") {
+    if (positionals.length > 2 || values.json || values.base !== undefined) {
+      console.error(`apply takes at most one draft and no flags\n\n${HELP}`);
+      return 2;
+    }
+    // Loaded only for `apply`; apply.ts loads neither the runner nor doctor.ts (INV-24).
+    const { apply } = await import("./apply.js");
+    const { exitCode, stdout } = await apply(positionals[1], { schema }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }

@@ -9,6 +9,7 @@ Use this repository to build `@invariantly/cli`, the tool that validates an `inv
 | change validation behavior, error messages, duplicate-id or required-field checks | `packages/cli/src/validate.ts` | contract path; keep INV-01, INV-02, INV-03 green; never write to disk |
 | change how `check` finds tests, reads markers or reports | `packages/cli/src/check.ts` | contract path; keep INV-05..INV-08 green; read-only, never run scanned code, no network |
 | change `doctor` or how the agent CLI is found or started | `packages/cli/src/doctor.ts` | contract path; keep INV-11 green; `stat`/`access` lookup only, run only `claude --version`, never read agent credentials, never run in CI |
+| change `apply` or how drafts are merged into `invariants.yaml` | `packages/cli/src/apply.ts`, `packages/cli/src/merge.ts` | contract paths; keep INV-24, INV-25 green; no agent, no network, never in CI; write only through the temporary file and `rename` (or one exclusive create); `merge.ts` stays pure and is shared with the planned `init` |
 | add a CLI command or flag, change exit codes or `--json` output | `packages/cli/src/index.ts` | exit codes 0/1/2 are a contract (INV-04); ask first |
 | change the registry format, add or rename a field | `schema/invariants.v0.schema.json`, `docs/format.md` | contract path; a breaking change needs a new `version`, a compatible change within v0 needs a maintainer's explicit approval recorded in `docs/format.md` (`BACKWARD_COMPATIBILITY.md` §1); update both files together |
 | add, edit or retire a rule of this repo | `invariants.yaml` | contract path; never reuse an id; link a `[INV-NN]` test |
@@ -90,6 +91,8 @@ packages/cli/
   src/validate.ts            validation library (package export)
   src/check.ts               test-to-rule linking for `check` (not exported)
   src/doctor.ts              Claude CLI lookup and `--version` probe for `doctor` (not exported)
+  src/apply.ts               `apply`: merges a reviewed draft into invariants.yaml (not exported)
+  src/merge.ts               the pure merge `apply` (and later `init`) uses (not exported)
   scripts/copy-assets.mjs    copies root files into the package at build
   test/                      vitest; cli.test.ts runs dist/index.js
   dist/, schema/ …           generated, gitignored

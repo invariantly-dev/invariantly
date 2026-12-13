@@ -10,6 +10,7 @@ Reference for every `invariantly` command in the current release. Run them with 
 - [`analyze`](#preview-the-candidate-rules-an-agent-finds-analyze)
 - [`propose`](#write-a-draft-registry-propose)
 - [`link`](#propose-test-links-for-uncovered-rules-link)
+- [`apply`](#merge-a-reviewed-draft-into-the-registry-apply)
 
 ## Validate the registry: `validate`
 
@@ -137,7 +138,7 @@ The workflow:
 
 1. Run `invariantly propose` in your repository.
 2. Open `invariants.proposed.yaml`. Add the promises the agent missed, edit or delete the rules you disagree with, and set `status: approved` only for the rules you accept.
-3. With no `invariants.yaml` yet, rename the draft to `invariants.yaml`. With an existing registry, move the approved rules into `invariants.yaml` yourself and delete the draft.
+3. Run [`invariantly apply`](#merge-a-reviewed-draft-into-the-registry-apply) (unreleased): it adds every rule still in the draft to `invariants.yaml`, or creates `invariants.yaml` from the draft when there is none, then deletes the draft. Before `apply`: with no `invariants.yaml` yet, rename the draft to `invariants.yaml`; with an existing registry, move the approved rules into `invariants.yaml` yourself and delete the draft.
 4. Run `invariantly validate`, then add a test marked `[INV-NN]` for each rule until `invariantly check` passes. To link tests you already have, run [`invariantly link`](#propose-test-links-for-uncovered-rules-link) or see [Linking existing tests to your rules with a coding agent](linking-tests-with-an-agent.md).
 
 - **Checks before the agent starts.** In this order: `CI` set (exit `2`, nothing is read); the directory and repository, as for `analyze`; nothing at all may exist at `<root>/invariants.proposed.yaml` (a file, an empty file, a directory or a symbolic link, which is never opened or followed: review it, then move or delete it); the root must be writable; and an existing `invariants.yaml` must be readable and valid (otherwise run `invariantly validate`). Each failure exits `2` before any agent runs.
@@ -159,7 +160,7 @@ Exit codes (rule INV-20): `0` a draft with at least one rule was written; `1` th
 invariantly link [dir] [--json]
 ```
 
-`link` asks the `claude` CLI you installed and signed in to, read-only, which of your existing tests guard the rules that have no active test yet, and writes the links it proposes, each with a one-sentence reason, to a draft, `invariants.links.proposed.yaml`, at the root of the git work tree that contains `[dir]` (default: the current directory). That file is the only one it ever creates. It never changes `invariants.yaml`, never edits, runs or adds a test, and never opens a path named in the agent's output (rule INV-21). You review the draft and copy the links you accept into each rule's `tests:` list yourself (see [docs/format.md](format.md#test-identifiers) for registry links).
+`link` asks the `claude` CLI you installed and signed in to, read-only, which of your existing tests guard the rules that have no active test yet, and writes the links it proposes, each with a one-sentence reason, to a draft, `invariants.links.proposed.yaml`, at the root of the git work tree that contains `[dir]` (default: the current directory). That file is the only one it ever creates. It never changes `invariants.yaml`, never edits, runs or adds a test, and never opens a path named in the agent's output (rule INV-21). You review the draft, delete the links you reject, and run [`invariantly apply`](#merge-a-reviewed-draft-into-the-registry-apply) (unreleased) to add the rest to each rule's `tests:` list, or copy them yourself (see [docs/format.md](format.md#test-identifiers) for registry links).
 
 **Copying a link.** The draft lists each proposal as `test` plus `reason`. Copy only the value of `test`, as a string, into the rule's `tests:` list; the reason is for your review and does not go into `invariants.yaml`. A draft entry:
 
@@ -194,3 +195,44 @@ becomes, in `invariants.yaml`:
 - **Output.** Human output on stdout lists the kept links per rule with their reasons and ends with `No test found for: INV-07, INV-11` (or `none`); warnings go to stderr. When the agent's output is valid but no link survives, `link` writes no file, exits `0` and still ends with `No test found for: …`. With `--json`, stdout is one document: `schemaVersion` (`1`), `promptVersion` (`null` only when no agent was started), `targets[]`, `links[]` (`id`, `test`, `reason`, as in the draft), `noTestFound[]`, `skipped[]` (`id`, `why: "covered"`) and `warnings[]` (strings that start with a code; ignore codes you do not know). On any failure stdout is empty and no file is created.
 
 Exit codes (rule INV-22): `0` a draft with at least one link was written, the agent's valid output left no link (no file), or no rule needed a link (no agent started); `1` the agent ran but its output was invalid or used a refused tool, or the draft failed its check (no file); `2` usage error (a second directory, `--base`, an unknown flag), `[dir]` missing, not a directory, not in a git work tree or unreadable, nothing to analyse, anything at `invariants.links.proposed.yaml` before or during the run, the root not writable, `invariants.yaml` missing, unreadable or invalid, the test files unreadable, a broken install (the prompt file is missing), writing failed, or an environment error from the [runner](agent-runner.md): `CI` set, native Windows, `claude` missing or not usable, not signed in or failing, or the timeout.
+
+## Merge a reviewed draft into the registry: `apply`
+
+> **Unreleased.** Not in `@invariantly/cli@0.0.11` or earlier.
+
+```bash
+invariantly apply [draft]
+```
+
+`apply` merges a draft you have reviewed, from [`propose`](#write-a-draft-registry-propose) or [`link`](#propose-test-links-for-uncovered-rules-link), into `invariants.yaml` at the root of the git work tree that contains the current directory. It is plain code: it starts no agent, makes no network call and does not run in CI. It takes **everything still in the draft**: reject a rule or a link by deleting it from the draft before you run `apply`. It writes only after every item passed its checks, and then deletes the draft (rules INV-24, INV-25).
+
+- **Which draft.** With `draft`, that file, relative to the current directory. Without it, `invariants.proposed.yaml` and `invariants.links.proposed.yaml` at the work-tree root: if one exists, `apply` uses it; if both exist, it applies both in one run, the rules first, with one write; if neither exists, it exits `2` (`no draft found: run invariantly propose or invariantly link first`). `invariants.yaml` itself as `draft` exits `2`. No flags in this release: `--json`, `--base`, any other flag or a second argument exits `2`.
+- **A draft is recognised by its content, never by its name**, so a renamed draft works and a file of the wrong shape is refused whatever its name. It must be UTF-8 text of at most 4 MiB holding one YAML document. A *rules draft* has the top-level keys `version` and `rules` and must be a valid registry (every problem is reported at once); `contract_paths` in it is refused (`apply adds rules and links only; change contract_paths by hand`). A *links draft* has `links` (a list of `{ id, tests: [ { test, reason } ] }`, `reason` optional) and optionally `no_test_found`, which is ignored. Anything else exits `1`: `<file> is not a draft written by invariantly propose or invariantly link`. The header comment is not required.
+- **What it adds.** From a rules draft, every rule with every field as written, appended to the end of `rules` in draft order. Statuses stay as written: `proposed` and `to-confirm` stay, and an `approved` you typed stays too. From a links draft, every `test` value, appended to its rule's `tests:` list (a `tests:` key is added at the end of a rule that has none). The draft's comments and every `reason` stay out of `invariants.yaml`; the reasons are printed. With no `invariants.yaml`, a rules draft creates it (its rules, without the draft's comments); a links draft then exits `2`.
+- **Checks before writing**, on the whole input, every failure reported in one run: `invariants.yaml` is a regular file of UTF-8 text and valid (otherwise exit `2`; run `invariantly validate`); no draft rule's id is already in `invariants.yaml` (`apply` never renumbers); no draft rule's statement equals an existing or earlier one, compared as `propose` compares them (one trailing `.` ignored; case and inner spaces kept); each link names a rule in the registry or in this run's rules draft, resolves to exactly one active test of `check`'s own read-only scan (not found, ambiguous, a suite, skipped or todo, deselected, or outside the test set are refused), is not already in that rule's `tests:`, and is not repeated in the draft. A link to a rule whose `tests:` list (or the rule itself) is a YAML anchor or alias is refused, since appending to it would change another rule too; add such a link by hand. A link to a rule that already has a test is accepted. A path in a draft is only compared, as a string, with identifiers built from the scan; it is never opened. Finally the merged registry must be valid, and every existing rule and `contract_paths` must be unchanged in value. If anything fails, nothing is written, the draft is kept, and `apply` exits `1`:
+
+  ```text
+  ✖ invariants.links.proposed.yaml: 2 problem(s), nothing written
+    /links/0/tests/1  INV-03  linked test not found: test/a.test.ts::refund > is capped
+    /links/1/tests/0  INV-07  already in the rule's tests: test/a.test.ts::orders > ships paid
+  Fix or delete these items in the draft, then run apply again.
+  ```
+
+- **How it writes.** Through the YAML library's document API, so the registry's comments, key order, quoting, flow lists (`[a, b]`) and rule order are kept, with no line re-wrapped. A UTF-8 BOM is kept; CRLF line endings are kept when every line has them, and mixed line endings become LF with a warning. A few things the library cannot keep (extra spaces before a comment, a multi-line folded `>` value joined onto one line, a blank line moved next to a comment) are normalised, after the check that every value is unchanged, with a warning that names the lines: `⚠ formatting of 2 line(s) changed: 4, 12`. The result goes to `.invariants.yaml.apply.tmp` at the work-tree root with one exclusive create, then is `rename`d over `invariants.yaml`, only if `invariants.yaml` (same file, same bytes) and the draft are still what `apply` read; otherwise it exits `2` (`invariants.yaml changed while apply ran; nothing written`). A leftover `.invariants.yaml.apply.tmp` from a crash makes the next run exit `2`: delete it. If the write or the rename fails (on Windows an editor or a virus scanner holding the file can cause `EPERM` or `EBUSY`), `apply` deletes only its temporary file, `invariants.yaml` and the draft stay as they were, and it exits `2`. Known limit: an edit saved between that last check and the `rename` is overwritten.
+- **The draft afterwards.** After the rename succeeded, `apply` deletes the draft (or both drafts), each only if it is still the file and the bytes it read. Drafts are usually untracked, so git cannot bring a deleted draft back: the printed reasons are what is left of the link review. If a draft changed or cannot be deleted, `apply` keeps it, warns, and still exits `0`.
+- **Output.** On stdout:
+
+  ```text
+  ✔ invariants.yaml: added 2 rules and 1 link
+    + INV-24  proposed    An order is never shipped before it is paid.
+    + INV-25  to-confirm  The audit log cannot be changed.
+    + INV-03  tests: test/orders.test.ts::orders > refuses an unpaid order
+              reason: It calls ship() on an unpaid order and expects a throw.
+  Deleted invariants.proposed.yaml, invariants.links.proposed.yaml
+  Next: npx @invariantly/cli check
+  ```
+
+  Statements are cut at 100 characters, reasons are shown in full, both with control characters removed. When `apply` creates the registry, the first line reads `✔ invariants.yaml created: added …`. Warnings go to stderr as `⚠ …`. On failure stdout is empty and the reason goes to stderr.
+- **Platforms.** Works on native Windows (it needs no `claude`). In CI (`CI` set to anything but empty, `false` or `0`) it exits `2` before reading anything: `apply` exists for a person who has just reviewed a draft, and a committed draft merged by automation would skip that review.
+
+Exit codes (rule INV-25): `0` `invariants.yaml` was written (created or replaced), also when a draft was kept or a formatting warning was printed; `1` the draft is not a recognised draft, or at least one item failed a check (nothing written, the draft kept); `2` usage error, `CI` set, not in a git work tree, no draft found, a draft missing, unreadable, not UTF-8 text or over 4 MiB, a draft that is the registry, `invariants.yaml` unreadable, invalid or not a regular file, a links draft with no registry, the test files unreadable, a leftover temporary file, `invariants.yaml` or the draft changed while `apply` ran, or writing or renaming failed (nothing written).
