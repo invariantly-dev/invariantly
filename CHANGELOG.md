@@ -4,6 +4,8 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+## 0.0.11 — 2026-12-13
+
 **Three `check --report` fixes found by an external review of 0.0.10.** **Behaviour change, with `--report` only:** a link to a literal test that was skipped while an invisible twin with the same title (registered by an imported helper) passed in the same file moves from `passed` to `unmatchable`, and its rule from `yes` to `unknown` (still exit `0`, with the warnings). Unchanged: everything without `--report` (golden outputs and this repository's `check` and `check --json` are byte-identical); the exit-code meanings; `check --json` `schemaVersion: 1` (no new field; only warning texts and, in the affected case, `reports[].matched` / `ambiguous` counts change); the registry format (`version: 0`).
 
 ### Fixed
