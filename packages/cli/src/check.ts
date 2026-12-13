@@ -134,6 +134,15 @@ const TEST_API = new Set([
   "extend", "scoped", "shuffle", "override",
 ]);
 
+const INVOKE = new Set(["call", "apply", "bind"]);
+/** Node's built-in modules imported without `node:` (a helper there registers no test). */
+const NODE_BUILTINS = new Set([
+  "assert", "buffer", "child_process", "crypto", "events", "fs", "module", "os", "path", "perf_hooks", "process",
+  "readline", "stream", "string_decoder", "timers", "tty", "url", "util", "worker_threads", "zlib",
+]);
+/** Modules a test file imports the runner's API from. */
+const RUNNER_MODULES = new Set(["vitest", "@jest/globals"]);
+
 /** A test call the scan cannot read (a tagged-template `.each` table): only where it is, never what it is called. */
 export interface HiddenTest {
   line: number;
@@ -1033,10 +1042,22 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
     close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true; levels: TitleLevel[];
     /** Opened by a test or suite call (its argument list). */
     call?: true;
+    suite?: true;
+    /** Inside a test's own callback: calls there run after collection and register no test. */
+    inTest?: true;
     floating?: true;
+    /** An arrow function's expression body has started at this level and no `;` has ended it yet. */
+    arrow?: boolean;
   };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [], levels: [] }];
-  const pending = new Map<number, Omit<Frame, "close">>();
+  const pending = new Map<number, Omit<Frame, "close" | "call" | "arrow">>();
+  // Local names imported from modules other than the runner and Node's built-ins: a call to one while tests are
+  // being collected may register tests the scan cannot see (a shared helper, a fixture).
+  const imported = new Set<string>();
+  let importedCalled = false;
+  const hide = (line: number): void => {
+    hidden.push({ line, levels: [{}], floating: true });
+  };
 
   for (let k = 0; k < tokens.length; k++) {
     const tok = tokens[k]!;
@@ -1045,20 +1066,65 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
       const close = CLOSE[tok.value];
       if (close) {
         const own = pending.get(k);
-        // A block that is not a callback passed straight to a test or suite call: a helper function, a loop.
-        const floating = top.floating || (tok.value === "{" && !top.call) ? { floating: true as const } : {};
+        // Only the block of a callback passed straight to a test or suite call keeps the scanned suite chain; any
+        // other block or bracket (a helper function, a loop, an IIFE, an array) may run under unseen suites.
+        const floating = top.floating || !(tok.value === "{" && top.call) ? { floating: true as const } : {};
+        const inTest = top.inTest ? { inTest: true as const } : {};
         stack.push(own
           ? { close, ...own, call: true, ...(top.floating ? { floating: true as const } : {}) }
-          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating });
+          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating, ...inTest });
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
+      } else if (tok.value === ">" && tokens[k - 1]?.value === "=") {
+        top.arrow = true;
+      } else if (tok.value === ";") {
+        top.arrow = false;
       }
       continue;
     }
 
+    if (tok.type === "id" && tok.value === "import" && stack.length === 1 && tokens[k + 1]?.value !== "(" && tokens[k + 1]?.value !== ".") {
+      // import a, { b, c as d }, * as e from "module"
+      const names: string[] = [];
+      let namespace = false;
+      let j = k + 1;
+      for (; j < tokens.length && !(tokens[j]!.type === "id" && tokens[j]!.value === "from") && tokens[j]!.type !== "str"; j++) {
+        const t = tokens[j]!;
+        if (t.value === "*") namespace = true;
+        if (t.type === "id" && !["as", "type", "typeof"].includes(t.value) && tokens[j + 1]?.value !== "as") names.push(t.value);
+      }
+      const module = tokens[j]?.type === "str" ? tokens[j]!.value : tokens[j + 1]?.type === "str" ? tokens[j + 1]!.value : "";
+      if (RUNNER_MODULES.has(module)) {
+        if (namespace) hide(tok.line); // v.it(…), v.test(…): every runner call goes through a name the scan does not read
+      } else if (!module.startsWith("node:") && !NODE_BUILTINS.has(module.split("/")[0]!)) {
+        for (const name of names) imported.add(name);
+      }
+      continue;
+    }
+    if (tok.type === "id" && imported.has(tok.value) && tokens[k - 1]?.value !== "." && !top.inTest && !importedCalled) {
+      const next = tokens[k + 1]?.value;
+      if (next === "(" || next === "." || (top.suite && (next === ")" || next === ","))) {
+        importedCalled = true;
+        hide(tok.line);
+      }
+    }
+
     const base = tok.value;
     if (tok.type !== "id" || !(SUITES.has(base) || TESTS.has(base) || ALWAYS_SKIPPED.has(base))) continue;
-    if (tokens[k - 1]?.value === ".") continue; // obj.it(…) is not a test call
+    if (tokens[k - 1]?.value === ".") {
+      // obj.it(…) is not a test call, but `const t = v.test` makes one the scan cannot read.
+      if (tokens[k - 2]?.type === "id" && tokens[k - 3]?.value === "=" && tokens[k + 1]?.value !== "(") hide(tok.line);
+      continue;
+    }
+    {
+      // Indirect calls the scan does not read: it?.(…), it["only"](…), (it)(…), (0, it)(…), { test: t } = v.
+      const next = tokens[k + 1]?.value;
+      const previous = tokens[k - 1]?.value;
+      if ((next === "?" && tokens[k + 2]?.value === ".") || next === "[" || (next === ")" && tokens[k + 2]?.value === "(") ||
+          (next === ":" && tokens[k + 2]?.type === "id" && (previous === "{" || previous === ","))) {
+        hide(tok.line);
+      }
+    }
     if (tokens[k + 1]?.type === "id" && tokens[k + 1]!.value === "as") {
       // `import { test as check }`: tests called through the alias are invisible; they could be anywhere.
       hidden.push({ line: tok.line, levels: [{}], floating: true });
@@ -1094,8 +1160,8 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
       }
     }
     if (aliased || modifiers.includes("extend")) hidden.push({ line: tok.line, levels: [{}], floating: true });
-    // An arrow function whose body is the call itself (`(c) => it(c.name, …)`) floats like a helper's block.
-    const floating = top.floating || (tokens[k - 1]?.value === ">" && tokens[k - 2]?.value === "=") ? { floating: true as const } : {};
+    // An arrow function's expression body (`(c) => it(c.name, …)`, `(ok) => ok ? it(…) : null`) floats like a helper's block.
+    const floating = top.floating || top.arrow ? { floating: true as const } : {};
     if (call < 0) {
       // `it.each\`table\`(…)`: a tagged-template table the scan does not read. Its entries must still compete.
       const t = tokens[j];
@@ -1123,9 +1189,14 @@ function testsIn(tokens: Token[]): { found: FoundTest[]; hidden: HiddenTest[] } 
     // The title is known only when the literal is the whole first argument (not `"adds " + n`).
     const whole = nameTok?.quoted === true && (tokens[call + 2]?.value === "," || tokens[call + 2]?.value === ")");
     const levels = [...top.levels, { ...(whole ? { title: name } : {}), ...each }];
-    const notTest = nameTok?.type !== "str" && modifiers.some((m) => !TEST_API.has(m)) ? { notTest: true as const } : {};
+    // `test.call(null, …)`, `.apply`, `.bind` still register a test (with a title the scan cannot read).
+    const notTest = nameTok?.type !== "str" && modifiers.some((m) => !TEST_API.has(m)) && !modifiers.some((m) => INVOKE.has(m))
+      ? { notTest: true as const } : {};
     found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized, ...each, levels, ...floating, ...notTest });
-    pending.set(call, { active, markers, titles, ...parameterized, levels, ...floating });
+    pending.set(call, {
+      active, markers, titles, ...parameterized, levels, ...floating,
+      ...(isSuite ? { suite: true as const } : {}), ...(!isSuite || top.inTest ? { inTest: true as const } : {}),
+    });
   }
   return { found, hidden };
 }

@@ -306,6 +306,46 @@ describe("attributing report entries to .each tests", () => {
     expect(attribute(source, [[["x", "adds 1"]]], "junit").states).toEqual({});
   });
 
+  it.each([
+    ["an arrow helper with a parenthesised body", 'const shared = () => (it("returns 1", () => {}));'],
+    ["an arrow helper with a conditional body", 'const shared = (ok) => ok ? it("returns 1", () => {}) : null;'],
+    ["an arrow helper with a logical body", 'const shared = (ok) => ok && it("returns 1", () => {});'],
+    ["an array of tests", 'const shared = () => [it("returns 1", () => {})];'],
+    ["an immediately invoked function", '(function () { it("returns 1", () => {}); })();'],
+  ])("[INV-07] treats a test in %s as possibly under unseen suites", (_label, helper) => {
+    const source = helper + '\ndescribe("x", () => { it.skipIf(env).each([1])("returns %i", () => {}); });';
+    expect(attribute(source, [[["x", "returns 1"]]]).states).toEqual({});
+    expect(attribute(source, [[["x", "returns 1"]]], "junit").states).toEqual({});
+  });
+
+  it.each([
+    ["test.call", 'test.call(null, "adds 1", () => {});'],
+    ["test.apply", 'test.apply(null, ["adds 1", () => {}]);'],
+    ["test.skip.call", 'test.skip.call(null, "adds 1", () => {});'],
+    ["a vitest namespace", 'import * as v from "vitest";\nv.it("adds 1", () => {});'],
+    ["a namespace alias", 'import * as v from "vitest";\nconst t = v.test;\nt("adds 1", () => {});'],
+    ["a destructured rename", 'const { test: t } = v;\nt("adds 1", () => {});'],
+    ["an optional call", 'it?.("adds 1", () => {});'],
+    ["a parenthesised callee", '(it)("adds 1", () => {});'],
+    ["a comma expression", '(0, it)("adds 1", () => {});'],
+    ["a computed member", 'it["only"]("adds 1", () => {});'],
+    ["an imported helper", 'import { shared } from "./shared.js";\nshared();'],
+    ["an imported fixture", 'import { myTest } from "./fixtures.js";\nmyTest("adds 1", () => {});'],
+  ])("[INV-07] attributes nothing when a test registered through %s could have produced the entry", (_label, other) => {
+    const source = other + '\nit.skipIf(env).each([1])("adds %i", () => {});';
+    expect(attribute(source, [[["adds 1"]]]).states).toEqual({});
+    expect(attribute(source, [[["adds 1"]]], "junit").states).toEqual({});
+  });
+
+  it("[INV-07] ignores imports from the runner and Node built-ins, and imported calls inside a test body", () => {
+    const source = [
+      'import { readFileSync } from "node:fs";', 'import { join } from "path";', 'import { expect } from "vitest";',
+      'import { helper } from "./helper.js";', 'const text = readFileSync(join("a", "b"), "utf8");',
+      'it("uses it", () => { helper(); expect(1).toBe(1); });', 'it.each([1])("adds %i", () => {});',
+    ].join("\n");
+    expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
+  });
+
   it("[INV-07] attributes nothing when a case value merges with the template's text only after Unicode NFC", () => {
     // `e%s` with a combining acute accent renders `e\u0301`, which NFC turns into `é`, what `%s` with `é` renders.
     const source = 'it.each(["\\u0301"])("e%s", () => {});\nit.skipIf(env).each(["é"])("%s", () => {});';
