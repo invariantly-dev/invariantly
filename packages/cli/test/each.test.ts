@@ -154,11 +154,78 @@ describe("attributing report entries to .each tests", () => {
     expect(warnings.map(({ code }) => code)).toContain("report-entry-ambiguous");
   });
 
-  it("[INV-07] lets a literal title win over a template", () => {
+  it("[INV-07] gives no literal title an entry a template in the same file could also have produced (external review of 0.0.9)", () => {
+    // Amended 2026-12-13: a literal title no longer always wins. `adds %i` can render `adds 1`, so either test could
+    // have produced the entry: it is ambiguous and supplies no evidence to either.
     const source = 'it("adds 1", () => {});\nit.each([2, 3])("adds %i", () => {});';
-    const { states, ambiguous } = attribute(source, [[["adds 1"], "skipped"], [["adds 2"]]]);
-    expect(states).toEqual({ "adds 1": "skipped", "adds %i": "passed" });
-    expect(ambiguous).toEqual([]);
+    for (const format of ["json", "junit"] as const) {
+      const { states, ambiguous, summary, warnings } = attribute(source, [[["adds 1"], "skipped"], [["adds 2"]]], format);
+      expect(states).toEqual({ "adds %i": "passed" });
+      expect(ambiguous).toEqual(["adds %i", "adds 1"]);
+      expect(summary.ambiguous).toBe(1);
+      expect(warnings).toEqual([{
+        code: "report-entry-ambiguous", path: "report",
+        message: `report: ambiguous report entry "${FILE}" :: "adds 1" (could be any of ${FILE}:1, ${FILE}:2)`,
+      }]);
+    }
+  });
+
+  it.each([
+    ["a template with other literal text", 'it.each([2, 3])("subtracts %i", () => {});'],
+    ["a template in another suite chain", 'describe("other", () => { it.each([2, 3])("adds %i", () => {}); });'],
+    ["a template with more literal text", 'it.each([2, 3])("adds 1 and %i", () => {});'],
+    ["a plain literal test", 'it("smoke", () => {});'],
+  ])("[INV-07] still attributes a literal title when nothing else in the file can produce it: %s", (_label, other) => {
+    const source = `it("adds 1", () => {});\n${other}`;
+    for (const format of ["json", "junit"] as const) {
+      const { states, ambiguous, warnings } = attribute(source, [[["adds 1"], "skipped"]], format);
+      expect(states).toEqual({ "adds 1": "skipped" });
+      expect(ambiguous).toEqual([]);
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["a loop", 'for (const x of xs) { it("adds 1", () => {}); }'],
+    ["a helper", 'function helper() { it("adds 1", () => {}); }\nhelper();'],
+    ["an arrow expression", 'xs.forEach((x) => it("adds 1", () => {}));'],
+  ])("[INV-07] attributes its own entry to a floating literal test alone in its file, in %s (never ambiguous with itself)", (_label, source) => {
+    for (const format of ["json", "junit"] as const) {
+      const { states, ambiguous, warnings } = attribute(source, [[["adds 1"]]], format);
+      expect(states).toEqual({ "adds 1": "passed" });
+      expect(ambiguous).toEqual([]);
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["a test with an unreadable title", 'it(name, () => {});'],
+    ["a test whose title is not a whole literal", 'it("adds " + n, () => {});'],
+    ["a floating test in a helper", 'function helper(t) { it(t, () => {}); }'],
+    ["a floating template in a loop", 'for (const x of xs) { it.each([1])("adds %i", () => {}); }'],
+  ])("[INV-07] gives no literal title an entry %s could also have produced", (_label, other) => {
+    const source = `it("adds 1", () => {});\n${other}`;
+    for (const format of ["json", "junit"] as const) {
+      const { states, warnings } = attribute(source, [[["adds 1"]]], format);
+      expect(states).toEqual({});
+      expect(warnings.map(({ code }) => code)).toEqual(["report-entry-ambiguous"]);
+      expect(warnings[0]!.message).toContain(`(could be any of ${FILE}:1, ${FILE}:2)`);
+    }
+  });
+
+  it("[INV-07] gives no literal title an entry a template could also have produced in a file blocked by rule A or B", () => {
+    for (const blocker of ["const run = it;", 'const v = await import(name);', "globalThis.it;"]) {
+      const source = `${blocker}\nit("adds 1", () => {});\nit.each([2, 3])("adds %i", () => {});`;
+      expect(scanTests(source).blocked).toBeDefined();
+      for (const format of ["json", "junit"] as const) {
+        const { states, ambiguous } = attribute(source, [[["adds 1"], "skipped"], [["adds 2"]]], format);
+        // A blocked file attributes no template, and the literal test does not take the entry either.
+        expect(states).toEqual({});
+        expect(ambiguous).toEqual(["adds %i", "adds 1"]);
+      }
+      // A literal title no template there fits is attributed as before.
+      expect(attribute(`${blocker}\nit("adds 1", () => {});\nit.each([2])("subtracts %i", () => {});`, [[["adds 1"]]]).states).toEqual({ "adds 1": "passed" });
+    }
   });
 
   it("[INV-07] attributes plain tests inside a parameterised suite (describe.each)", () => {
@@ -359,7 +426,11 @@ describe("attributing report entries to .each tests", () => {
 
   it("[INV-07] rule A: a call through a runner name the file does not import is not a competitor", () => {
     const source = 'import { it } from "vitest";\nconst refs = [{ ref: "x" }].map((test) => test.ref.slice(2));\nit.each([1])("adds %i", () => {});';
-    expect(scanTests(source).tests.find((t) => t.name === "")).toMatchObject({ outsideRunner: true });
+    // Since the external review of 0.0.9, `test.ref.slice(…)` is not read as a test call at all (it was read as one
+    // the file does not import, `outsideRunner`); either way it is no competitor.
+    expect(scanTests(source).tests.map((t) => t.name)).toEqual(["adds %i"]);
+    const unimported = 'import { it } from "vitest";\ntest.skip("other", () => {});\nit.each([1])("adds %i", () => {});';
+    expect(scanTests(unimported).tests.find((t) => t.name === "other")).toMatchObject({ outsideRunner: true });
     expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
   });
 
@@ -463,19 +534,63 @@ afterEach(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
-async function check(source: string, reports: Record<string, Entry[]>) {
+async function check(source: string, reports: Record<string, Entry[]>, tests?: string[]) {
   const root = mkdtempSync(join(tmpdir(), "invariantly-each-"));
   directories.push(root);
   const file = join(root, "invariants.yaml");
-  writeFileSync(file, "version: 0\nrules:\n  - id: INV-01\n    statement: An order is paid before shipment.\n    source: Example\n    rationale: Prevents unpaid shipments.\n");
+  writeFileSync(file, "version: 0\nrules:\n  - id: INV-01\n    statement: An order is paid before shipment.\n    source: Example\n    rationale: Prevents unpaid shipments.\n"
+    + (tests ? `    tests:\n${tests.map((test) => `      - ${JSON.stringify(test)}\n`).join("")}` : ""));
   writeFileSync(join(root, FILE), source);
-  const runnerReports = Object.entries(reports).map(([path, entries]): RunnerReport => ({
-    path, format: "vitest-json",
-    entries: [{ kind: "json", file: FILE }, ...entries.map(([titles, status = "passed"]): ReportEntry =>
-      ({ kind: "json", file: FILE, title: titles.join(" > "), titles, status }))],
-  }));
+  const runnerReports = Object.entries(reports).map(([path, entries]): RunnerReport => path.endsWith(".xml")
+    ? {
+      path, format: "junit",
+      entries: entries.map(([titles, status = "passed"]): ReportEntry => ({ kind: "junit", classname: FILE, title: titles.join(" > "), status })),
+    }
+    : {
+      path, format: "vitest-json",
+      entries: [{ kind: "json", file: FILE }, ...entries.map(([titles, status = "passed"]): ReportEntry =>
+        ({ kind: "json", file: FILE, title: titles.join(" > "), titles, status }))],
+    });
   return checkFile(file, schema, { runnerReports: { reports: runnerReports, roots: [] } });
 }
+
+describe("execution of a literal test next to a template that renders its title (external review of 0.0.9)", () => {
+  // The reviewer's reproduction, run with real vitest 5.1.2: the report holds `refund 1: skipped` (the literal test),
+  // `refund 1: passed` and `refund 2: passed` (the .each cases). 0.0.8 and 0.0.9 said the link passed.
+  const source = [
+    'import { it, expect } from "vitest";',
+    "const disabled = true;",
+    'it.skipIf(disabled)("refund 1", () => { expect(false).toBe(true); });',
+    'it.each([1, 2])("refund %i", (n) => expect(n).toBeGreaterThan(0));',
+  ].join("\n") + "\n";
+  const entries: Entry[] = [[["refund 1"], "skipped"], [["refund 1"]], [["refund 2"]]];
+
+  it.each(["a.json", "a.xml"])("[INV-07] [INV-08] leaves the literal link unmatchable, not passed, with the ambiguity named (%s)", async (report) => {
+    const result = await check(source, { [report]: entries }, [`${FILE}::refund 1`]);
+    expect(result.links).toMatchObject([{ id: "INV-01", line: 3, test: "refund 1", via: "registry", execution: "unmatchable" }]);
+    expect(result.ruleFacts).toEqual([{ id: "INV-01", path: "/rules/0", linked: true, executed: "unknown" }]);
+    expect(result.notExecuted).toEqual([]);
+    expect(result.ok).toBe(true);
+    // The JSON report's file record counts as a matched entry too.
+    expect(result.reports).toMatchObject([{ path: report, matched: report.endsWith(".json") ? 2 : 1, ambiguous: 2 }]);
+    const message = `${report}: ambiguous report entry "${FILE}" :: "refund 1" (could be any of ${FILE}:3, ${FILE}:4)`;
+    expect(result.warnings.map(({ code, message }) => ({ code, message }))).toEqual([
+      { code: "report-entry-ambiguous", message },
+      { code: "report-entry-ambiguous", message },
+      { code: "report-test-unmatchable", message: `INV-01: linked test cannot be matched to report entries: ${FILE}::refund 1` },
+    ]);
+  });
+
+  it.each(["a.json", "a.xml"])("[INV-07] [INV-08] control: with an unrelated test instead of the template, the literal link is skipped and the rule not executed (%s)", async (report) => {
+    const control = source.replace('it.each([1, 2])("refund %i", (n) => expect(n).toBeGreaterThan(0));', 'it("smoke", () => {});');
+    const result = await check(control, { [report]: [[["refund 1"], "skipped"], [["smoke"]]] }, [`${FILE}::refund 1`]);
+    expect(result.links).toMatchObject([{ execution: "skipped" }]);
+    expect(result.ruleFacts).toMatchObject([{ executed: "no" }]);
+    expect(result.notExecuted).toEqual([{ id: "INV-01", path: "/rules/0" }]);
+    expect(result.ok).toBe(false);
+    expect(result.warnings.map(({ code }) => code)).toEqual([]);
+  });
+});
 
 describe("execution of a linked .each test", () => {
   const source = 'it.each([1, 2, 3])("[INV-01] ships order %i", () => {});\n';

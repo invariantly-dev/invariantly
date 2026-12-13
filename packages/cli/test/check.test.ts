@@ -85,6 +85,47 @@ describe("findTests", () => {
     expect(markers(source)).toEqual(["INV-06:active"]);
   });
 
+  it("[INV-07] reads a member call on a variable named test, it, describe or suite as no test (external review of 0.0.9)", () => {
+    // The original shape from this repository's own check.test.ts: a callback parameter named `test`.
+    const source = `
+      it.each(["a::b"])("[INV-02] reads %s", (test) => { expect(test.slice(0, test.indexOf("::"))).toBe("a"); });
+      const it2 = (it) => it.ref.slice(1);
+      describe.name.at("x");
+      suite.length.toString("y", 2);
+      test.replace("a", "b");
+      test.indexOf("::");
+      test.skip.each([1]).concurrent("[INV-03] chain %i", () => {});`;
+    // A chain with a member outside the runner modifiers is a test only with a string title and a function, so
+    // `suite.length.toString("y", () => {})` would by design be read as a test (a runner extension's shape).
+    expect(findTests(source).map((t) => `${t.kind}:${t.name}:${t.markers.join(",")}`)).toEqual([
+      "test:[INV-02] reads %s:INV-02",
+      "test:[INV-03] chain %i:INV-03",
+    ]);
+  });
+
+  it("[INV-07] still reads the original shape from the review as exactly one test", () => {
+    const source = 'it.each(["a::b"])("[INV-02] reads %s", (test) => { expect(test.slice(0, test.indexOf("::"))).toBe("a") })';
+    expect(findTests(source).map((t) => t.name)).toEqual(["[INV-02] reads %s"]);
+  });
+
+  it.each([
+    ['it.effect("[INV-01] a", () => {})', "a"],
+    ['it.live("[INV-01] b", async () => {})', "b"],
+    ['it.prop("[INV-01] c", [x], (n) => {})', "c"],
+    ['it.scoped("[INV-01] d", function* () {})', "d"],
+  ])("[INV-07] reads a runner extension's member call with a string title and a function as a test, as 0.0.9 did: %s", (source, title) => {
+    expect(findTests(source).map((t) => ({ kind: t.kind, name: t.name, active: t.active, markers: t.markers }))).toEqual([
+      { kind: "test", name: `[INV-01] ${title}`, active: true, markers: ["INV-01"] },
+    ]);
+  });
+
+  it("[INV-07] reads a mixed modifier chain by the same rule", () => {
+    expect(findTests("test.skip.slice(1);")).toEqual([]);
+    expect(findTests('it.skip.effect("[INV-01] e", () => {});').map((t) => ({ name: t.name, active: t.active, markers: t.markers }))).toEqual([
+      { name: "[INV-01] e", active: false, markers: ["INV-01"] },
+    ]);
+  });
+
   it("reports the line of each test", () => {
     const found = findTests(`\n\nit("[INV-01] a", () => {});\n/* x\n y */\ntest("[INV-02] b", () => {});`);
     expect(found.map((t) => t.line)).toEqual([3, 6]);

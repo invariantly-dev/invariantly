@@ -414,11 +414,39 @@ export class TestIndex {
    * cannot read, one that may run under suites the scan does not see (`floating`). `test`
    * is set for an indexed test; only a parameterised, non-floating one with every title known can be attributed.
    */
-  addPattern(file: string, levels: readonly TitleLevel[], test?: IndexedTest, floating = false): void {
+  addPattern(file: string, levels: readonly TitleLevel[], test?: IndexedTest, floating = false, line = test?.line ?? 0): void {
     const key = file.normalize("NFC");
     let list = this.patterns.get(key);
     if (!list) this.patterns.set(key, list = []);
-    list.push(compilePatternTest(levels, test, floating));
+    list.push({ ...compilePatternTest(levels, test, floating), line });
+  }
+
+  /**
+   * Every recorded test of `file` that could have produced a report entry with this title chain, read generously:
+   * a placeholder may be empty, any `%x` or `$…` may be one, an unreadable title matches anything, a floating test
+   * may have outer levels. Read both after NFC (as identifiers are compared) and as written: vitest does not
+   * normalize, so a case value such as a combining accent may merge with the template's text only after NFC.
+   */
+  private fitting(file: string, title: string, segments?: readonly string[]): PatternTest[] {
+    const list = this.patterns.get(file.normalize("NFC")) ?? [];
+    const text = title.normalize("NFC");
+    const rawParts = segments ?? title.split(TITLE_SEPARATOR);
+    const parts = rawParts.map((part) => part.normalize("NFC"));
+    const fit = (p: PatternTest, levels: TitlePattern[], joined: TitlePattern, words: readonly string[], whole: string): boolean => segments
+      ? matchesLevels(p.floating ? words.slice(Math.max(0, words.length - levels.length)) : words, levels, 0)
+      : matchesPattern(whole, joined, 0) || (p.floating === true && matchesPattern(whole, floatingPattern(joined), 0));
+    return list.filter((p) => fit(p, p.liberal, p.joined, parts, text) || fit(p, p.rawLiberal, p.rawJoined, rawParts, title));
+  }
+
+  /**
+   * The declarations other than the literal test `literal` that could also have produced a report entry whose title
+   * equals its own (external review of 0.0.9): an `.each` / `.for` template, a test with an unreadable title, a
+   * floating test. Checked in a file blocked by rules A or B too. When any is returned, the entry is ambiguous.
+   */
+  literalCompetitors(literal: IndexedTest, title: string, segments?: readonly string[]): { test?: IndexedTest; line: number }[] {
+    return this.fitting(literal.file, title, segments)
+      .filter((p) => p.test !== literal)
+      .map((p) => ({ ...(p.test ? { test: p.test } : {}), line: p.line }));
   }
 
   /**
@@ -430,19 +458,11 @@ export class TestIndex {
   matchTemplate(file: string, title: string, segments?: readonly string[]): { test?: IndexedTest; ambiguous: IndexedTest[] } {
     if (this.blocked.has(file.normalize("NFC"))) return { ambiguous: [] };
     const list = this.patterns.get(file.normalize("NFC")) ?? [];
-    const text = title.normalize("NFC");
-    const rawParts = segments ?? title.split(TITLE_SEPARATOR);
-    const parts = rawParts.map((part) => part.normalize("NFC"));
+    const parts = (segments ?? title.split(TITLE_SEPARATOR)).map((part) => part.normalize("NFC"));
     const candidates = list.filter((p) => p.strict !== undefined && matchesLevels(parts, p.strict, 1));
     if (!candidates.length) return { ambiguous: [] };
-    // Every scanned test that could have produced the entry, read generously: a placeholder may be empty, any
-    // `%x` or `$…` may be one, an unreadable title matches anything, a floating test may have outer levels.
-    // Read both after NFC (as identifiers are compared) and as written: vitest does not normalize, so a case value
-    // such as a combining accent may merge with the template's text only after NFC.
-    const fit = (p: PatternTest, levels: TitlePattern[], joined: TitlePattern, words: readonly string[], whole: string): boolean => segments
-      ? matchesLevels(p.floating ? words.slice(Math.max(0, words.length - levels.length)) : words, levels, 0)
-      : matchesPattern(whole, joined, 0) || (p.floating === true && matchesPattern(whole, floatingPattern(joined), 0));
-    const fits = list.filter((p) => fit(p, p.liberal, p.joined, parts, text) || fit(p, p.rawLiberal, p.rawJoined, rawParts, title));
+    // Every scanned test that could have produced the entry, read generously.
+    const fits = this.fitting(file, title, segments);
     if (candidates.length === 1 && fits.length === 1 && fits[0] === candidates[0]) {
       // A test another module registers is invisible. A template with literal text can take its entry only when it
       // fits, as an identical literal title can (a documented limit); one without literal text fits every title.
@@ -486,7 +506,7 @@ export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], 
       : { kind: t.kind, file: rel, line: t.line, test: t.name, active: t.active, ref, conditional: false, ...(t.parameterized ? { parameterized: true } : {}) };
     if (indexed) index.add(indexed);
     const unknown = t.levels.some((level) => level.title === undefined);
-    if (t.kind === "test" && !t.outsideRunner && (t.parameterized || unknown || t.floating)) index.addPattern(rel, t.levels, indexed, t.floating === true);
+    if (t.kind === "test" && !t.outsideRunner && (t.parameterized || unknown || t.floating)) index.addPattern(rel, t.levels, indexed, t.floating === true, t.line);
   }
   index.markRunnerUse(rel, use);
 }
@@ -527,6 +547,8 @@ interface PatternTest {
   floating?: true;
   /** A template level whose literal text has no letter or digit (`%s`, `$name`, `[%i]`): it fits nearly any title. */
   literalFree?: true;
+  /** The line of the test call, for warnings. */
+  line: number;
 }
 
 /** `joined` after any ` > `-ended prefix: the chain of a floating test under suites the scan does not see. */
@@ -543,7 +565,7 @@ function joinLevels(levels: TitlePattern[]): TitlePattern {
   return joined;
 }
 
-function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, floating = false): PatternTest {
+function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, floating = false): Omit<PatternTest, "line"> {
   const level = (l: TitleLevel, strict: boolean, nfc = true): TitlePattern => {
     if (l.title === undefined) return ["", ""];
     const title = nfc ? l.title.normalize("NFC") : l.title;
@@ -868,6 +890,8 @@ interface MappedReportEntry {
   family?: ReportFamily;
   ambiguous?: boolean;
   tests: IndexedTest[];
+  /** For an entry a literal test and another declaration could both have produced: `file:line` of each. */
+  declarations?: string[];
 }
 
 function matchReportEntry(
@@ -885,10 +909,22 @@ function matchReportEntry(
   if (jsPaths.size) {
     const tests = entry.title === undefined ? [] : [...jsPaths].flatMap((file) => index.tests(`${file}::${entry.title}`).filter((test) => test.file === file));
     if (jsPaths.size > 1) return { ambiguous: true, tests };
-    // A literal title wins over a template with placeholders (phase 4, Q10). An `.each` test whose title is the
-    // same literal string produces identical entries, so that pair stays ambiguous, as before phase 4.
+    // An `.each` test whose title is the same literal string as a literal test produces identical entries, so that
+    // pair stays ambiguous, as before phase 4.
     const literal = tests.filter((test) => !test.parameterized);
     if (literal.length && literal.length < tests.length) return { family: "javascript", ambiguous: true, tests };
+    if (literal.length === 1 && entry.title !== undefined) {
+      // A literal title takes an entry only when no other scanned test of the file could also have produced it
+      // (external review of 0.0.9): otherwise a skipped literal test could take an `.each` case's pass.
+      const competitors = index.literalCompetitors(literal[0]!, entry.title, entry.kind === "json" ? entry.titles : undefined);
+      if (competitors.length) {
+        return {
+          family: "javascript", ambiguous: true,
+          tests: [...new Set([literal[0]!, ...competitors.flatMap((c) => (c.test ? [c.test] : []))])],
+          declarations: [literal[0]!.line, ...competitors.map((c) => c.line)].map((line) => `${literal[0]!.file}:${line}`),
+        };
+      }
+    }
     if (literal.length || entry.title === undefined) return { family: "javascript", ambiguous: literal.length > 1, tests: literal };
     const [file] = jsPaths;
     const template = index.matchTemplate(file!, entry.title, entry.kind === "json" ? entry.titles : undefined);
@@ -937,7 +973,7 @@ export function matchRunnerReports(
         for (const test of match.tests) ambiguous.add(test);
         warn({
           code: "report-entry-ambiguous", path: report.path,
-          message: `${report.path}: ambiguous report entry ${JSON.stringify(entry.file ?? (entry.kind === "junit" ? entry.classname : ""))}${entry.title === undefined ? "" : ` :: ${JSON.stringify(entry.title)}`}`,
+          message: `${report.path}: ambiguous report entry ${JSON.stringify(entry.file ?? (entry.kind === "junit" ? entry.classname : ""))}${entry.title === undefined ? "" : ` :: ${JSON.stringify(entry.title)}`}${match.declarations ? ` (could be any of ${match.declarations.join(", ")})` : ""}`,
         });
         continue;
       }
@@ -1273,6 +1309,11 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     // An arrow function's expression body (`(c) => it(c.name, …)`, `(ok) => ok ? it(…) : null`) floats like a helper's block.
     const floating = top.floating || top.arrow ? { floating: true as const } : {};
     if (call < 0) continue;
+    // A chain is a test or suite call when every member is a runner modifier. A chain with another member (a runner
+    // extension such as `it.effect(…)`, or `test.slice(…)` on a variable named `test`) is one only when the call looks
+    // like a test declaration: a whole string literal title, then a comma, and a function among its arguments
+    // (external review of 0.0.9).
+    if (!modifiers.every((m) => TEST_API.has(m)) && !declaresTest(tokens, call)) continue;
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
@@ -1302,6 +1343,22 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
   return found;
 }
 
+
+/**
+ * Whether the call whose argument list opens at `open` looks like a test declaration: its first argument is a
+ * whole quoted string literal followed by a comma, and the argument list holds a function (`=>` or `function`).
+ */
+function declaresTest(tokens: Token[], open: number): boolean {
+  if (tokens[open + 1]?.quoted !== true || tokens[open + 2]?.value !== ",") return false;
+  const end = matchingParen(tokens, open);
+  if (end < 0) return false;
+  for (let i = open + 3; i < end; i++) {
+    const t = tokens[i]!;
+    if (t.type === "id" && t.value === "function") return true;
+    if (t.type === "punct" && t.value === "=" && tokens[i + 1]?.type === "punct" && tokens[i + 1]!.value === ">") return true;
+  }
+  return false;
+}
 
 /**
  * True for `.skipIf(true)` and `.runIf(false)`: the modifier `name` called with the single bare literal `arg`.
