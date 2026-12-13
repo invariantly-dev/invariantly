@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -730,7 +730,9 @@ describe("invariantly apply: the write (trace tests)", () => {
           // The user saves invariants.yaml after apply read it, just before the temporary file is written.
           if (how === "content") writeFileSync(r.registry, edited);
           else {
-            rmSync(r.registry);
+            // Replaced by a new file with the same bytes. The old file is moved aside, not deleted, so the
+            // file system cannot hand its inode straight back to the new one (ext4 does).
+            renameSync(r.registry, join(r.dir, "invariants.yaml.old"));
             writeFileSync(r.registry, REGISTRY);
           }
           calls.push(`open ${relative(r.dir, p)}`);
