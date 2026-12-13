@@ -1,6 +1,6 @@
 # Run it in GitHub Actions
 
-> **Not in a release tag yet.** No `vX.Y.Z` tag of this repository contains `action.yml` yet; until the first one, reference the Action by a commit SHA on `main`. The Action runs the CLI version in its own `packages/cli/package.json` (today `@invariantly/cli@0.0.8`, which has `--base`).
+> **Not in a release tag yet.** No `vX.Y.Z` tag of this repository contains `action.yml` yet; until the first one, reference the Action by a commit SHA on `main`. The Action runs the CLI version in its own `packages/cli/package.json` (today `@invariantly/cli@0.0.9`, which has `--base`).
 
 This repository ships a composite GitHub Action at its root. One step after `actions/checkout` runs `invariantly check --base <the PR's base commit>` with a pinned `@invariantly/cli`:
 
@@ -31,7 +31,7 @@ jobs:
 
 ## Check that linked tests ran
 
-> **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references after `0.0.8` (the next release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked, and its summary has no Execution section and no `Execution not checked` line. If you pass `reports` and the summary shows neither, the pinned Action is too old.
+> **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references from `0.0.9` on (the `0.0.9` release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked, and its summary has no Execution section and no `Execution not checked` line. If you pass `reports` and the summary shows neither, the pinned Action is too old.
 
 Without reports, `check` knows that a rule has a linked test, not that the test ran. Give the Action the test runner's reports and it also checks that every linked rule has a test the reports show as executed (`check --report`, see [commands](commands.md)).
 
@@ -41,7 +41,7 @@ Without reports, `check` knows that a rule has a linked test, not that the test 
 Each line becomes one `--report=<path>` or `--report-root=<dir>` argument; the inputs reach the script only through `env:` and no shell sees them.
 
 - **Job result.** A linked rule whose tests the reports show as absent or skipped fails the job (exit `1`). A missing, unreadable or malformed report, or a report with entries none of which maps to a scanned test file, fails it with exit `2`, and the summary shows the CLI's message under *could not run*; for the last case check `report-roots`.
-- **Summary.** An *Execution (from N reports)* section lists each report with its format, entries and matched entries, then `Executed: X of Y linked rules; Z not executed; W not covered by a report.` A rule is *not covered* when none of its tests lies in a report's scope (for example a pytest-only rule with only a Vitest report) or none can be matched. `U linked tests could not be matched to a report entry.` follows when some cannot: a non-literal title, an ambiguous match, or, with CLI 0.0.8, any parameterised `.each`/`.for` test (later releases match them by their title template). Rules linked but not executed are listed with their tests (*absent from reports* or *skipped in reports*), and linked tests that failed are listed as notes; failing tests are the test job's business, so they do not fail this job.
+- **Summary.** An *Execution (from N reports)* section lists each report with its format, entries and matched entries, then `Executed: X of Y linked rules; Z not executed; W not covered by a report.` A rule is *not covered* when none of its tests lies in a report's scope (for example a pytest-only rule with only a Vitest report) or none can be matched. `U linked tests could not be matched to a report entry.` follows when some cannot: a non-literal title, an ambiguous match, or, with CLI 0.0.8, any parameterised `.each`/`.for` test (CLI 0.0.9 and later match them by their title template). Rules linked but not executed are listed with their tests (*absent from reports* or *skipped in reports*), and linked tests that failed are listed as notes; failing tests are the test job's business, so they do not fail this job.
 - **Pass every report.** Evidence is combined across reports, and a test in a report's scope that appears in none of them counts as not executed. Pass every shard's and every job's report, or the job fails for tests that ran elsewhere.
 - **Same run, same commit.** Pass only reports produced by the same workflow run on the same commit. Because evidence is combined across reports, a stale report can hide a test that no longer runs. Write reports to a per-run location (for example `$RUNNER_TEMP`, outside the work tree) and move them between jobs only as artifacts of the same run.
 
@@ -77,7 +77,7 @@ jobs:
         with:
           name: test-reports
           path: ${{ runner.temp }}/reports
-      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a release after 0.0.8
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin 0.0.9 or later
         with:
           reports: |
             ${{ runner.temp }}/reports/vitest.json
@@ -96,7 +96,7 @@ Run the Action after the tests. `if: ${{ !cancelled() }}` makes it run when test
           fetch-depth: 0
       # … set up Node and install dependencies …
       - run: npx vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
-      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a release after 0.0.8
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin 0.0.9 or later
         if: ${{ !cancelled() }}
         with:
           reports: ${{ runner.temp }}/vitest.json

@@ -151,7 +151,7 @@ exports[`check --base on the CLI > [INV-08] exits 2 for an unknown ref, --base w
     "status": 2,
     "stderr": "invalid base ref: -x
 
-invariantly 0.0.8
+invariantly 0.0.9
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -224,7 +224,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "invalid base ref: -x
 
-invariantly 0.0.8
+invariantly 0.0.9
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
