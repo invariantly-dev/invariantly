@@ -359,7 +359,11 @@ describe("attributing report entries to .each tests", () => {
 
   it("[INV-07] rule A: a call through a runner name the file does not import is not a competitor", () => {
     const source = 'import { it } from "vitest";\nconst refs = [{ ref: "x" }].map((test) => test.ref.slice(2));\nit.each([1])("adds %i", () => {});';
-    expect(scanTests(source).tests.find((t) => t.name === "")).toMatchObject({ outsideRunner: true });
+    // Since the external review of 0.0.9, `test.ref.slice(…)` is not read as a test call at all (it was read as one
+    // the file does not import, `outsideRunner`); either way it is no competitor.
+    expect(scanTests(source).tests.map((t) => t.name)).toEqual(["adds %i"]);
+    const unimported = 'import { it } from "vitest";\ntest.skip("other", () => {});\nit.each([1])("adds %i", () => {});';
+    expect(scanTests(unimported).tests.find((t) => t.name === "other")).toMatchObject({ outsideRunner: true });
     expect(attribute(source, [[["adds 1"]]]).states).toEqual({ "adds %i": "passed" });
   });
 

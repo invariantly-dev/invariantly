@@ -85,6 +85,20 @@ describe("findTests", () => {
     expect(markers(source)).toEqual(["INV-06:active"]);
   });
 
+  it("[INV-07] reads a member call on a variable named test, it, describe or suite as no test (external review of 0.0.9)", () => {
+    // The original shape from this repository's own check.test.ts: a callback parameter named `test`.
+    const source = `
+      it.each(["a::b"])("[INV-02] reads %s", (test) => { expect(test.slice(0, test.indexOf("::"))).toBe("a"); });
+      const it2 = (it) => it.ref.slice(1);
+      describe.name.at("x");
+      suite.length.toString("y", () => {});
+      test.skip.each([1]).concurrent("[INV-03] chain %i", () => {});`;
+    expect(findTests(source).map((t) => `${t.kind}:${t.name}:${t.markers.join(",")}`)).toEqual([
+      "test:[INV-02] reads %s:INV-02",
+      "test:[INV-03] chain %i:INV-03",
+    ]);
+  });
+
   it("reports the line of each test", () => {
     const found = findTests(`\n\nit("[INV-01] a", () => {});\n/* x\n y */\ntest("[INV-02] b", () => {});`);
     expect(found.map((t) => t.line)).toEqual([3, 6]);

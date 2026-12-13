@@ -1273,6 +1273,9 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     // An arrow function's expression body (`(c) => it(c.name, …)`, `(ok) => ok ? it(…) : null`) floats like a helper's block.
     const floating = top.floating || top.arrow ? { floating: true as const } : {};
     if (call < 0) continue;
+    // A chain is a test or suite call only when every member is a runner modifier: `test.slice(…)` on a variable
+    // named `test` is not a test (external review of 0.0.9).
+    if (!modifiers.every((m) => TEST_API.has(m))) continue;
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
