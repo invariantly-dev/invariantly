@@ -14,7 +14,12 @@
 // ok-propose (propose: documented and code-only candidates across lenses, two statements the
 // test registry already holds, a repeated statement and hostile strings), ok-link (link: one
 // proposal per drop code plus kept links, for the repository link-boundary.test.ts builds),
-// ok-link-none (link: a valid empty list), bad-link (link: output that misses the link schema).
+// ok-link-none (link: a valid empty list), bad-link (link: output that misses the link schema),
+// ok-init (init step 1: documented and code-only candidates and one repeat), ok-init-link (init
+// step 2: kept links plus one planted skipped, missing, ambiguous and unknown-rule link each).
+// `"links": "<scenario>"` in scenario.json picks the scenario of link jobs (`--json-schema` with the
+// link format), so one run of `init` can give its two jobs different answers; `byPrompt` still wins.
+// `"linksWaitForFile": "<path>"` holds link jobs only, as `waitForFile` holds every job.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -44,7 +49,10 @@ const stdin = readFileSync(0, "utf8");
 record({ id, argv, env: process.env, cwd: process.cwd(), stdin, startedAt: Date.now() });
 
 const config = existsSync(join(dir, "scenario.json")) ? JSON.parse(readFileSync(join(dir, "scenario.json"), "utf8")) : {};
-const scenario = config.byPrompt?.[stdin] ?? config.default ?? "ok";
+const schemaArg = argv.indexOf("--json-schema");
+const isLinksJob = schemaArg !== -1 && String(argv[schemaArg + 1]).includes('"links"');
+const scenario = config.byPrompt?.[stdin] ?? (isLinksJob ? config.links : undefined) ?? config.default ?? "ok";
+const waitForFile = isLinksJob && config.linksWaitForFile !== undefined ? config.linksWaitForFile : config.waitForFile;
 const delayMs = config.delayMs ?? 0;
 
 // Hostile content in every field: shell commands, paths and instructions. The runner
@@ -124,6 +132,31 @@ const outputs = {
     ];
     return [0, envelope({ structured_output: { links } })];
   },
+  "ok-init": () => {
+    const at = (statement, sourceKind, lens) => ({ statement, source: "README.md", sourceKind, evidence: ["README.md:1 quoted"], rationale: "Users rely on it.", lens });
+    const candidates = [
+      at("Totals add up.", "code-only", "5"),
+      at("An order ships only when it is paid.", "documented", "2"),
+      at("A negative amount is rejected.", "documented", "6"),
+      at("Refunds never exceed the amount paid.", "code-only", "5"),
+      at("An order ships only when it is paid", "documented", "2"),
+    ];
+    return [0, envelope({ structured_output: { candidates } })];
+  },
+  "ok-init-link": () => {
+    const at = (id, test, reason = "It asserts the promise on the result.") => ({ id, test, reason });
+    const links = [
+      at("INV-01", "tests/orders.test.ts::orders > ships only paid orders"),
+      at("INV-02", "tests/orders.test.ts::orders > rejects a negative amount"),
+      at("INV-03", "tests/test_api.py::TestOrders::test_total"),
+      at("INV-04", "tests/orders.test.ts::orders > refunds are capped"),
+      at("INV-04", "tests/missing.test.ts::nope"),
+      at("INV-04", "tests/orders.test.ts::orders > dup"),
+      at("INV-09", "tests/orders.test.ts::orders > rejects a negative amount"),
+      at("INV-04", "../outside/file.md::x"),
+    ];
+    return [0, envelope({ structured_output: { links } })];
+  },
   "ok-link-none": () => [0, envelope({ structured_output: { links: [] } })],
   "bad-link": () => [0, envelope({ structured_output: { links: [{ id: "INV-02", test: "tests/orders.test.ts::orders > dup" }] } })],
   "denied-invalid": () => [0, envelope({ permission_denials: [{ tool_name: "Edit" }], structured_output: { candidates: [{ statement: "" }] } })],
@@ -166,12 +199,12 @@ const finish = () => {
 // exists, so a test can act between the agent's start and its end without timing. Bounded by
 // `waitForMs` (default 10 s); when the bound is reached it records `{ id, waitTimedOut: "<path>" }`.
 const peer = config.waitFor?.[stdin];
-if (config.waitForFile !== undefined) {
+if (waitForFile !== undefined) {
   const deadline = Date.now() + (config.waitForMs ?? 10_000);
   const poll = () => {
-    if (existsSync(config.waitForFile)) return setTimeout(finish, delayMs);
+    if (existsSync(waitForFile)) return setTimeout(finish, delayMs);
     if (Date.now() >= deadline) {
-      record({ id, waitTimedOut: config.waitForFile });
+      record({ id, waitTimedOut: waitForFile });
       return setTimeout(finish, delayMs);
     }
     setTimeout(poll, 10);
