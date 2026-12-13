@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import type { Candidate } from "../src/candidates.js";
 import type { Probe } from "../src/doctor.js";
-import { init, INIT_FLAGS, INIT_TEMP_NAME, MESSAGES, withHeader, type InitDeps, type InitFs, type InitHandle } from "../src/init.js";
-import { mergeDrafts } from "../src/merge.js";
+import { checkRegistry, init, INIT_FLAGS, INIT_TEMP_NAME, leadingComment, MESSAGES, withHeader, type InitDeps, type InitFs, type InitHandle } from "../src/init.js";
+import { buildDraft, MESSAGES as PROPOSE, type DraftData } from "../src/propose.js";
 
 // Unit tests of `init` with a fake probe, an in-memory spawner and file-system seams: no process
 // is ever started. Every run sets all three runner seams, so a test can never fall back to the real
@@ -183,11 +183,39 @@ describe("init (unit)", () => {
     expect(flags).toEqual([INIT_FLAGS, INIT_FLAGS]);
   });
 
-  it("withHeader replaces the header comment without changing the data", () => {
-    const text = "# old\nversion: 0\nrules:\n  - id: INV-01\n    statement: s\n    source: s\n    rationale: s\n";
-    const out = withHeader(text, ["new one", "new two"])!;
-    expect(out.split("\n").slice(0, 2)).toEqual(["# new one", "# new two"]);
-    expect(parse(out)).toEqual(parse(text));
-    expect(mergeDrafts).toBeTypeOf("function");
+  it("[INV-26] withHeader replaces a multi-line header: no line of the old header survives anywhere, and the data is unchanged", () => {
+    // The text propose's own builder writes: its five-line draft header, then lens / evidence comments above each rule.
+    const built = buildDraft(CANDIDATES, { ids: [], statements: new Map() }, "candidates-v3+529e7e6776cd");
+    const old = PROPOSE.draftHeader("candidates-v3+529e7e6776cd");
+    expect(leadingComment(built.text)).toEqual(old);
+    const rulesOnly = MESSAGES.header("candidates-v3+529e7e6776cd");
+    const linked = MESSAGES.header("candidates-v3+529e7e6776cd", "link-v1+d3ec421eddca");
+    const first = withHeader(built.text, rulesOnly)!;
+    const second = withHeader(first, linked)!;
+    for (const [out, header, gone] of [[first, rulesOnly, old], [second, linked, [...old, ...rulesOnly.filter((l) => !linked.includes(l))]]] as const) {
+      expect(leadingComment(out)).toEqual(header);
+      for (const line of gone) expect(out, line).not.toContain(line);
+      expect(parse(out)).toEqual(parse(built.text));
+      // The per-rule comments stay as they were.
+      expect(out).toContain("# lens: 7");
+      expect(out).toContain("# evidence: README.md:1 quoted");
+    }
+    expect(second).not.toContain("No test is linked yet");
+    expect(second).not.toContain("Draft registry written by");
+  });
+
+  it("[INV-26] the in-memory check refuses a rule marked approved, in the rules built and in the text to write (AC-I4)", () => {
+    // Real input cannot reach this: buildDraft assigns only proposed and to-confirm. The check is called directly.
+    const built = buildDraft(CANDIDATES, { ids: [], statements: new Map() }, "candidates-v3+529e7e6776cd");
+    expect(checkRegistry(built.text, built.data, SCHEMA)).toEqual([]);
+    const data = JSON.parse(JSON.stringify(built.data)) as DraftData;
+    (data.rules[1] as { status: string }).status = "approved";
+    const text = built.text.replace("\n    status: to-confirm\n", "\n    status: approved\n");
+    expect(parse(text)).toEqual(data);
+    const approved = checkRegistry(text, data, SCHEMA).filter((p) => p.message.includes("approved"));
+    expect(approved).toEqual([
+      { path: "/rules/1/status", message: "init never writes a rule as approved (in the rules built)" },
+      { path: "/rules/1/status", message: "init never writes a rule as approved (in the text to write)" },
+    ]);
   });
 });

@@ -6,6 +6,8 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { MESSAGES as INIT } from "../dist/init.js";
+import { MESSAGES as PROPOSE } from "../dist/propose.js";
 import { RUN_ARGS, RUN_ARGS_LINKS } from "../dist/runner.js";
 import { expectEnvPassedUnchanged } from "./env-unchanged.js";
 import { quietRepo } from "./quiet-git.js";
@@ -160,6 +162,18 @@ async function waitFor(condition: () => boolean, what: string) {
   }
 }
 
+const promptHex = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 12);
+const RULES_PROMPT_VERSION = `candidates-v3+${promptHex(candidatesPrompt)}`;
+const LINK_PROMPT_VERSION = `link-v1+${promptHex(linkPrompt)}`;
+/** The comment lines at the very top of a file, before its first non-comment line, without "# ". */
+const leadingComment = (text: string) => {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("#")) break;
+    out.push(line.replace(/^# ?/, ""));
+  }
+  return out;
+};
 const rulesOf = (text: string) => (parse(text) as { rules: Array<Record<string, unknown>> }).rules;
 
 describe("init command surface", () => {
@@ -397,6 +411,40 @@ describe("init writes one checked registry", () => {
     expect(rulesOf(readFileSync(t.registry, "utf8")).map((r) => r.id)).toEqual(["INV-08", "INV-09", "INV-10", "INV-11"]);
     expect(r.stdout).toContain("  Markers naming no rule (1):  INV-07");
     expect(agentStarts(t.root)[1]!.stdin!.endsWith("Target rules: INV-08, INV-09, INV-10, INV-11\n")).toBe(true);
+  });
+});
+
+describe("init writes exactly one header", () => {
+  it("[INV-26] after a full run the leading comment block is exactly the linked header; no propose draft header and no rules-only line anywhere", () => {
+    const t = setup();
+    const r = run(t, ["init", t.repo]);
+    expect(r.status, r.stderr).toBe(0);
+    const text = readFileSync(t.registry, "utf8");
+    const header = INIT.header(RULES_PROMPT_VERSION, LINK_PROMPT_VERSION);
+    expect(leadingComment(text)).toEqual(header);
+    expect(text.split("\n")[header.length]).toBe("version: 0");
+    expect(text).not.toContain("Draft registry written by");
+    expect(text).not.toContain("No test is linked yet");
+    for (const line of PROPOSE.draftHeader(RULES_PROMPT_VERSION)) expect(text, line).not.toContain(line);
+    for (const line of header) expect(text.split("\n").filter((l) => l === `# ${line}`), line).toHaveLength(1);
+    // The lens and evidence comments above each rule stay.
+    expect(text).toContain("  # lens: 2\n");
+    expect(text).toContain("  # evidence: README.md:1 quoted\n");
+  });
+
+  it("[INV-26] after a failed link step the leading comment block is exactly the rules-only header; no propose draft header and no linked-header line", () => {
+    const t = setup({ default: "ok-init", links: "garbage" });
+    const r = run(t, ["init", t.repo]);
+    expect(r.status, r.stderr).toBe(0);
+    const text = readFileSync(t.registry, "utf8");
+    const header = INIT.header(RULES_PROMPT_VERSION);
+    expect(leadingComment(text)).toEqual(header);
+    expect(text.split("\n")[header.length]).toBe("version: 0");
+    expect(text).not.toContain("Draft registry written by");
+    expect(text.split("\n").filter((l) => l.includes("No test is linked yet"))).toHaveLength(1);
+    for (const line of PROPOSE.draftHeader(RULES_PROMPT_VERSION)) expect(text, line).not.toContain(line);
+    for (const line of INIT.header(RULES_PROMPT_VERSION, LINK_PROMPT_VERSION).filter((l) => !header.includes(l))) expect(text, line).not.toContain(line);
+    expect(text).toContain("  # lens: 2\n");
   });
 });
 

@@ -225,15 +225,37 @@ function failureReason(failure: RunnerFailure): string {
   return (describeFailure(failure)[0] ?? failure.kind).replace(/^✖ claude runner: /, "");
 }
 
+/** The comment lines at the very top of a YAML text, before its first non-comment line, without `#` and one following space. */
+export function leadingComment(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("#")) break;
+    out.push(line.replace(/^# ?/, ""));
+  }
+  return out;
+}
+
 /**
  * Replaces the header comment of a registry text this run built, through the `yaml` Document API.
- * Returns undefined when the data would change (it never does for text `yaml` itself wrote).
+ * The parser attaches a leading comment to the document, the top-level map or its first key,
+ * depending on the text; all three are cleared before the new header is set, so the old header is
+ * replaced, never stacked. Returns undefined when the data would change, or when the output's
+ * leading comment block is not exactly `header` (neither happens for text `yaml` itself wrote).
  */
 export function withHeader(text: string, header: readonly string[]): string | undefined {
   const doc = parseDocument(text);
-  (doc.contents as YAMLMap).commentBefore = header.map((line) => ` ${line}`).join("\n");
+  const top = doc.contents as YAMLMap;
+  doc.commentBefore = null;
+  top.commentBefore = null;
+  const first = top.items[0];
+  if (first !== undefined) {
+    const key = first.key as { commentBefore?: string | null } | null;
+    if (key !== null && typeof key === "object") key.commentBefore = null;
+  }
+  top.commentBefore = header.map((line) => ` ${line}`).join("\n");
   const out = doc.toString({ lineWidth: 0 });
-  return isDeepStrictEqual(parse(out), parse(text)) ? out : undefined;
+  if (!isDeepStrictEqual(parse(out), parse(text))) return undefined;
+  return isDeepStrictEqual(leadingComment(out), [...header]) ? out : undefined;
 }
 
 /** The ids of every marker the scan found, linked or naming no rule. */
@@ -420,6 +442,10 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
     };
     const merged = (deps.merge ?? mergeDrafts)({ registry: headed, drafts: [draft], scan, schema: options.schema });
     if (!merged.ok) return MESSAGES.linkFailed("the merged registry did not pass validation");
+    // The merge keeps comments: the file still carries exactly one header, the linked one.
+    if (!isDeepStrictEqual(leadingComment(merged.text), MESSAGES.header(rulesPrompt.promptVersion, linkPrompt.version))) {
+      return MESSAGES.linkFailed("the merged registry did not keep its header");
+    }
     const bytes = Buffer.from(merged.text, "utf8");
 
     const temp = await writeExclusive(tempPath, bytes, fs);
@@ -447,14 +473,19 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
 }
 
 /** The rules-only registry in memory: valid (schema, duplicate ids), parses to exactly the data built, unique statements, and no rule `approved`. */
-function checkRegistry(text: string, data: DraftData, schema: object): Problem[] {
+/**
+ * Exported for tests only (not part of the package): real input never reaches the `approved`
+ * checks, because `buildDraft` assigns only `proposed` and `to-confirm`; they guard INV-26 against a
+ * future change there. The data built and the text to be written are each checked on their own.
+ */
+export function checkRegistry(text: string, data: DraftData, schema: object): Problem[] {
   const problems = checkDraft(text, data, [], schema);
   data.rules.forEach((rule, i) => {
-    if ((rule.status as string) === "approved") problems.push({ path: `/rules/${i}/status`, message: "init never writes a rule as approved" });
+    if ((rule.status as string) === "approved") problems.push({ path: `/rules/${i}/status`, message: "init never writes a rule as approved (in the rules built)" });
   });
   const parsed = parse(text) as { rules?: Array<{ status?: unknown }> } | null;
   parsed?.rules?.forEach((rule, i) => {
-    if (rule.status === "approved") problems.push({ path: `/rules/${i}/status`, message: "init never writes a rule as approved" });
+    if (rule.status === "approved") problems.push({ path: `/rules/${i}/status`, message: "init never writes a rule as approved (in the text to write)" });
   });
   return problems;
 }
