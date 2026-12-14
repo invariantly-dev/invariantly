@@ -583,3 +583,44 @@ it("[INV-23] the expected identity reads only GITHUB_ACTIONS, GITHUB_RUN_ID and 
   expect([...read].sort()).toEqual(["GITHUB_ACTIONS", "GITHUB_RUN_ATTEMPT", "GITHUB_RUN_ID"]);
 }, SLOW);
 
+
+describe("comparison details", () => {
+  /** Rewrites one stamped sidecar's manifest. */
+  const edit = (s: Scenario, report: string, change: (manifest: { run: { attempt: string }; report: { bytes: number; sha256: string } }) => void) => {
+    const path = join(s.dir, `${report}.provenance.json`);
+    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    change(manifest);
+    writeFileSync(path, JSON.stringify(manifest));
+  };
+
+  it("[INV-08] compares run attempts as numbers, not as strings (9 ≤ 10 matches, 10 > 9 is an attempt mismatch)", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, "reports/B.json", ciRun("102", "9"))).exitCode).toBe(0);
+    // As strings, "9" > "10": a string comparison would wrongly call this an attempt mismatch.
+    const nine = check(s, ["reports/B.json"], ciRun("102", "10"));
+    expect(nine.json.status).toBe(1);
+    expect(nine.doc.reports[0]!.provenance).toMatchObject({ status: "match", run: { id: "102", attempt: "9" }, reasons: [] });
+    expect(codes(nine.doc)).toEqual([]);
+
+    edit(s, "reports/B.json", (manifest) => { manifest.run.attempt = "10"; });
+    // As strings, "10" > "9" is false: a string comparison would wrongly call this a match.
+    const ten = check(s, ["reports/B.json"], ciRun("102", "9"));
+    expect(ten.json.status).toBe(1);
+    expect(ten.doc.reports[0]!.provenance).toMatchObject({ status: "mismatch", run: { id: "102", attempt: "10" }, reasons: ["attempt"] });
+    expect(ten.doc.warnings.find(({ code }) => code === "report-provenance-mismatch")?.message).toContain("attempt 10 > 9");
+  }, SLOW);
+
+  it("[INV-08] a manifest whose sha256 matches but whose report.bytes differs is a hash mismatch", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, "reports/B.json", ciRun("102"))).exitCode).toBe(0);
+    const size = readFileSync(join(s.dir, "reports/B.json")).length;
+    edit(s, "reports/B.json", (manifest) => {
+      expect(manifest.report.bytes).toBe(size);
+      manifest.report.bytes = size + 1;
+    });
+    const result = check(s, ["reports/B.json"], ciRun("102"));
+    expect(result.json.status).toBe(1);
+    expect(result.doc.reports[0]!.provenance).toMatchObject({ status: "mismatch", reasons: ["hash"] });
+    expect(codes(result.doc)).toEqual(["report-provenance-mismatch"]);
+  }, SLOW);
+});
