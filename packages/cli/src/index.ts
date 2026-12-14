@@ -369,7 +369,8 @@ function printContractChange({ ref, contractChange, globs }: BaseComparison): vo
   const width = Math.max(...contractChange.reasons.map((r) => r.kind.length));
   for (const r of contractChange.reasons) {
     const glob = globs.get(r.path);
-    const detail = r.ruleId ?? (r.kind === "contract-path" && glob !== undefined ? `matches ${glob}` : "");
+    const rule = r.ruleId !== undefined && r.test !== undefined ? `${r.ruleId}  ${r.test}` : r.ruleId;
+    const detail = rule ?? (r.kind === "contract-path" && glob !== undefined ? `matches ${glob}` : "");
     console.log(`  ${r.kind.padEnd(width)}  ${r.path}${detail ? `  ${detail}` : ""}`);
   }
 }
