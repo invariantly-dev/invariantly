@@ -1409,11 +1409,12 @@ describe("check is read-only and offline", () => {
     // index.ts loads its command modules lazily. Each dynamic import names one of the
     // allowed modules, `./doctor.js`, `./analyze.js`, `./propose.js`, `./link.js` or `./init.js`, the only modules that start a
     // process, or `./apply.js`, which starts none and writes invariants.yaml (INV-24); each is loaded for its own
-    // command alone, which the runtime tests below (and apply.test.ts for apply) confirm.
+    // command alone, which the runtime tests below (and apply.test.ts for apply, stamp.test.ts for stamp) confirm.
+    // `./stamp.js` starts no process either and writes only <report>.provenance.json (INV-28).
     const index = source("index.ts");
     const dynamic = [...index.matchAll(/\bimport\s*\(\s*"([^"]+)"\s*\)/g)].map((m) => m[1]);
     expect(dynamic.length).toBe([...index.matchAll(/\bimport\s*\(/g)].length);
-    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./init.js", "./apply.js"], `index.ts imports ${spec}`).toContain(spec);
+    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./init.js", "./apply.js", "./stamp.js"], `index.ts imports ${spec}`).toContain(spec);
     // ./doctor.js is imported exactly once, and only inside the `doctor` branch.
     const doctorImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/doctor\.js"\s*\)/g)];
     expect(doctorImports).toHaveLength(1);
@@ -1462,6 +1463,14 @@ describe("check is read-only and offline", () => {
     const applyBranchEnd = index.indexOf("\n  }\n", applyBranch);
     expect(applyImports[0].index).toBeGreaterThan(applyBranch);
     expect(applyImports[0].index).toBeLessThan(applyBranchEnd);
+    // ./stamp.js is imported exactly once, and only inside the `stamp` branch.
+    const stampImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/stamp\.js"\s*\)/g)];
+    expect(stampImports).toHaveLength(1);
+    const stampBranch = index.indexOf(`if (stampCall) {`);
+    expect(stampBranch).toBeGreaterThan(-1);
+    const stampBranchEnd = index.indexOf("\n  }\n", stampBranch);
+    expect(stampImports[0].index).toBeGreaterThan(stampBranch);
+    expect(stampImports[0].index).toBeLessThan(stampBranchEnd);
     expect(index).not.toMatch(/\brequire\s*\(|\beval\s*\(|new Function/);
   });
 

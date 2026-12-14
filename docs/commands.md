@@ -8,6 +8,7 @@ New to invariantly? [getting-started.md](getting-started.md) shows how a rule an
 - [`check`](#check-that-every-rule-has-a-test-check)
 - [`check --report`](#check-execution-from-runner-reports-check---report)
 - [`check --base`](#report-a-contract-change-check---base)
+- [`stamp`](#stamp-a-runner-report-stamp)
 - [`doctor`](#check-that-the-claude-cli-starts-doctor)
 - [`analyze`](#preview-the-candidate-rules-an-agent-finds-analyze)
 - [`init`](#start-with-no-registry-init)
@@ -99,6 +100,62 @@ With `--base <ref>`, `check` also compares the merge base of `<ref>` and `HEAD` 
 - `skip-added`: a guarding test, marked or linked, was newly skipped.
 
 The result is advisory: it never changes the exit code. This is an interim setting while the maintainers pilot the tool: a contract change, for any of the reasons above, is reported but does not stop the check, while a rule without an active test does (exit `1`); whether a contract change should stop the check will be reviewed after the first pilot month. `--base` compares commits only, not uncommitted edits. It reads git objects directly from `.git` without running `git`, so repository git configuration cannot run commands and no object is ever fetched. An unknown ref or a missing merge base (for example in a shallow CI checkout: fetch with `fetch-depth: 0`) exits `2`, as do reftable and SHA-256 repositories, which the reader does not support yet. With `--json` the document gains `contractChange` (`changed`, `reasons[]` of `{ kind, path, ruleId?, test? }`; `test`, the `tests` entry as written at `HEAD`, is present only for `link-added`). `reasons[].kind` and `warnings[].code` are open sets: ignore values you do not know.
+
+## Stamp a runner report: `stamp`
+
+> **Unreleased** (after `@invariantly/cli@0.0.12`). Earlier versions exit `2` with `Unknown command`.
+
+```bash
+invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>]
+```
+
+Run it in the job that ran the tests, right after them, on the reports that job wrote:
+
+```bash
+pnpm exec vitest run --reporter=json --outputFile=vitest.json
+npx @invariantly/cli stamp vitest.json
+```
+
+`stamp` writes a small manifest, the *sidecar* `<report>.provenance.json`, next to each report: which bytes the report had, which commit it was produced from and in which CI run. It is plain code: it starts no process (it reads HEAD from `.git` itself, as `check --base` does), makes no network call, reads no credential and makes no AI call, so it may run in CI (rules INV-28, INV-29). In this release nothing reads the sidecar yet: `check --report` will compare it with the commit and CI run of the `check` invocation in a later release (see the [provenance spec](https://github.com/invariantly-dev/invariantly/blob/main/.ai/specs/2026-12-14-report-provenance.md)).
+
+- **Reports.** One or more paths, relative to the current directory, at most 32; each path is opened as given (not normalised), and the same path spelling is stamped once. Each is read with the limits of `check --report`: a regular file of at most 64 MiB, UTF-8, Vitest/Jest JSON or JUnit XML recognised by content and parsed in full. A missing, unreadable or malformed report exits `2`.
+- **Commit.** HEAD of the git repository that contains the current directory. Outside a repository, with an unborn HEAD, or in a repository the reader cannot handle (reftable, SHA-256), `stamp` exits `2` (`cannot read HEAD: …`).
+- **Run.** `--run-id <id>` (1 to 128 printable ASCII characters, no spaces) and `--run-attempt <n>` (a positive whole number, default `1`; only with `--run-id`) give the run, with `provider` `cli`. Without them, when `GITHUB_ACTIONS` is `true`, `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` (default `1`) give it, with `provider` `github`; `GITHUB_ACTIONS=true` without `GITHUB_RUN_ID` exits `2`. Otherwise `run` is `null`. On another CI system pass its pipeline id, for example `--run-id "$CI_PIPELINE_ID"`. These three are the only environment variables `stamp` reads.
+- **Stale-file guard.** When a report's own start time is earlier than the HEAD commit's committer time, the report cannot have been produced from that commit (in CI the checkout comes first), so `stamp` refuses it: `vitest.json: report started 2026-12-14T09:59:59.999Z before HEAD was committed 2026-12-14T10:00:00.000Z; run the tests again, then stamp`. This catches a report left in place when the test step crashed before writing a new one. Locally it means the order is: commit, run the tests, stamp. A report without a start time is stamped with `startTime: null`.
+- **All or nothing.** Every report is read and checked first, and every problem is reported in one run. If any report fails, no sidecar is written for any of them and `stamp` exits `2` (`nothing written: 1 of 2 report(s) could not be stamped`).
+- **How it writes.** For each report, one exclusive create of `<report>.provenance.json.tmp` (never following a symbolic link), then, once every temporary file is written, a `rename` over `<report>.provenance.json`. An older sidecar is replaced. A sidecar path that is a directory or a symbolic link, or a leftover `<report>.provenance.json.tmp` from a crash, exits `2` before anything is written: remove it. If a write fails, `stamp` deletes its own temporary files and no sidecar changes. If a `rename` fails after an earlier one succeeded, the message names the sidecars already written. Nothing else is written.
+- **Output.** One line per sidecar on stdout, `✔ vitest.json.provenance.json: commit 9dbfde5, run 102 attempt 1 (github)` (or `no CI run`); problems on stderr. Failures print nothing to stdout. No `--json` in this release: `--json` or any other flag, including `--help` and `--version` after `stamp`, exits `2`.
+- **Exit codes.** `0` every report stamped; `2` usage error, HEAD unreadable, a report missing, unreadable, malformed, over 64 MiB or started before HEAD was committed, a sidecar path in the way, or writing failed.
+
+### The provenance manifest, version 1
+
+```json
+{
+  "invariantlyProvenance": 1,
+  "commit": "9dbfde515a2aac7d847e3f5c2dc79f6ecd992976",
+  "run": { "provider": "github", "id": "102", "attempt": "1" },
+  "report": { "sha256": "145f1083…", "bytes": 422838, "startTime": "2026-12-14T14:11:09.614Z" },
+  "stampedAt": "2026-12-14T14:12:01.000Z",
+  "tool": "@invariantly/cli@x.y.z"
+}
+```
+
+It is a CLI file, not part of the registry format. Any CI can write it without Node, with the same rules:
+
+| Key | Value |
+|---|---|
+| `invariantlyProvenance` | `1`, the format version. A reader treats another value as not understood. |
+| `commit` | the full 40-character hex id of HEAD. |
+| `run` | `null` outside CI, or `{ "provider", "id", "attempt" }`: `provider` is `github` (from `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT`) or `cli` (from `--run-id` / `--run-attempt`); `id` and `attempt` are strings. |
+| `report.sha256` | the SHA-256 of the report's bytes as read, lower-case hex. |
+| `report.bytes` | the report's size in bytes. |
+| `report.startTime` | the report's own start time, ISO 8601 in UTC, or `null`: the top-level `startTime` (epoch milliseconds) of a Vitest/Jest JSON report; for JUnit XML the earliest `timestamp` of a `testsuite`, offsets applied. When any suite's `timestamp` has no time zone or cannot be read, `null`; suites without `timestamp` are ignored. |
+| `stampedAt` | when `stamp` ran, ISO 8601 in UTC. |
+| `tool` | `@invariantly/cli@<version>`. |
+
+Nothing else is recorded: no host name (JUnit writes one; the manifest does not copy it), no user name, no environment dump, no credential. Readers ignore keys they do not know. `stamp` writes the keys in this order, as JSON indented by two spaces, ending with a newline; readers must not depend on that.
+
+**What a sidecar is not.** It is a consistency check against mistakes (a wrong path, a cache, an old artifact, a crashed test step, a report from another commit or run), not a proof of origin. The manifest is not signed: anyone who can write a report can write a matching sidecar, or edit a report's start time and stamp it. Uncommitted local changes are not seen: a report produced from an edited work tree is stamped as HEAD's.
 
 ## Check that the Claude CLI starts: `doctor`
 

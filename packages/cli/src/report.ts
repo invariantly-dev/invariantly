@@ -30,7 +30,28 @@ export class ReportError extends Error {
   }
 }
 
+/** What `invariantly stamp` records about a report besides its entries: the bytes read and its own start time. */
+export interface ReportFacts {
+  report: RunnerReport;
+  /** Exactly the bytes read and parsed; `stamp` hashes them. */
+  bytes: Buffer;
+  /**
+   * The report's own start time as an ISO 8601 UTC string, or null: vitest/Jest JSON `startTime` (epoch ms);
+   * JUnit the earliest `testsuite` `timestamp`, null when any suite's timestamp has no time zone or cannot be read.
+   */
+  startTime: string | null;
+}
+
 export async function readReport(path: string): Promise<RunnerReport> {
+  return (await load(path)).report;
+}
+
+/** `readReport` with the same limits and format detection, plus the facts `stamp` records. */
+export async function readReportFacts(path: string): Promise<ReportFacts> {
+  return load(path);
+}
+
+async function load(path: string): Promise<ReportFacts> {
   const fail = (message: string): never => { throw new ReportError(path, message); };
   const checkFile = (info: Awaited<ReturnType<typeof stat>>): void => {
     if (!info.isFile()) fail("report is not a regular file");
@@ -64,9 +85,14 @@ export async function readReport(path: string): Promise<RunnerReport> {
       return fail("report is not valid UTF-8");
     }
     const first = source.trimStart()[0];
-    if (first === "{") return { path, format: "vitest-json", entries: parseJson(source, fail) };
-    if (first === "<") return { path, format: "junit", entries: parseJunit(source, fail) };
-    return fail("unrecognised report format");
+    const parsed = first === "{" ? { format: "vitest-json" as const, ...parseJson(source, fail) }
+      : first === "<" ? { format: "junit" as const, ...parseJunit(source, fail) }
+      : fail("unrecognised report format");
+    return {
+      report: { path, format: parsed.format, entries: parsed.entries },
+      bytes,
+      startTime: parsed.startTime,
+    };
   } catch (error) {
     if (error instanceof ReportError) throw error;
     return fail(error instanceof Error ? error.message : String(error));
@@ -81,14 +107,38 @@ function object(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function parseJson(source: string, fail: Fail): ReportEntry[] {
+interface Parsed {
+  entries: ReportEntry[];
+  startTime: string | null;
+}
+
+/** Epoch milliseconds as an ISO 8601 UTC string, or null when not a usable time. */
+function isoTime(ms: unknown): string | null {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return null;
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+const ZONED_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:[.,](\d+))?(Z|[+-]\d{2}:?\d{2})$/;
+
+/** An ISO 8601 date-time with a time zone (`Z` or an offset) as epoch milliseconds; undefined without a zone or when invalid. */
+export function zonedTime(text: string): number | undefined {
+  const m = ZONED_TIMESTAMP.exec(text.trim());
+  if (!m) return undefined;
+  const fraction = (m[3] ?? "").padEnd(3, "0").slice(0, 3);
+  const zone = m[4] === "Z" ? "Z" : m[4]!.includes(":") ? m[4]! : `${m[4]!.slice(0, 3)}:${m[4]!.slice(3)}`;
+  const ms = Date.parse(`${m[1]}T${m[2]}.${fraction}${zone}`);
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+function parseJson(source: string, fail: Fail): Parsed {
   let parsed: unknown;
   try {
     parsed = JSON.parse(source);
   } catch {
     return fail("malformed JSON report");
   }
-  const { testResults } = object(parsed);
+  const { testResults, startTime } = object(parsed);
   if (!Array.isArray(testResults)) return fail("unrecognised JSON report: no testResults array");
   const entries: ReportEntry[] = [];
   for (const [fileIndex, value] of testResults.entries()) {
@@ -110,7 +160,7 @@ function parseJson(source: string, fail: Fail): ReportEntry[] {
       });
     }
   }
-  return entries;
+  return { entries, startTime: isoTime(startTime) };
 }
 
 const XML_WHITESPACE = /[\t\n\r ]*/y;
@@ -134,7 +184,7 @@ function decodeXml(text: string, fail: Fail): string {
   });
 }
 
-function parseJunit(source: string, fail: Fail): ReportEntry[] {
+function parseJunit(source: string, fail: Fail): Parsed {
   if (XML_INVALID_CHAR.test(source)) return fail("invalid XML character");
   type Frame = { name: string; suite: boolean; record?: number; testcase?: Extract<ReportEntry, { kind: "junit" }> };
   const stack: Frame[] = [];
@@ -142,6 +192,9 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
   let root = false;
   let index = 0;
   let suites = 0;
+  // The earliest suite timestamp with a time zone; one suite timestamp without a zone makes the start time unknown.
+  let earliest: number | undefined;
+  let unzoned = false;
   const malformed = (): never => fail(`malformed XML near character ${index + 1}`);
   const take = (regex: RegExp): string => {
     regex.lastIndex = index;
@@ -240,6 +293,12 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
       stack.length === 0 || stack.at(-1)?.suite === true || (stack.length === 1 && stack[0]?.name === "testsuites")
     );
     const frame: Frame = { name, suite, ...(suite ? { record: suites++ } : {}) };
+    const timestamp = suite ? attributes.get("timestamp") : undefined;
+    if (timestamp !== undefined) {
+      const time = zonedTime(timestamp);
+      if (time === undefined) unzoned = true;
+      else earliest = earliest === undefined ? time : Math.min(earliest, time);
+    }
     if (name === "testcase") {
       if (!stack.at(-1)?.suite) fail(`testcase ${entries.length + 1}: expected a testsuite parent`);
       const title = attributes.get("name");
@@ -254,5 +313,5 @@ function parseJunit(source: string, fail: Fail): ReportEntry[] {
     if (!selfClosing) stack.push(frame);
   }
   if (!root || stack.length) malformed();
-  return entries;
+  return { entries, startTime: unzoned ? null : isoTime(earliest) };
 }

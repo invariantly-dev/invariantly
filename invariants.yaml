@@ -224,6 +224,24 @@ rules:
     check: integration
     components: [packages/cli/src/init.ts, packages/cli/src/index.ts]
 
+  # INV-28 and INV-29 guard stamp (.ai/specs/2026-12-14-report-provenance.md, phase 1; D35).
+  # Added with their [INV-NN] tests in the stamp implementation PR, with stamp.ts in contract_paths;
+  # a maintainer approves them there.
+  - id: INV-28
+    statement: "`invariantly stamp` creates no file but `<report>.provenance.json` next to each report named on its command line, each through one temporary file `<report>.provenance.json.tmp` renamed over it, and changes or deletes no other file (it deletes only its own temporary files, after a failed write). The manifest records only the report's SHA-256, size and own start time, the HEAD commit read from `.git` without a `git` process, the CI run (from `--run-id` / `--run-attempt`, else `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT` when `GITHUB_ACTIONS` is `true`, else null), the time of stamping and the tool version. It reads no other environment variable, starts no process, opens no network connection, reads no credential and makes no AI call."
+    source: ".ai/specs/2026-12-14-report-provenance.md (The manifest, invariantly stamp; Q1, Q2, Q6); product brief D34, D35, R03, D13"
+    rationale: "stamp is a writing command that may run in CI next to a user's test reports; writing anywhere else, recording a host name or an environment dump, or reaching a network or an agent would turn a consistency check into a leak or a new attack surface."
+    status: approved
+    check: integration
+    components: [packages/cli/src/stamp.ts, packages/cli/src/report.ts, packages/cli/src/git.ts, packages/cli/src/index.ts]
+  - id: INV-29
+    statement: "`invariantly stamp` exits 0 only after writing a sidecar for every report named, and 2 for a usage error, an unreadable HEAD, a report that is missing, not a regular file, over 64 MiB, not UTF-8, of an unrecognised format or malformed, a report whose own start time is earlier than the HEAD commit's committer time, a sidecar path that is not a regular file, a leftover temporary file, or a failed write. When any report fails before the first rename it writes no sidecar for any report and leaves no temporary file; on failure it prints nothing to stdout."
+    source: ".ai/specs/2026-12-14-report-provenance.md (invariantly stamp: stale-file guard, exit codes); D35"
+    rationale: "CI steps branch on this code; a zero with a missing sidecar, or a sidecar for a report left over from an earlier commit, would later let a stale report look current."
+    status: approved
+    check: integration
+    components: [packages/cli/src/stamp.ts, packages/cli/src/report.ts, packages/cli/src/index.ts]
+
 contract_paths:
   - invariants.yaml
   - schema/**
@@ -240,5 +258,6 @@ contract_paths:
   - packages/cli/src/apply.ts
   - packages/cli/src/merge.ts
   - packages/cli/src/init.ts
+  - packages/cli/src/stamp.ts
   - action.yml
   - action/**

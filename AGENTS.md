@@ -11,6 +11,7 @@ Use this repository to build `@invariantly/cli`, the tool that validates an `inv
 | change `doctor` or how the agent CLI is found or started | `packages/cli/src/doctor.ts` | contract path; keep INV-11 green; `stat`/`access` lookup only, run only `claude --version`, never read agent credentials, never run in CI |
 | change `apply` or how drafts are merged into `invariants.yaml` | `packages/cli/src/apply.ts`, `packages/cli/src/merge.ts` | contract paths; keep INV-24, INV-25 green; no agent, no network, never in CI; write only through the temporary file and `rename` (or one exclusive create); `merge.ts` stays pure and is shared with `init` |
 | change `init` or how it creates `invariants.yaml` | `packages/cli/src/init.ts` | contract path; keep INV-26, INV-27 green (and INV-11, INV-12, INV-15); only where no registry exists; never write a rule as `approved`; links only through `merge.ts`; first write one exclusive create, second write only through `.invariants.yaml.init.tmp` and `rename`; reuse `link-v1` byte for byte; never in CI |
+| change `stamp` or the provenance manifest format | `packages/cli/src/stamp.ts`, `packages/cli/src/report.ts`, `docs/commands.md` (*Stamp a runner report*) | `stamp.ts` and `report.ts` are contract paths; keep INV-28, INV-29 green; writes only `<report>.provenance.json` through `<report>.provenance.json.tmp` and `rename`, all or nothing; HEAD only through `git.ts`, no process, no network, no credential, no AI; reads only `GITHUB_ACTIONS`, `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`; may run in CI; never call provenance verified, attested or tamper-proof |
 | add a CLI command or flag, change exit codes or `--json` output | `packages/cli/src/index.ts` | exit codes 0/1/2 are a contract (INV-04); ask first |
 | change the registry format, add or rename a field | `schema/invariants.v0.schema.json`, `docs/format.md` | contract path; a breaking change needs a new `version`, a compatible change within v0 needs a maintainer's explicit approval recorded in `docs/format.md` (`BACKWARD_COMPATIBILITY.md` §1); update both files together |
 | add, edit or retire a rule of this repo | `invariants.yaml` | contract path; never reuse an id; link a `[INV-NN]` test |
@@ -23,7 +24,7 @@ Use this repository to build `@invariantly/cli`, the tool that validates an `inv
 
 ## Always
 
-1. **MUST treat `invariants.yaml`, `schema/**`, `packages/cli/src/validate.ts`, `packages/cli/src/check.ts`, `packages/cli/src/git.ts`, `packages/cli/src/base.ts`, `packages/cli/src/doctor.ts`, `packages/cli/src/apply.ts`, `packages/cli/src/merge.ts`, `packages/cli/src/init.ts`, `action.yml` and `action/**` as contract paths** — they are listed under `contract_paths`; a change to any of them is a `contract-change` and needs a human review.
+1. **MUST treat `invariants.yaml`, `schema/**`, `packages/cli/src/validate.ts`, `packages/cli/src/check.ts`, `packages/cli/src/git.ts`, `packages/cli/src/base.ts`, `packages/cli/src/doctor.ts`, `packages/cli/src/apply.ts`, `packages/cli/src/merge.ts`, `packages/cli/src/init.ts`, `packages/cli/src/stamp.ts`, `action.yml` and `action/**` as contract paths** — they are listed under `contract_paths`; a change to any of them is a `contract-change` and needs a human review.
 2. **MUST name every test that guards a rule with its id in brackets**, e.g. `it("[INV-02] reports every missing required field", …)` — the planned `invariantly check` links tests to rules by this marker.
 3. **MUST keep `validateText` free of file-system access and `validateFile` read-only** — INV-03 promises that validation never writes, moves or deletes a file.
 4. **MUST return exit code `0` only for a valid registry, `1` for an invalid one, `2` for usage or file errors** — CI depends on it (INV-04); `check` also returns `1` for a rule without an active test or an unknown marker (INV-08).
@@ -95,6 +96,8 @@ packages/cli/
   src/init.ts                `init`: creates invariants.yaml where none exists (not exported)
   src/apply.ts               `apply`: merges a reviewed draft into invariants.yaml (not exported)
   src/merge.ts               the pure merge `apply` and `init` use (not exported)
+  src/stamp.ts               `stamp`: writes <report>.provenance.json sidecars (not exported)
+  src/report.ts              reads runner reports for `check --report` and `stamp` (not exported)
   scripts/copy-assets.mjs    copies root files into the package at build
   test/                      vitest; cli.test.ts runs dist/index.js
   dist/, schema/ …           generated, gitignored

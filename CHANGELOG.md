@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Added
+
+- **`invariantly stamp <report>… [--run-id <id>] [--run-attempt <n>]`** (.ai/specs/2026-12-14-report-provenance.md, phase 1; D35) writes `<report>.provenance.json` next to each runner report: the report's SHA-256, size and own start time (Vitest/Jest JSON `startTime`, or the earliest zoned JUnit suite `timestamp`), the HEAD commit read from `.git` without a `git` process, the CI run (`GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT` when `GITHUB_ACTIONS=true`, overridden by the options, else `null`), `stampedAt` and the tool version. Reports are read with the limits and format detection of `check --report`. A report that started before HEAD was committed is refused. If any report fails, no sidecar is written; each sidecar goes through `<report>.provenance.json.tmp` and `rename`, and nothing else is written. No process, no network, no credential, no AI call; it may run in CI. Exit codes: `0` every report stamped, `2` usage, repository or file error. The manifest format (version 1) is documented in [docs/commands.md](docs/commands.md#stamp-a-runner-report-stamp). `check` does not read sidecars yet (phases 2 and 3 of the spec). New rules INV-28 and INV-29; `packages/cli/src/stamp.ts` is a contract path. `--help` lists `stamp`; no other command's output or exit code changes.
+
 ## 0.0.12 — 2026-12-14
 
 **Two new commands, `init` and `apply`; `check` reports added links and rules not approved yet; `validate` and `check` recognise a draft; two `check --report` fixes; a shorter README.**
