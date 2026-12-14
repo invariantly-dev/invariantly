@@ -76,9 +76,10 @@ rules:
     components: [packages/cli/src/base.ts, packages/cli/src/git.ts, packages/cli/src/index.ts]
   # INV-10 guards the GitHub Action (issue #16, E02-S04); proposed and approved with PR #43.
   # Re-worded for the `reports` input in phase 3 of .ai/specs/2026-12-12-check-runner-report.md; a maintainer approves it in that PR.
+  # Re-worded for the `require-provenance` input in phase 4 of .ai/specs/2026-12-14-report-provenance.md; a maintainer approves it in that PR.
   - id: INV-10
-    statement: "The GitHub Action makes no AI call, reads no secret, passes its inputs to the CLI only through `env:`, and fails the job only when `check` fails (invalid registry, a rule without an active test, an unknown marker, a broken registry link, or, with the `reports` input, a linked rule not executed: exit 1) or on a setup or report error (exit 2), never because of a contract change."
-    source: "Issue #16 (E02-S04); .ai/specs/2026-12-06-github-action-check.md; .ai/specs/2026-12-12-check-runner-report.md (phase 3); product brief D13, R02, R03; owner decision on #16 (2026-12-06)"
+    statement: "The GitHub Action makes no AI call, reads no secret, passes its inputs (`file`, `reports`, `report-roots`, `require-provenance`) to the CLI only through `env:`, and fails the job only when `check` fails (invalid registry, a rule without an active test, an unknown marker, a broken registry link, or, with the `reports` input, a linked rule not executed: exit 1) or on a setup or report error, including, with `require-provenance: true`, a report whose provenance does not match this commit and run (exit 2), never because of a contract change."
+    source: "Issue #16 (E02-S04); .ai/specs/2026-12-06-github-action-check.md; .ai/specs/2026-12-12-check-runner-report.md (phase 3); .ai/specs/2026-12-14-report-provenance.md (phase 4); product brief D13, D35, R02, R03; owner decision on #16 (2026-12-06)"
     rationale: An Action that called an AI or read a secret would put credentials and repository content at risk in every adopter's CI, and one that failed on a contract change would turn an advisory signal into a gate nobody approved.
     status: approved
     check: integration
