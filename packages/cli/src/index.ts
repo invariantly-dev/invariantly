@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { BaseComparison } from "./base.js";
 import type { CheckResult } from "./check.js";
@@ -300,22 +301,31 @@ async function main(argv: string[]): Promise<number> {
     if (ref !== undefined && !reportPaths.length) comparison = await compareWithBase(file, schema, ref);
     text = await readFile(file, "utf8");
     if (reportPaths.length) {
-      const { readReport, ReportError } = await import("./report.js");
+      const { expectedIdentity, readReportFacts, readSidecar, ReportError, SIDECAR_SUFFIX } = await import("./report.js");
       const seen = new Set<string>();
-      const reports = [];
+      const read = [];
       for (const path of reportPaths) {
         // A lexical rewrite can change the file reached through a symlink.
         if (seen.has(path)) continue;
         seen.add(path);
         try {
-          reports.push(await readReport(path));
+          read.push(await readReportFacts(path));
         } catch (error) {
           if (!(error instanceof ReportError)) throw error;
           console.error(error.message);
           return 2;
         }
       }
-      const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots } })).result;
+      // Provenance (advisory): each sidecar next to the path as given, never a path named in a report; HEAD of the
+      // registry's repository and the CI run. Nothing here can change the exit code.
+      const sidecars: Awaited<ReturnType<typeof readSidecar>>[] = [];
+      for (const { report } of read) sidecars.push(await readSidecar(report.path + SIDECAR_SUFFIX));
+      const provenance = {
+        expected: await expectedIdentity(dirname(resolve(file)), process.env),
+        reports: read.map(({ bytes, sha256, startTime }, index) => ({ sha256, bytes: bytes.length, startTime, sidecar: sidecars[index]! })),
+      };
+      const reports = read.map(({ report }) => report);
+      const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots, provenance } })).result;
       if (ref !== undefined) comparison = await compareWithBase(file, schema, ref);
       if (!values.json) for (const warning of checked.warnings) if (warning.code !== RULES_NOT_APPROVED) console.error(`⚠ ${warning.message}`);
       result = checked;
@@ -405,6 +415,24 @@ function printExecutionSummary(result: CheckResult): void {
   // Amendment A2: links whose tests no report entry can match (parameterised titles, non-literal titles, ambiguity).
   const unmatchable = result.links.filter((link) => link.execution === "unmatchable").length;
   if (unmatchable) output(`${count(unmatchable)} linked ${unmatchable === 1 ? "test" : "tests"} could not be matched to a report entry`);
+  const provenance = provenanceSummary(result);
+  if (provenance) output(provenance);
+}
+
+/** The `Provenance:` summary line (advisory): how many reports' sidecars match the commit (and run) checked. */
+function provenanceSummary(result: CheckResult): string | undefined {
+  if (!result.provenance || !result.reports) return undefined;
+  const statuses = result.reports.map((report) => report.provenance?.status);
+  const total = statuses.length;
+  const tally = (status: string): number => statuses.filter((s) => s === status).length;
+  if (tally("missing") === total) return `Provenance: not checked for ${total} reports (no manifest; see invariantly stamp)`;
+  const { commit, run } = result.provenance;
+  const target = commit === null ? "(no HEAD commit to compare with)"
+    : `this commit (${commit.slice(0, 7)})${run ? ` and run (${run.id} attempt ${run.attempt})` : ""}`;
+  const rest = [
+    [tally("mismatch"), "mismatch"], [tally("unchecked"), "not checked"], [tally("missing"), "without manifest"],
+  ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
+  return `Provenance: ${tally("match")} of ${total} reports match ${target}${rest.length ? `; ${rest.join("; ")}` : ""}`;
 }
 
 function printContractChange({ ref, contractChange, globs }: BaseComparison): void {

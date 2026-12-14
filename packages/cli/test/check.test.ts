@@ -1397,7 +1397,8 @@ describe("check is read-only and offline", () => {
 
   it("[INV-06] the check command imports no network, process or AI module", () => {
     const allowed = new Set([
-      "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
+      // node:crypto: report.ts hashes the report bytes it read, to compare with a provenance manifest (SHA-256 only).
+      "node:crypto", "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
       "./base.js", "./check.js", "./draft-note.js", "./git.js", "./report.js", "./validate.js",
     ]);
     for (const name of ["base.ts", "check.ts", "draft-note.ts", "git.ts", "index.ts", "report.ts", "validate.ts"]) {

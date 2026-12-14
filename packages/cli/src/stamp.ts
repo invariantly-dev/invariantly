@@ -1,8 +1,9 @@
-import { createHash } from "node:crypto";
 import { constants, lstat as realLstat, open as realOpen, rename as realRename, unlink as realUnlink } from "node:fs/promises";
 import { isAbsolute, sep } from "node:path";
 import { GitError, openRepo, readCommitTime, resolveRef } from "./git.js";
-import { readReportFacts, ReportError, type ReportFacts } from "./report.js";
+import {
+  MANIFEST_VERSION, readReportFacts, ReportError, runIdentity, SIDECAR_SUFFIX, type Manifest, type ReportFacts, type RunIdentity,
+} from "./report.js";
 
 // `invariantly stamp <report>…` (.ai/specs/2026-12-14-report-provenance.md, phase 1).
 // Promises: INV-28 (writes only `<report>.provenance.json` next to each named report, through
@@ -12,29 +13,14 @@ import { readReportFacts, ReportError, type ReportFacts } from "./report.js";
 // It may run in CI. It reads three environment variables and no other: GITHUB_ACTIONS, GITHUB_RUN_ID,
 // GITHUB_RUN_ATTEMPT. HEAD is read from `.git` through git.ts; no `git` process is started.
 
-/** Version of the sidecar format written here. */
-export const MANIFEST_VERSION = 1;
-export const SIDECAR_SUFFIX = ".provenance.json";
+// The manifest format (version, sidecar suffix, types) and the run identity live in report.ts, which also reads
+// sidecars for `check --report` (phase 2); they are re-exported here unchanged.
+export { MANIFEST_VERSION, runIdentity, SIDECAR_SUFFIX, type Manifest, type RunIdentity };
 export const TEMP_SUFFIX = ".tmp";
 /** At most this many reports per run, as for `check --report`. */
 export const MAX_REPORTS = 32;
 /** One exclusive create; never follows a symbolic link where the platform allows it. */
 export const WRITE_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
-
-export interface RunIdentity {
-  provider: "github" | "cli";
-  id: string;
-  attempt: string;
-}
-
-export interface Manifest {
-  invariantlyProvenance: typeof MANIFEST_VERSION;
-  commit: string;
-  run: RunIdentity | null;
-  report: { sha256: string; bytes: number; startTime: string | null };
-  stampedAt: string;
-  tool: string;
-}
 
 export interface StampOptions {
   runId?: string;
@@ -73,28 +59,7 @@ const realFs: StampFs = {
   unlink: (path) => realUnlink(path),
 };
 
-const RUN_ID = /^[\x21-\x7e]{1,128}$/;
-const RUN_ATTEMPT = /^[1-9][0-9]{0,8}$/;
-
 const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException | undefined)?.code ?? "EIO";
-
-/** The run identity (Q6 of the spec): the options, else GitHub's variables when GITHUB_ACTIONS=true, else null. */
-export function runIdentity(options: Pick<StampOptions, "runId" | "runAttempt" | "env">): RunIdentity | null | string {
-  const check = (id: string, attempt: string, from: string): string | undefined =>
-    !RUN_ID.test(id) ? `${from}: run id must be 1 to 128 printable ASCII characters without spaces`
-      : !RUN_ATTEMPT.test(attempt) ? `${from}: run attempt must be a positive whole number`
-      : undefined;
-  if (options.runAttempt !== undefined && options.runId === undefined) return "--run-attempt requires --run-id";
-  if (options.runId !== undefined) {
-    const attempt = options.runAttempt ?? "1";
-    return check(options.runId, attempt, "--run-id/--run-attempt") ?? { provider: "cli", id: options.runId, attempt };
-  }
-  if (options.env.GITHUB_ACTIONS !== "true") return null;
-  const id = options.env.GITHUB_RUN_ID;
-  if (!id) return "GITHUB_ACTIONS is true but GITHUB_RUN_ID is not set; pass --run-id";
-  const attempt = options.env.GITHUB_RUN_ATTEMPT || "1";
-  return check(id, attempt, "GITHUB_RUN_ID/GITHUB_RUN_ATTEMPT") ?? { provider: "github", id, attempt };
-}
 
 const describeRun = (run: RunIdentity | null): string =>
   run === null ? "no CI run" : `run ${run.id} attempt ${run.attempt} (${run.provider})`;
@@ -168,8 +133,7 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
         continue;
       }
     }
-    // Hashed now, so no report's bytes are kept until the write phase.
-    read.push({ path, sidecar, temp, sha256: createHash("sha256").update(facts.bytes).digest("hex"), bytes: facts.bytes.length, startTime: facts.startTime });
+    read.push({ path, sidecar, temp, sha256: facts.sha256, bytes: facts.bytes.length, startTime: facts.startTime });
   }
   if (problems.length) return failed([...problems, `nothing written: ${problems.length} of ${unique.length} report(s) could not be stamped`]);
 

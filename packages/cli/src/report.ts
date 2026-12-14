@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { open, stat } from "node:fs/promises";
+import { lstat, open, stat } from "node:fs/promises";
+import { resolve } from "node:path";
+import { openRepo, readCommitTime, resolveRef } from "./git.js";
 
 export const REPORT_LIMIT = 64 * 1024 * 1024;
 export type ReportStatus = "passed" | "failed" | "skipped" | "error";
@@ -33,8 +36,10 @@ export class ReportError extends Error {
 /** What `invariantly stamp` records about a report besides its entries: the bytes read and its own start time. */
 export interface ReportFacts {
   report: RunnerReport;
-  /** Exactly the bytes read and parsed; `stamp` hashes them. */
+  /** Exactly the bytes read and parsed. */
   bytes: Buffer;
+  /** The SHA-256 of `bytes`, lower-case hex: what a provenance manifest records and `check --report` compares. */
+  sha256: string;
   /**
    * The report's own start time as an ISO 8601 UTC string, or null: vitest/Jest JSON `startTime` (epoch ms);
    * JUnit the earliest `testsuite` `timestamp`, null when any suite's timestamp has no time zone or cannot be read.
@@ -46,7 +51,7 @@ export async function readReport(path: string): Promise<RunnerReport> {
   return (await load(path)).report;
 }
 
-/** `readReport` with the same limits and format detection, plus the facts `stamp` records. */
+/** `readReport` with the same limits and format detection, plus the facts `stamp` records and `check --report` compares. */
 export async function readReportFacts(path: string): Promise<ReportFacts> {
   return load(path);
 }
@@ -91,11 +96,188 @@ async function load(path: string): Promise<ReportFacts> {
     return {
       report: { path, format: parsed.format, entries: parsed.entries },
       bytes,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
       startTime: parsed.startTime,
     };
   } catch (error) {
     if (error instanceof ReportError) throw error;
     return fail(error instanceof Error ? error.message : String(error));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Report provenance (.ai/specs/2026-12-14-report-provenance.md): the manifest format `stamp` writes, and
+// what `check --report` reads to compare with it. A consistency check against mistakes, not a proof of origin.
+// ---------------------------------------------------------------------------------------------
+
+/** Version of the sidecar format. */
+export const MANIFEST_VERSION = 1;
+export const SIDECAR_SUFFIX = ".provenance.json";
+/** A sidecar larger than this is not read. */
+export const SIDECAR_LIMIT = 64 * 1024;
+
+export interface RunIdentity {
+  provider: "github" | "cli";
+  id: string;
+  attempt: string;
+}
+
+export interface Manifest {
+  invariantlyProvenance: typeof MANIFEST_VERSION;
+  commit: string;
+  run: RunIdentity | null;
+  report: { sha256: string; bytes: number; startTime: string | null };
+  stampedAt: string;
+  tool: string;
+}
+
+const RUN_ID = /^[\x21-\x7e]{1,128}$/;
+const RUN_ATTEMPT = /^[1-9][0-9]{0,8}$/;
+
+/**
+ * The run identity (Q6 of the spec): `runId` / `runAttempt`, else GitHub's variables when GITHUB_ACTIONS=true,
+ * else null; a string says why the given identity is unusable. Reads GITHUB_ACTIONS, GITHUB_RUN_ID and
+ * GITHUB_RUN_ATTEMPT from `env` and nothing else.
+ */
+export function runIdentity(options: {
+  runId?: string; runAttempt?: string; env: Readonly<Record<string, string | undefined>>;
+}): RunIdentity | null | string {
+  const check = (id: string, attempt: string, from: string): string | undefined =>
+    !RUN_ID.test(id) ? `${from}: run id must be 1 to 128 printable ASCII characters without spaces`
+      : !RUN_ATTEMPT.test(attempt) ? `${from}: run attempt must be a positive whole number`
+      : undefined;
+  if (options.runAttempt !== undefined && options.runId === undefined) return "--run-attempt requires --run-id";
+  if (options.runId !== undefined) {
+    const attempt = options.runAttempt ?? "1";
+    return check(options.runId, attempt, "--run-id/--run-attempt") ?? { provider: "cli", id: options.runId, attempt };
+  }
+  if (options.env.GITHUB_ACTIONS !== "true") return null;
+  const id = options.env.GITHUB_RUN_ID;
+  if (!id) return "GITHUB_ACTIONS is true but GITHUB_RUN_ID is not set; pass --run-id";
+  const attempt = options.env.GITHUB_RUN_ATTEMPT || "1";
+  return check(id, attempt, "GITHUB_RUN_ID/GITHUB_RUN_ATTEMPT") ?? { provider: "github", id, attempt };
+}
+
+/**
+ * A sidecar as `check --report` sees it: none at the path, one that cannot be used (`malformed manifest` or
+ * `unsupported manifest version`, with a detail for people), or a version-1 manifest.
+ */
+export type Sidecar =
+  | { kind: "absent" }
+  | { kind: "invalid"; reason: "malformed manifest" | "unsupported manifest version"; detail: string }
+  | { kind: "manifest"; manifest: Manifest };
+
+const HEX40 = /^[0-9a-f]{40}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/** A parsed sidecar's value as a version-1 manifest. Unknown keys are ignored; `stampedAt` and `tool` are not needed. */
+export function parseManifest(value: unknown): Sidecar {
+  const malformed = (detail: string): Sidecar => ({ kind: "invalid", reason: "malformed manifest", detail });
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return malformed("not a JSON object");
+  const { invariantlyProvenance: version, commit, run, report, stampedAt, tool } = value as Record<string, unknown>;
+  if (version === undefined) return malformed("no invariantlyProvenance");
+  if (version !== MANIFEST_VERSION) {
+    return { kind: "invalid", reason: "unsupported manifest version", detail: `version ${JSON.stringify(version)?.slice(0, 40)}` };
+  }
+  if (typeof commit !== "string" || !HEX40.test(commit)) return malformed("commit is not a 40-character hex id");
+  let identity: RunIdentity | null = null;
+  if (run !== null) {
+    const { provider, id, attempt } = (typeof run === "object" && run !== undefined && !Array.isArray(run) ? run : {}) as Record<string, unknown>;
+    if ((provider !== "github" && provider !== "cli") || typeof id !== "string" || !RUN_ID.test(id)
+        || typeof attempt !== "string" || !RUN_ATTEMPT.test(attempt)) {
+      return malformed("run is neither null nor { provider, id, attempt }");
+    }
+    identity = { provider, id, attempt };
+  }
+  const { sha256, bytes, startTime } = (typeof report === "object" && report !== null && !Array.isArray(report) ? report : {}) as Record<string, unknown>;
+  if (typeof sha256 !== "string" || !HEX64.test(sha256)) return malformed("report.sha256 is not a lower-case SHA-256");
+  if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return malformed("report.bytes is not a size");
+  if (startTime !== null && typeof startTime !== "string") return malformed("report.startTime is neither a string nor null");
+  return {
+    kind: "manifest",
+    manifest: {
+      invariantlyProvenance: MANIFEST_VERSION, commit, run: identity, report: { sha256, bytes, startTime },
+      stampedAt: typeof stampedAt === "string" ? stampedAt : "", tool: typeof tool === "string" ? tool : "",
+    },
+  };
+}
+
+/**
+ * Reads the sidecar at `path` (`<report path as given>.provenance.json`) with the rules for untrusted files:
+ * not followed when it is a symbolic link, only a regular file of at most 64 KiB, UTF-8, JSON. Never throws for
+ * the sidecar's own state: anything that cannot be used is `invalid`, and nothing further is read.
+ */
+export async function readSidecar(path: string): Promise<Sidecar> {
+  const malformed = (detail: string): Sidecar => ({ kind: "invalid", reason: "malformed manifest", detail });
+  const code = (error: unknown): string => (error as NodeJS.ErrnoException | undefined)?.code ?? "EIO";
+  let info;
+  try {
+    info = await lstat(path);
+  } catch (error) {
+    return code(error) === "ENOENT" ? { kind: "absent" } : malformed(`cannot inspect (${code(error)})`);
+  }
+  if (info.isSymbolicLink()) return malformed("is a symbolic link");
+  if (!info.isFile()) return malformed("is not a regular file");
+  if (info.size > SIDECAR_LIMIT) return malformed("exceeds 64 KiB");
+  let bytes: Buffer;
+  try {
+    // O_NOFOLLOW and the descriptor recheck: a file swapped for a link, a FIFO or a larger file is not read.
+    const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
+    try {
+      const now = await handle.stat();
+      if (!now.isFile()) return malformed("is not a regular file");
+      const buffer = Buffer.alloc(SIDECAR_LIMIT + 1);
+      let size = 0;
+      while (size <= SIDECAR_LIMIT) {
+        const { bytesRead } = await handle.read(buffer, size, SIDECAR_LIMIT + 1 - size, null);
+        if (!bytesRead) break;
+        size += bytesRead;
+      }
+      if (size > SIDECAR_LIMIT) return malformed("exceeds 64 KiB");
+      bytes = buffer.subarray(0, size);
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    return malformed(code(error) === "ELOOP" ? "is a symbolic link" : `cannot read (${code(error)})`);
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return malformed("is not valid UTF-8 JSON");
+  }
+  return parseManifest(value);
+}
+
+/** What `check --report` compares sidecars with: HEAD of the registry's repository and the CI run, when known. */
+export interface ExpectedIdentity {
+  /** HEAD's full id, or null outside a repository, with an unborn HEAD or a repository git.ts cannot read. */
+  commit: string | null;
+  /** HEAD's committer time, ISO 8601 UTC; null with no commit or no committer time. */
+  committedAt: string | null;
+  /** Why `commit` is null. */
+  commitProblem?: string;
+  run: RunIdentity | null;
+}
+
+/**
+ * The expected identity for a registry in `registryDir`: HEAD read from `.git` through git.ts (no `git` process)
+ * and the run from GITHUB_ACTIONS / GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT. Never throws: provenance is advisory, so a
+ * repository that cannot be read leaves `commit` null, and an unusable run identity leaves `run` null.
+ */
+export async function expectedIdentity(
+  registryDir: string, env: Readonly<Record<string, string | undefined>>,
+): Promise<ExpectedIdentity> {
+  const found = runIdentity({ env });
+  const run = typeof found === "string" ? null : found;
+  try {
+    const repo = await openRepo(resolve(registryDir));
+    const commit = await resolveRef(repo, "HEAD");
+    const seconds = await readCommitTime(repo, commit);
+    return { commit, committedAt: seconds > 0 ? new Date(seconds * 1000).toISOString() : null, run };
+  } catch (error) {
+    return { commit: null, committedAt: null, commitProblem: error instanceof Error ? error.message : String(error), run };
   }
 }
 
