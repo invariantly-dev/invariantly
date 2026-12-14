@@ -2569,6 +2569,101 @@ exports[`check --base with registry links > link-added > [INV-09] reports one li
 ]
 `;
 
+exports[`check --base with registry links > link-added > [INV-09] two links added to the same rule give two link-added reasons, one per test, sorted by test, in the human output and in --json 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  link-added  invariants.yaml  INV-01  test/a.test.ts::orders > refund
+  link-added  invariants.yaml  INV-01  tests/test_b.py::TestOrders::test_paid
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-01",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/a.test.ts::orders > refund"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "tests/test_b.py::TestOrders::test_paid"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
 exports[`check --base: contract-change reasons > [INV-09] ignores a removed pytest marker outside unchanged testpaths 1`] = `
 [
   {

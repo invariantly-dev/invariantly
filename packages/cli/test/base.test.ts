@@ -610,6 +610,27 @@ describe("check --base with registry links", () => {
       ]);
     });
 
+    it("[INV-09] two links added to the same rule give two link-added reasons, one per test, sorted by test, in the human output and in --json", () => {
+      // Written in reverse sort order, so the report's order comes from sorting by `test`.
+      const root = fixture(base, head([{ id: "INV-01", tests: [ship, paid, refund] }, { id: "INV-02", tests: [paid, refund] }]));
+      const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+      expectCheckGolden(["invariants.yaml", "--base", "main"], root);
+      const json = run("check", "invariants.yaml", "--base", "main", "--json");
+      expect(json.status).toBe(0);
+      expect(JSON.parse(json.stdout).contractChange).toEqual({
+        changed: true,
+        reasons: [
+          { kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: refund },
+          { kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: paid },
+        ],
+      });
+      const human = run("check", "invariants.yaml", "--base", "main");
+      expect(human.status).toBe(0);
+      expect(human.stdout).toContain(
+        `⚑ contract-change since main: 2 reason(s)\n  link-added  invariants.yaml  INV-01  ${refund}\n  link-added  invariants.yaml  INV-01  ${paid}\n`,
+      );
+    }, 30_000);
+
     it("[INV-09] a link added and another removed in the same rule gives link-removed and link-added", async () => {
       const r = await reasons(head([{ id: "INV-01", tests: [ship] }, { id: "INV-02", tests: [ship, refund] }]), base);
       expect(r).toEqual([
