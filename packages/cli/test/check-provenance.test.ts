@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { expectedIdentity } from "../dist/report.js";
 import { stamp } from "../dist/stamp.js";
 import { quietRepo } from "./quiet-git.js";
 
@@ -560,4 +561,19 @@ it("[INV-05] [INV-06] [INV-23] in a repository, check --report also reads only t
   expect(urls.every((url) => !/^node:(net|http|https|http2|tls|dgram|dns)(\/|$)/.test(url))).toBe(true);
   // The fs-trace preload records every child process as kind "spawn" (it imports child_process itself to do so).
   expect(entries.filter(({ kind }) => kind === "spawn")).toEqual([]);
+}, SLOW);
+
+it("[INV-23] the expected identity reads only GITHUB_ACTIONS, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT from the environment", async () => {
+  const read = new Set<string>();
+  const env = new Proxy({ GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "102", GITHUB_RUN_ATTEMPT: "2", GITHUB_TOKEN: "ghs_secret", ANTHROPIC_API_KEY: "sk" } as Record<string, string>, {
+    get(target, key) {
+      if (typeof key === "string") read.add(key);
+      return target[key as string];
+    },
+    ownKeys() { throw new Error("the environment is never enumerated"); },
+  });
+  const s = scenario();
+  const identity = await expectedIdentity(s.dir, env);
+  expect(identity).toEqual({ commit: s.b, committedAt: "2026-12-14T14:11:05.000Z", run: { provider: "github", id: "102", attempt: "2" } });
+  expect([...read].sort()).toEqual(["GITHUB_ACTIONS", "GITHUB_RUN_ATTEMPT", "GITHUB_RUN_ID"]);
 }, SLOW);
