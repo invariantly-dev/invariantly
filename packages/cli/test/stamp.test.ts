@@ -337,6 +337,24 @@ describe("invariantly stamp", () => {
       ]);
     });
 
+    it("[INV-29] refuses to re-label a report stamped with no CI run as a run, with exit 2, the sidecar unchanged", { timeout: SLOW }, () => {
+      const r = repo({ "a.json": vitestJson(COMMITTED_MS + 1) });
+      const local = cli(r, ["stamp", "a.json"]);
+      expect(local.status, local.stderr).toBe(0);
+      const before = readFileSync(join(r.dir, "a.json.provenance.json"));
+      expect(JSON.parse(before.toString("utf8")).run).toBeNull();
+      const run = cli(r, ["stamp", "a.json", "--run-id", "pipeline-7", "--run-attempt", "2"], { trace: true });
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe("");
+      expect(run.stderr.trim().split("\n")).toEqual([
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, no CI run; refusing to re-label it as run pipeline-7 attempt 2 ${HINT}`,
+        "nothing written: 1 of 1 report(s) could not be stamped",
+      ]);
+      expect(readFileSync(join(r.dir, "a.json.provenance.json"))).toEqual(before);
+      expect(existsSync(join(r.dir, "a.json.provenance.json.tmp"))).toBe(false);
+      expect(run.fs.filter((e) => e.kind === "write" || (e.kind === "open" && writeFlag(e.flags)))).toEqual([]);
+    });
+
     it("[INV-29] stamps it again for the same commit, run id and attempt, and re-stamps a regenerated report or an unusable sidecar", { timeout: SLOW }, () => {
       const r = stamped();
       const same = cli(r, ["stamp", "a.json", "c.json"], { env: ci("101") });
