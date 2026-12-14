@@ -116,7 +116,7 @@ describe("invariantly CLI", () => {
         const file = repo(withTests("a.test.ts::orders > ship after payment", "a.test.ts::orders > shipped", "a.test.ts::orders > twice", "a.test.ts::orders"), source);
         const human = run("check", file);
         expect(human.status).toBe(1);
-        expect(human.stdout).toBe("");
+        expect(human.stdout).toBe("ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)\n");
         expect(human.stderr.split("\n")).toEqual([
           `✖ ${file}: 3 problem(s) (1 test file(s))`,
           "  INV-01  linked test not found: a.test.ts::orders > shipped  [/rules/0/tests/1]",
@@ -143,7 +143,7 @@ describe("invariantly CLI", () => {
         expect(outside.stderr).toContain("INV-01  no active test");
         const covered = run("check", repo(withTests("src/orders.ts::x"), `${source}it("[INV-01] marked", () => {});\n`), "--json");
         expect(covered.status).toBe(0);
-        expect(JSON.parse(covered.stdout).warnings.map((w: { code: string }) => w.code)).toEqual(["link-outside-test-set"]);
+        expect(JSON.parse(covered.stdout).warnings.map((w: { code: string }) => w.code)).toEqual(["link-outside-test-set", "rules-not-approved"]);
       }, 30_000);
     });
 
@@ -179,7 +179,7 @@ describe("invariantly CLI", () => {
         ok: true,
         testFileCount: 1,
         links: [{ file: "test_orders.py", test: "test_a" }],
-        warnings: [{ code: "skipif-runtime-condition", path: "test_orders.py", line: 3 }],
+        warnings: [{ code: "skipif-runtime-condition", path: "test_orders.py", line: 3 }, { code: "rules-not-approved" }],
       });
       expect(conditional.stderr).toBe("");
       const human = run("check", pytestRepo(`@pytest.mark.skipif(X, reason="x")\n@pytest.mark.invariant("INV-01")\ndef test_a(): pass\n`));
@@ -201,7 +201,7 @@ describe("invariantly CLI", () => {
         testFileCount: 1,
         untested: [{ id: "INV-01", path: "/rules/0", skipped: 0 }],
         unknownMarkers: [{ id: "INV-02", file: "a.test.ts", line: 1, test: "[INV-02] stale", active: true }],
-        warnings: [],
+        warnings: [{ code: "rules-not-approved", message: "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)", path: "invariants.yaml" }],
       });
       expect(run("check", repo(valid, `it("[INV-01] ok", () => {});`), "--json").status).toBe(0);
     });
@@ -223,6 +223,7 @@ describe("invariantly CLI", () => {
           path: "test_orders.py",
           line: 5,
         },
+        { code: "rules-not-approved", message: "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)", path: "invariants.yaml" },
       ]);
       expect(r.stderr).toBe("");
 
@@ -391,6 +392,137 @@ rules:
         const r = doctor(dir, {}, ...args);
         expect(r.status).toBe(2);
         expect(r.stderr).toContain("Usage:");
+      }
+    });
+  });
+
+  // .ai/specs/2026-12-13-init.md, "check says how many rules are not approved yet".
+  describe("check counts the rules not approved yet", () => {
+    const statuses = (...list: (string | undefined)[]) => {
+      const file = write(`version: 0\nrules:\n${list.map((status, i) => `  - id: INV-0${i + 1}
+    statement: Promise ${i + 1} holds.
+    source: ADR-007
+    rationale: It would break.
+${status === undefined ? "" : `    status: ${status}\n`}`).join("")}`);
+      writeFileSync(join(file, "..", "a.test.ts"), list.map((_, i) => `it("[INV-0${i + 1}] holds", () => {});`).join("\n"));
+      return file;
+    };
+
+    it("[INV-08] prints one ℹ line on stdout after the result, counts a rule without status as proposed, and keeps exit 0", () => {
+      const file = statuses("approved", "proposed", undefined, "to-confirm");
+      const human = run("check", file);
+      expect(human.status).toBe(0);
+      expect(human.stderr).toBe("");
+      expect(human.stdout.split("\n")).toEqual([
+        `✔ ${file}: 4 rule(s), each with an active test (1 test file(s))`,
+        "ℹ 3 of 4 rules are not approved yet (proposed 2, to-confirm 1)",
+        "",
+      ]);
+      const json = run("check", file, "--json");
+      expect(json.status).toBe(0);
+      const doc = JSON.parse(json.stdout);
+      expect(Object.keys(doc)).toEqual(["schemaVersion", "file", "ok", "ruleCount", "problems", "testFileCount", "untested", "unknownMarkers", "links", "linkProblems", "warnings"]);
+      expect(doc.warnings).toEqual([
+        { code: "rules-not-approved", message: "3 of 4 rules are not approved yet (proposed 2, to-confirm 1)", path: "invariants.yaml" },
+      ]);
+    });
+
+    it("[INV-08] keeps exit 1 for a failing check and still prints the count", () => {
+      const file = statuses("to-confirm", "approved");
+      writeFileSync(join(file, "..", "a.test.ts"), `it("[INV-02] holds", () => {});\n`);
+      const human = run("check", file);
+      expect(human.status).toBe(1);
+      expect(human.stdout).toBe("ℹ 1 of 2 rules are not approved yet (proposed 0, to-confirm 1)\n");
+      expect(human.stderr).not.toContain("not approved");
+    });
+
+    it("[INV-08] prints no line and no warning when every rule is approved", () => {
+      const file = statuses("approved", "approved");
+      const human = run("check", file);
+      expect(human.status).toBe(0);
+      expect(human.stdout).toBe(`✔ ${file}: 2 rule(s), each with an active test (1 test file(s))\n`);
+      expect(JSON.parse(run("check", file, "--json").stdout).warnings).toEqual([]);
+    });
+
+    it("[INV-04] validate prints no count", () => {
+      const r = run("validate", statuses(undefined));
+      expect(r.status).toBe(0);
+      expect(r.stdout).not.toContain("not approved");
+    });
+  });
+
+  // .ai/specs/2026-12-13-init.md, "validate / check recognise a draft".
+  describe("validate and check recognise a draft given as the registry", () => {
+    const LINK_NOTE = "This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.";
+    const PROPOSE_NOTE = "This file still starts with the propose draft header: review each rule's status, then delete the header lines.";
+    const linkDraft = `# Draft test links written by \`invariantly link\`, prompt link-v1.
+# This is not a registry.
+links:
+  - id: INV-01
+    tests:
+      - test: a.test.ts::holds
+        reason: It checks the rule.
+no_test_found: []
+`;
+    const header = (first: string) => `# ${first}\n# A second comment line.\n${valid}`;
+
+    it.each([
+      ["the link draft as written", linkDraft],
+      ["a link draft without its header (top-level links)", linkDraft.replace(/^#.*\n/gm, "")],
+      ["only no_test_found", "no_test_found:\n  - INV-01\n"],
+      ["the link draft header above broken YAML", "# Draft test links written by `invariantly link`, prompt link-v1.\nlinks: [\n"],
+    ])("[INV-04] %s: exit 1 with the same problems, then one sentence naming apply", (_label, text) => {
+      const file = write(text);
+      for (const command of ["validate", "check"]) {
+        const human = run(command, file);
+        expect(human.status).toBe(1);
+        expect(human.stdout).toBe("");
+        const lines = human.stderr.trimEnd().split("\n");
+        expect(lines.at(-1)).toBe(LINK_NOTE);
+        expect(lines.filter((l) => l === LINK_NOTE)).toHaveLength(1);
+        const json = run(command, file, "--json");
+        expect(json.status).toBe(1);
+        expect(json.stderr).toBe("");
+        const doc = JSON.parse(json.stdout);
+        // The human problems are exactly the --json problems; --json carries no note.
+        expect(lines.slice(1, -1)).toEqual(doc.problems.map((p: { path: string; message: string }) => `  ${p.path || "(file)"}  ${p.message}`));
+        expect(json.stdout).not.toContain("link draft");
+      }
+    });
+
+    it("[INV-04] a file that still starts with the propose draft header stays valid, with one sentence", () => {
+      const file = write(header("Draft registry written by `invariantly propose`, prompt candidates-v3."));
+      const validate = run("validate", file);
+      expect(validate.status).toBe(0);
+      expect(validate.stdout.split("\n")).toEqual([`✔ ${file}: 1 rule(s), format v0 valid`, PROPOSE_NOTE, ""]);
+      expect(validate.stderr).toBe("");
+      expect(run("validate", file, "--json").stdout).not.toContain("propose draft");
+
+      writeFileSync(join(file, "..", "a.test.ts"), `it("[INV-01] holds", () => {});\n`);
+      const check = run("check", file);
+      expect(check.status).toBe(0);
+      expect(check.stdout.split("\n")).toEqual([
+        `✔ ${file}: 1 rule(s), each with an active test (1 test file(s))`,
+        "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+        PROPOSE_NOTE,
+        "",
+      ]);
+    });
+
+    it("[INV-08] a propose draft that fails check keeps exit 1; the sentence goes to stderr with the problems", () => {
+      const file = write(header("Draft registry written by `invariantly propose`, prompt candidates-v3."));
+      const check = run("check", file);
+      expect(check.status).toBe(1);
+      expect(check.stderr.trimEnd().split("\n").at(-1)).toBe(PROPOSE_NOTE);
+    });
+
+    it("[INV-04] a registry written by invariantly init gets neither sentence", () => {
+      const file = write(header("Registry written by `invariantly init`, prompts candidates-v3 and link-v1."));
+      writeFileSync(join(file, "..", "a.test.ts"), `it("[INV-01] holds", () => {});\n`);
+      for (const command of ["validate", "check"]) {
+        const r = run(command, file);
+        expect(r.status).toBe(0);
+        expect(r.stdout + r.stderr).not.toContain("draft");
       }
     });
   });

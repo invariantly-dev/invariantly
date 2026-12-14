@@ -7,7 +7,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -39,7 +40,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -53,7 +60,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -85,7 +93,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -99,7 +113,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -131,7 +146,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -145,7 +166,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -177,7 +199,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -191,7 +219,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -223,7 +252,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -237,7 +272,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -269,7 +305,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -283,7 +325,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -315,7 +358,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -329,7 +378,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -361,7 +411,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -375,7 +431,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -407,7 +464,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -421,7 +484,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -453,7 +517,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -467,7 +537,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -499,7 +570,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -513,7 +590,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -545,7 +623,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -559,7 +643,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -591,7 +676,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -605,7 +696,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -637,7 +729,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -651,7 +749,8 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -683,7 +782,13 @@ exports[`check > [INV-07] does not count a guarding test skipped by a literal co
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -697,7 +802,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: a skip
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -729,7 +835,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: a skip
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -743,7 +855,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: a test
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -775,7 +888,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: a test
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -789,7 +908,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: descri
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -821,7 +941,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: descri
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -835,7 +961,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: it.ski
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -867,7 +994,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: it.ski
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -881,7 +1014,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: it.tod
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -913,7 +1047,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: it.tod
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -927,7 +1067,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: test.s
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -959,7 +1100,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: test.s
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -973,7 +1120,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: test.t
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1005,7 +1153,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: test.t
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1019,7 +1173,8 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: xit 1`
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1051,7 +1206,13 @@ exports[`check > [INV-07] does not count a guarding test that is skipped: xit 1`
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1065,7 +1226,8 @@ exports[`check > [INV-07] reports a rule without a test and exits non-zero 1`] =
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1097,7 +1259,13 @@ exports[`check > [INV-07] reports a rule without a test and exits non-zero 1`] =
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1112,7 +1280,8 @@ exports[`check > [INV-07] reports both rules of the issue #77 reproduction as un
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1158,7 +1327,13 @@ exports[`check > [INV-07] reports both rules of the issue #77 reproduction as un
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1175,7 +1350,8 @@ exports[`check > [INV-07] reports every problem in one run, across files 1`] = `
   src/a.test.ts:1  marker [INV-08] names no rule in the registry: "[INV-08] stale"
   test/deep/b.spec.js:1  marker [INV-09] names no rule in the registry: "[INV-09] stale too"
 ",
-    "stdout": "",
+    "stdout": "ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1236,7 +1412,13 @@ exports[`check > [INV-07] reports every problem in one run, across files 1`] = `
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 3 rules are not approved yet (proposed 3, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1250,7 +1432,8 @@ exports[`check > [INV-07] reports the file and line of a marker that names an un
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   test/a.test.ts:3  marker [INV-07] names no rule in the registry: "[INV-07] stale"
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1284,7 +1467,13 @@ exports[`check > [INV-07] reports the file and line of a marker that names an un
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1297,6 +1486,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1323,7 +1513,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1336,6 +1532,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1362,7 +1559,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1375,6 +1578,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1401,7 +1605,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1414,6 +1624,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1440,7 +1651,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1453,6 +1670,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1479,7 +1697,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1492,6 +1716,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1518,7 +1743,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1531,6 +1762,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1557,7 +1789,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1570,6 +1808,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1596,7 +1835,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1609,6 +1854,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1635,7 +1881,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1648,6 +1900,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1674,7 +1927,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1687,6 +1946,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1713,7 +1973,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1726,6 +1992,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1752,7 +2019,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1765,6 +2038,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1791,7 +2065,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1804,6 +2084,7 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1830,7 +2111,13 @@ exports[`check > [INV-07] still counts a guarding test whose skipIf/runIf condit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1843,6 +2130,7 @@ exports[`check > discovers JS test files as before, and pytest files outside ven
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1896,7 +2184,13 @@ exports[`check > discovers JS test files as before, and pytest files outside ven
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1909,6 +2203,7 @@ exports[`check > passes when every rule has an active test and every marker name
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ",
   },
   {
@@ -1953,7 +2248,13 @@ exports[`check > passes when every rule has an active test and every marker name
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2001,6 +2302,7 @@ exports[`check > skips node_modules, dist, dot-directories and non-test files 1`
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2027,7 +2329,13 @@ exports[`check > skips node_modules, dist, dot-directories and non-test files 1`
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2042,7 +2350,8 @@ exports[`check collects structured warnings > reports lexical-fault with the fau
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2070,6 +2379,11 @@ exports[`check collects structured warnings > reports lexical-fault with the fau
       "message": "tests/test_broken.py:4:9: unterminated string; this file supplies no coverage",
       "path": "tests/test_broken.py",
       "line": 4
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2086,7 +2400,8 @@ exports[`check collects structured warnings > reports pytest-config-invalid for 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (0 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2113,6 +2428,11 @@ exports[`check collects structured warnings > reports pytest-config-invalid for 
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: line 3: expected ',' or ']' in array; Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2129,7 +2449,8 @@ exports[`check collects structured warnings > reports pytest-config-invalid for 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (0 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2156,6 +2477,11 @@ exports[`check collects structured warnings > reports pytest-config-invalid for 
       "code": "pytest-config-invalid",
       "message": "pytest.ini: addopts: unsupported -m expression \\"smoke and not slow\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pytest.ini"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2172,7 +2498,8 @@ exports[`check collects structured warnings > reports pytest-config-invalid for 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (0 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2199,6 +2526,11 @@ exports[`check collects structured warnings > reports pytest-config-invalid for 
       "code": "pytest-config-invalid",
       "message": "setup.cfg: line 2: unexpected continuation line; Python tests supply no coverage",
       "path": "setup.cfg"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2214,6 +2546,7 @@ exports[`check collects structured warnings > reports pytest-option-ignored for 
     "stderr": "⚠ pytest.ini: python_functions not evaluated; Python coverage may include tests pytest does not select
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2245,6 +2578,11 @@ exports[`check collects structured warnings > reports pytest-option-ignored for 
       "code": "pytest-option-ignored",
       "message": "pytest.ini: python_functions not evaluated; Python coverage may include tests pytest does not select",
       "path": "pytest.ini"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2260,6 +2598,7 @@ exports[`check collects structured warnings > reports skipif-runtime-condition w
     "stderr": "⚠ tests/test_maybe.py:4: test_a: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2292,6 +2631,11 @@ exports[`check collects structured warnings > reports skipif-runtime-condition w
       "message": "tests/test_maybe.py:4: test_a: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_maybe.py",
       "line": 4
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2341,6 +2685,7 @@ exports[`check collects structured warnings > returns an empty list when nothing
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2367,7 +2712,13 @@ exports[`check collects structured warnings > returns an empty list when nothing
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2381,6 +2732,7 @@ exports[`check collects structured warnings > returns an empty list when nothing
     "stderr": "⚠ test_a.py:3: test_a: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2413,6 +2765,11 @@ exports[`check collects structured warnings > returns an empty list when nothing
       "message": "test_a.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "test_a.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2427,6 +2784,7 @@ exports[`check is read-only and offline > [INV-05] never runs Python or installs
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2453,7 +2811,13 @@ exports[`check is read-only and offline > [INV-05] never runs Python or installs
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2466,6 +2830,7 @@ exports[`check is read-only and offline > [INV-05] never writes, moves or delete
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2501,7 +2866,13 @@ exports[`check is read-only and offline > [INV-05] never writes, moves or delete
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2515,7 +2886,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] backticks t
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2556,7 +2928,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] backticks t
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2570,7 +2948,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] backticks t
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2611,7 +2990,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] backticks t
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2625,7 +3010,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] backticks t
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2666,7 +3052,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] backticks t
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2679,6 +3071,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] does not re
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2705,7 +3098,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] does not re
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2718,6 +3117,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] does not re
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2744,7 +3144,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] does not re
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2757,6 +3163,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] does not re
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2783,7 +3190,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] does not re
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2798,7 +3211,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] fails close
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -2826,6 +3240,11 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] fails close
       "message": "ui.test.js:2:28: '>' in JSX text; this file supplies no coverage",
       "path": "ui.test.js",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2840,6 +3259,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2866,7 +3286,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2879,6 +3305,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2905,7 +3332,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2918,6 +3351,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2944,7 +3378,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2957,6 +3397,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -2983,7 +3424,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2996,6 +3443,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3022,7 +3470,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3035,6 +3489,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3061,7 +3516,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3074,6 +3535,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3100,7 +3562,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3113,6 +3581,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3139,7 +3608,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3152,6 +3627,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3178,7 +3654,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3191,6 +3673,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3217,7 +3700,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3230,6 +3719,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3256,7 +3746,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3269,6 +3765,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3295,7 +3792,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3308,6 +3811,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3334,7 +3838,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3347,6 +3857,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3373,7 +3884,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3386,6 +3903,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3412,7 +3930,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3425,6 +3949,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3451,7 +3976,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3464,6 +3995,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3490,7 +4022,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3503,6 +4041,7 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -3529,7 +4068,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] keeps cover
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3543,7 +4088,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] quotes that
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -3584,7 +4130,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] quotes that
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3598,7 +4150,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] quotes that
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -3639,7 +4192,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] quotes that
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3653,7 +4212,8 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] quotes that
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -3694,7 +4254,13 @@ exports[`check reads JSX in .js, .mjs and .cjs test files > [INV-07] quotes that
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3707,6 +4273,7 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ",
   },
   {
@@ -3742,7 +4309,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3755,6 +4328,7 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ",
   },
   {
@@ -3790,7 +4364,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3803,6 +4383,7 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ",
   },
   {
@@ -3838,7 +4419,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3851,6 +4438,7 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ",
   },
   {
@@ -3886,7 +4474,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3899,6 +4493,7 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ",
   },
   {
@@ -3934,7 +4529,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] a React Testing Libra
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3949,7 +4550,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -3977,6 +4579,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
       "message": "ui.test.tsx:1:40: unterminated string; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -3993,7 +4600,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4021,6 +4629,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
       "message": "ui.test.js:1:40: unterminated string; this file supplies no coverage",
       "path": "ui.test.js",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4037,7 +4650,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4065,6 +4679,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
       "message": "ui.test.tsx:1:46: unterminated string; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4081,7 +4700,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4109,6 +4729,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] still faults on a quo
       "message": "ui.test.js:1:46: unterminated string; this file supplies no coverage",
       "path": "ui.test.js",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4125,7 +4750,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4171,7 +4797,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4186,7 +4818,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4232,7 +4865,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4247,7 +4886,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4293,7 +4933,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4308,7 +4954,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4354,7 +5001,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4369,7 +5022,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4415,7 +5069,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 multi-line ap
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4430,7 +5090,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4476,7 +5137,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4491,7 +5158,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4537,7 +5205,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4552,7 +5226,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4598,7 +5273,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4613,7 +5294,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4659,7 +5341,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4674,7 +5362,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4720,7 +5409,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #76 single-line a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -4736,7 +5431,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4769,6 +5465,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
       "message": "ui.test.cjs:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.cjs",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4786,7 +5487,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4819,6 +5521,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
       "message": "ui.test.js:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.js",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4836,7 +5543,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4869,6 +5577,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
       "message": "ui.test.jsx:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.jsx",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4886,7 +5599,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4919,6 +5633,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
       "message": "ui.test.mjs:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.mjs",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4936,7 +5655,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -4969,6 +5689,11 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 <Text value=x
       "message": "ui.test.tsx:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -4984,7 +5709,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5025,7 +5751,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5039,7 +5771,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5080,7 +5813,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5094,7 +5833,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5135,7 +5875,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5149,7 +5895,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5190,7 +5937,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5204,7 +5957,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5245,7 +5999,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 backticks acr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5259,7 +6019,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5300,7 +6061,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5314,7 +6081,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5355,7 +6123,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5369,7 +6143,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5410,7 +6185,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5424,7 +6205,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5465,7 +6247,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5479,7 +6267,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5520,7 +6309,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5534,7 +6329,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5575,7 +6371,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5589,7 +6391,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5630,7 +6433,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5644,7 +6453,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5685,7 +6495,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5699,7 +6515,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5740,7 +6557,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5754,7 +6577,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5795,7 +6619,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #81 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5809,7 +6639,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5850,7 +6681,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5864,7 +6701,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5905,7 +6743,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5919,7 +6763,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -5960,7 +6805,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -5974,7 +6825,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6015,7 +6867,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6029,7 +6887,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6070,7 +6929,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 double quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6084,7 +6949,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6125,7 +6991,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6139,7 +7011,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6180,7 +7053,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6194,7 +7073,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6235,7 +7115,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6249,7 +7135,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6290,7 +7177,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6304,7 +7197,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6345,7 +7239,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the #83 paired quotes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6359,7 +7259,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6400,7 +7301,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6414,7 +7321,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6455,7 +7363,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6469,7 +7383,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6510,7 +7425,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6524,7 +7445,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6565,7 +7487,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6579,7 +7507,8 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6620,7 +7549,13 @@ exports[`check reads quotes in JSX text as text > [INV-07] the PR #80 JSX withou
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6633,6 +7568,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6659,7 +7595,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6672,6 +7614,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6698,7 +7641,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6711,6 +7660,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6737,7 +7687,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6750,6 +7706,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6776,7 +7733,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6789,6 +7752,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6815,7 +7779,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6828,6 +7798,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6854,7 +7825,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6867,6 +7844,7 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -6893,7 +7871,13 @@ exports[`check with a JS lexical fault > [INV-07] raises no lexical fault and ke
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6907,7 +7891,8 @@ exports[`check with a JS lexical fault > [INV-07] reads JSX closing tags without
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -6948,7 +7933,13 @@ exports[`check with a JS lexical fault > [INV-07] reads JSX closing tags without
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -6963,7 +7954,8 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7009,7 +8001,13 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7024,7 +8022,8 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7070,7 +8069,13 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7085,7 +8090,8 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7131,7 +8137,13 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7146,7 +8158,8 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7192,7 +8205,13 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7207,7 +8226,8 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7253,7 +8273,13 @@ exports[`check with a JS lexical fault > [INV-07] reads a JSX file whose text ho
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7268,7 +8294,8 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7314,7 +8341,13 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7329,7 +8362,8 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7375,7 +8409,13 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7390,7 +8430,8 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7436,7 +8477,13 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7451,7 +8498,8 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7497,7 +8545,13 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7512,7 +8566,8 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7558,7 +8613,13 @@ exports[`check with a JS lexical fault > [INV-07] reads the single-line variant 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -7574,7 +8635,8 @@ exports[`check with a JS lexical fault > [INV-07] still reports unknown markers 
   INV-01  no active test
   a.test.ts:2  marker [INV-77] names no rule in the registry: "[INV-77] stale"
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7610,6 +8672,11 @@ exports[`check with a JS lexical fault > [INV-07] still reports unknown markers 
       "message": "a.test.ts:3:11: unterminated string; this file supplies no coverage",
       "path": "a.test.ts",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7627,7 +8694,8 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7660,6 +8728,11 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
       "message": "ui.test.cts:3:18: unterminated string; this file supplies no coverage",
       "path": "ui.test.cts",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7677,7 +8750,8 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7710,6 +8784,11 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
       "message": "ui.test.mts:3:18: unterminated string; this file supplies no coverage",
       "path": "ui.test.mts",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7727,7 +8806,8 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7760,6 +8840,11 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
       "message": "ui.test.ts:3:18: unterminated string; this file supplies no coverage",
       "path": "ui.test.ts",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7777,7 +8862,8 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7810,6 +8896,11 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
       "message": "ui.test.cts:1:80: unterminated string; this file supplies no coverage",
       "path": "ui.test.cts",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7827,7 +8918,8 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7860,6 +8952,11 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
       "message": "ui.test.mts:1:80: unterminated string; this file supplies no coverage",
       "path": "ui.test.mts",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7877,7 +8974,8 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7910,6 +9008,11 @@ exports[`check with a JS lexical fault > [INV-07] still withholds coverage from 
       "message": "ui.test.ts:1:80: unterminated string; this file supplies no coverage",
       "path": "ui.test.ts",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -7929,7 +9032,8 @@ exports[`check with a JS lexical fault > [INV-07] withholds coverage from a test
 ✖ <fixture>/invariants.yaml: 1 problem(s) (5 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -7985,6 +9089,11 @@ exports[`check with a JS lexical fault > [INV-07] withholds coverage from a test
       "message": "test/d_closer.test.ts:2:1: unmatched '}'; this file supplies no coverage",
       "path": "test/d_closer.test.ts",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8004,7 +9113,8 @@ exports[`check with markers only: characterization > [INV-07] pins untested rule
   INV-05  no active test
   test/a.test.ts:7  marker [INV-09] names no rule in the registry: "[INV-09] names no rule"
 ",
-    "stdout": "",
+    "stdout": "ℹ 5 of 5 rules are not approved yet (proposed 5, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8087,6 +9197,11 @@ exports[`check with markers only: characterization > [INV-07] pins untested rule
       "message": "test/broken.test.ts:2:11: unterminated template literal; this file supplies no coverage",
       "path": "test/broken.test.ts",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "5 of 5 rules are not approved yet (proposed 5, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8106,7 +9221,8 @@ exports[`check with markers only: characterization > [INV-08] pins the exit code
   INV-05  no active test
   test/a.test.ts:7  marker [INV-09] names no rule in the registry: "[INV-09] names no rule"
 ",
-    "stdout": "",
+    "stdout": "ℹ 5 of 5 rules are not approved yet (proposed 5, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8189,6 +9305,11 @@ exports[`check with markers only: characterization > [INV-08] pins the exit code
       "message": "test/broken.test.ts:2:11: unterminated template literal; this file supplies no coverage",
       "path": "test/broken.test.ts",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "5 of 5 rules are not approved yet (proposed 5, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8203,6 +9324,7 @@ exports[`check with markers only: characterization > [INV-08] pins the exit code
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -8229,7 +9351,13 @@ exports[`check with markers only: characterization > [INV-08] pins the exit code
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -8242,6 +9370,7 @@ exports[`check with pytest > [INV-07] a marker on a pytest test class covers eve
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -8277,7 +9406,13 @@ exports[`check with pytest > [INV-07] a marker on a pytest test class covers eve
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -8293,7 +9428,8 @@ exports[`check with pytest > [INV-07] combines vitest and pytest markers in one 
   api/tests/test_orders.py:4  marker [INV-08] names no rule in the registry: "test_stale"
   web/orders.test.ts:1  marker [INV-09] names no rule in the registry: "[INV-09] stale"
 ",
-    "stdout": "",
+    "stdout": "ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8349,7 +9485,13 @@ exports[`check with pytest > [INV-07] combines vitest and pytest markers in one 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 3 rules are not approved yet (proposed 3, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -8363,7 +9505,8 @@ exports[`check with pytest > [INV-07] credits methods in Test-prefixed classes a
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-03  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8404,7 +9547,13 @@ exports[`check with pytest > [INV-07] credits methods in Test-prefixed classes a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 3 rules are not approved yet (proposed 3, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -8423,7 +9572,8 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
   INV-06  no active test
   INV-07  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8508,6 +9658,11 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
       "message": "tests/test_maybe.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_maybe.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8528,7 +9683,8 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
   INV-06  no active test
   INV-07  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8613,6 +9769,11 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
       "message": "tests/test_maybe.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_maybe.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8633,7 +9794,8 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
   INV-06  no active test
   INV-07  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8718,6 +9880,11 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
       "message": "tests/test_maybe.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_maybe.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8738,7 +9905,8 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
   INV-06  no active test
   INV-07  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8823,6 +9991,11 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
       "message": "tests/test_maybe.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_maybe.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8843,7 +10016,8 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
   INV-06  no active test
   INV-07  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -8928,6 +10102,11 @@ exports[`check with pytest > [INV-07] credits pytest tests selected by static co
       "message": "tests/test_maybe.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_maybe.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -8946,7 +10125,8 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
   INV-03  no active test
   INV-04  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 6 of 6 rules are not approved yet (proposed 6, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9002,7 +10182,13 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "6 of 6 rules are not approved yet (proposed 6, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9019,7 +10205,8 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
   INV-03  no active test
   INV-04  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 6 of 6 rules are not approved yet (proposed 6, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9075,7 +10262,13 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "6 of 6 rules are not approved yet (proposed 6, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9093,7 +10286,8 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
   INV-04  no active test
   INV-06  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 6 of 6 rules are not approved yet (proposed 6, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9145,7 +10339,13 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "6 of 6 rules are not approved yet (proposed 6, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9162,7 +10362,8 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
   INV-03  no active test
   INV-04  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 6 of 6 rules are not approved yet (proposed 6, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9218,7 +10419,13 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "6 of 6 rules are not approved yet (proposed 6, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9236,7 +10443,8 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
   INV-04  no active test
   INV-06  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 6 of 6 rules are not approved yet (proposed 6, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9288,7 +10496,13 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "6 of 6 rules are not approved yet (proposed 6, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9305,7 +10519,8 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
   INV-03  no active test
   INV-04  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 6 of 6 rules are not approved yet (proposed 6, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9361,7 +10576,13 @@ exports[`check with pytest > [INV-07] deselects every mark in a conjunction of \
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "6 of 6 rules are not approved yet (proposed 6, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9375,7 +10596,8 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through .pyt
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9407,7 +10629,13 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through .pyt
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9421,7 +10649,8 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through .pyt
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9453,7 +10682,13 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through .pyt
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9467,7 +10702,8 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pypr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9499,7 +10735,13 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pypr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9513,7 +10755,8 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pypr
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9545,7 +10788,13 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pypr
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9560,7 +10809,8 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pyte
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9597,6 +10847,11 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pyte
       "code": "pytest-option-ignored",
       "message": "pytest.ini: addopts -k not evaluated; Python coverage may include tests pytest does not select",
       "path": "pytest.ini"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -9612,7 +10867,8 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pyte
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9644,7 +10900,13 @@ exports[`check with pytest > [INV-07] deselects marked pytest tests through pyte
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9658,7 +10920,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9690,7 +10953,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9704,7 +10973,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9736,7 +11006,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9750,7 +11026,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9782,7 +11059,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9796,7 +11079,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9828,7 +11112,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9842,7 +11132,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9874,7 +11165,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9888,7 +11185,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9920,7 +11218,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9934,7 +11238,8 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -9966,7 +11271,13 @@ exports[`check with pytest > [INV-07] does not count a pytest test that is also 
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -9984,7 +11295,8 @@ exports[`check with pytest > [INV-07] does not count tests in a module skipped a
   INV-04  no active test
   INV-05  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 5 of 5 rules are not approved yet (proposed 5, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10045,7 +11357,13 @@ exports[`check with pytest > [INV-07] does not count tests in a module skipped a
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "5 of 5 rules are not approved yet (proposed 5, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -10058,6 +11376,7 @@ exports[`check with pytest > [INV-07] links a pytest test function marked invari
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -10084,7 +11403,13 @@ exports[`check with pytest > [INV-07] links a pytest test function marked invari
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -10100,7 +11425,8 @@ exports[`check with pytest > [INV-07] reports the file and line of a pytest mark
   tests/test_a.py:6  marker [INV-2] names no rule in the registry: "TestX::test_stale"
   tests/test_a.py:9  marker [INV-09] names no rule in the registry: "make_order"
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10148,7 +11474,13 @@ exports[`check with pytest > [INV-07] reports the file and line of a pytest mark
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -10161,6 +11493,7 @@ exports[`check with pytest > [INV-07] several ids in one pytest marker, and seve
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 3 rule(s), each with an active test (1 test file(s))
+ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)
 ",
   },
   {
@@ -10205,7 +11538,13 @@ exports[`check with pytest > [INV-07] several ids in one pytest marker, and seve
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 3 rules are not approved yet (proposed 3, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -10218,6 +11557,7 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -10244,7 +11584,13 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -10259,7 +11605,8 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10296,6 +11643,11 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
       "code": "pytest-config-invalid",
       "message": "pytest.ini: addopts: unsupported -m expression \\"smoke and not slow\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pytest.ini"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10312,7 +11664,8 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10349,6 +11702,11 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
       "code": "pytest-config-invalid",
       "message": "pytest.ini: unterminated quote in \\"-m \\"not slow\\"; Python tests supply no coverage",
       "path": "pytest.ini"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10365,7 +11723,8 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10402,6 +11761,11 @@ exports[`check with pytest > [INV-07] uses only the first applicable configurati
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: line 3: expected ',' or ']' in array; Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10417,6 +11781,7 @@ exports[`check with pytest > [INV-07] warns about pytest settings check does not
     "stderr": "⚠ pytest.ini: python_functions, addopts --ignore, addopts -k not evaluated; Python coverage may include tests pytest does not select
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -10448,6 +11813,11 @@ exports[`check with pytest > [INV-07] warns about pytest settings check does not
       "code": "pytest-option-ignored",
       "message": "pytest.ini: python_functions, addopts --ignore, addopts -k not evaluated; Python coverage may include tests pytest does not select",
       "path": "pytest.ini"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10464,7 +11834,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10501,6 +11872,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not integration and\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10517,7 +11893,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10554,6 +11931,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not and\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10570,7 +11952,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10607,6 +11990,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not integration(phase=1)\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10623,7 +12011,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10660,6 +12049,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not e2e-slow\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10676,7 +12070,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10713,6 +12108,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"integration\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10729,7 +12129,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10766,6 +12167,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"smoke and not e2e\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10782,7 +12188,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10819,6 +12226,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10835,7 +12247,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10872,6 +12285,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not integration & not e2e\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10888,7 +12306,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10925,6 +12344,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not not integration\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10941,7 +12365,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -10978,6 +12403,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not (integration and e2e)\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -10994,7 +12424,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11031,6 +12462,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not integration or not e2e\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11047,7 +12483,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11084,6 +12521,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"not integration and (not e2e or not slow)\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11100,7 +12542,8 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11137,6 +12580,11 @@ exports[`check with pytest > [INV-07] withholds Python coverage for an -m expres
       "code": "pytest-config-invalid",
       "message": "pyproject.toml: addopts: unsupported -m expression \\"(not integration and not e2e\\" (only \\"not NAME\\" terms joined by \\"and\\" are supported); Python tests supply no coverage",
       "path": "pyproject.toml"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11155,7 +12603,8 @@ exports[`check with pytest > [INV-07] withholds file coverage and reports the fi
   INV-01  no active test
   tests/test_broken.py:4  marker [INV-77] names no rule in the registry: "test_stale"
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11207,6 +12656,11 @@ exports[`check with pytest > [INV-07] withholds file coverage and reports the fi
       "message": "tests/test_unclosed.py:3:8: '(' was never closed; this file supplies no coverage",
       "path": "tests/test_unclosed.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11222,7 +12676,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] backt
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11263,7 +12718,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] backt
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11278,7 +12739,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11306,6 +12768,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
       "message": "ui.test.tsx:1:38: '}' in JSX text; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11322,7 +12789,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11350,6 +12818,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
       "message": "ui.test.tsx:1:41: JSX closing tag </b> does not match <p>; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11366,7 +12839,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11394,6 +12868,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
       "message": "ui.test.tsx:1:38: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11410,7 +12889,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -11438,6 +12918,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] fails
       "message": "ui.test.tsx:1:44: '}' in JSX text; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -11452,6 +12937,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11478,7 +12964,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11491,6 +12983,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11517,7 +13010,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11530,6 +13029,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11556,7 +13056,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11569,6 +13075,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11595,7 +13102,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11608,6 +13121,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11634,7 +13148,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11647,6 +13167,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11673,7 +13194,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11686,6 +13213,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11712,7 +13240,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11725,6 +13259,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11751,7 +13286,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11764,6 +13305,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11790,7 +13332,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11803,6 +13351,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11829,7 +13378,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11842,6 +13397,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11868,7 +13424,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11881,6 +13443,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11907,7 +13470,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11920,6 +13489,7 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -11946,7 +13516,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] raise
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -11960,7 +13536,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] reads
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12001,7 +13578,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] reads
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12015,7 +13598,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] reads
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12056,7 +13640,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] reads
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12072,7 +13662,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the <
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12105,6 +13696,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the <
       "message": "ui.test.tsx:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.tsx",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -12122,7 +13718,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the <
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12155,6 +13752,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the <
       "message": "ui.test.js:2:22: malformed JSX attribute; this file supplies no coverage",
       "path": "ui.test.js",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -12172,7 +13774,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the m
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12205,6 +13808,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the m
       "message": "ui.test.ts:2:16: quote directly after \\"don\\"; this file supplies no coverage",
       "path": "ui.test.ts",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -12220,7 +13828,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the m
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12261,7 +13870,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the m
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12275,7 +13890,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12316,7 +13932,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12330,7 +13952,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12371,7 +13994,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12385,7 +14014,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12426,7 +14056,13 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12442,7 +14078,8 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12475,6 +14112,11 @@ exports[`check with quotes that pair up in JSX text (issue #81) > [INV-07] the s
       "message": "ui.test.ts:1:45: quote directly after \\"don\\"; this file supplies no coverage",
       "path": "ui.test.ts",
       "line": 1
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -12491,7 +14133,8 @@ exports[`check with registry links > [INV-07] a link into a file with a lexical 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12519,6 +14162,11 @@ exports[`check with registry links > [INV-07] a link into a file with a lexical 
       "message": "test/broken.test.ts:2:11: unterminated template literal; this file supplies no coverage",
       "path": "test/broken.test.ts",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -12534,7 +14182,8 @@ exports[`check with registry links > [INV-07] a link problem fails check even wh
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  linked test not found: test/orders.test.ts::gone  [/rules/0/tests/1]
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12567,7 +14216,13 @@ exports[`check with registry links > [INV-07] a link problem fails check even wh
       "test": "test/orders.test.ts::gone"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12580,6 +14235,7 @@ exports[`check with registry links > [INV-07] a renamed vitest test breaks its r
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -12606,7 +14262,13 @@ exports[`check with registry links > [INV-07] a renamed vitest test breaks its r
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12621,7 +14283,8 @@ exports[`check with registry links > [INV-07] a renamed vitest test breaks its r
   INV-01  no active test
   INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12650,7 +14313,13 @@ exports[`check with registry links > [INV-07] a renamed vitest test breaks its r
       "test": "test/a.test.ts::orders > ship after payment"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12666,7 +14335,8 @@ exports[`check with registry links > [INV-07] a skipped or deselected linked tes
   INV-02  no active test (1 skipped or todo)
   INV-03  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12726,7 +14396,13 @@ exports[`check with registry links > [INV-07] a skipped or deselected linked tes
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 3 rules are not approved yet (proposed 3, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12741,7 +14417,8 @@ exports[`check with registry links > [INV-07] a test linked by a marker and by t
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12796,7 +14473,13 @@ exports[`check with registry links > [INV-07] a test linked by a marker and by t
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12809,6 +14492,7 @@ exports[`check with registry links > [INV-07] counts an active registry-linked v
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 4 rule(s), each with an active test (2 test file(s))
+ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)
 ",
   },
   {
@@ -12880,7 +14564,13 @@ exports[`check with registry links > [INV-07] counts an active registry-linked v
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12897,7 +14587,8 @@ exports[`check with registry links > [INV-07] matches after Unicode NFC only: no
   INV-02  linked test not found: test/a.test.ts::café  pays  [/rules/1/tests/1]
   INV-02  linked test not found: test/a.test.ts::café  [/rules/1/tests/2]
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12948,7 +14639,13 @@ exports[`check with registry links > [INV-07] matches after Unicode NFC only: no
       "test": "test/a.test.ts::café"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -12963,7 +14660,8 @@ exports[`check with registry links > [INV-07] reports link-ambiguous when two sc
   INV-01  no active test
   INV-01  linked test is ambiguous (matches 2 tests): test/orders.test.ts::twice  [/rules/0/tests/0]
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -12992,7 +14690,13 @@ exports[`check with registry links > [INV-07] reports link-ambiguous when two sc
       "test": "test/orders.test.ts::twice"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -13014,7 +14718,8 @@ exports[`check with registry links > [INV-07] reports link-not-found for a missi
   INV-01  linked test not found: test/orders.test.ts::each 1 > case  [/rules/0/tests/6]
   INV-01  linked test not found: tests/test_missing.py::test_x  [/rules/0/tests/7]
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13095,7 +14800,13 @@ exports[`check with registry links > [INV-07] reports link-not-found for a missi
       "test": "tests/test_missing.py::test_x"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -13111,7 +14822,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13143,6 +14855,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test tests/test_registry.py::test_plain is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "tests/test_registry.py"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13159,7 +14876,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13186,6 +14904,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test .hidden/a.test.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": ".hidden/a.test.ts"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13202,7 +14925,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13229,6 +14953,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test other/test_o.py::test_x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "other/test_o.py"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13245,7 +14974,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13272,6 +15002,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "src/orders.ts"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13288,7 +15023,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13315,6 +15051,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test tests/check_x.py::test_x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "tests/check_x.py"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13331,7 +15072,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13358,6 +15100,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test venv/lib/test_v.py::test_x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "venv/lib/test_v.py"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13374,7 +15121,8 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13401,6 +15149,11 @@ exports[`check with registry links > [INV-07] warns link-outside-test-set, with 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test node_modules/p/a.test.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "node_modules/p/a.test.ts"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13416,6 +15169,7 @@ exports[`check with registry links > [INV-07] warns skipif-runtime-condition onc
     "stderr": "⚠ tests/test_registry.py:23: test_posix: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -13448,6 +15202,11 @@ exports[`check with registry links > [INV-07] warns skipif-runtime-condition onc
       "message": "tests/test_registry.py:23: test_posix: coverage depends on a runtime condition (skipif)",
       "path": "tests/test_registry.py",
       "line": 23
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -13500,7 +15259,8 @@ exports[`check with registry links: escaped titles > [INV-07] a vitest title hol
   INV-01  linked test not found: a.test.ts::café x  [/rules/0/tests/1]
   INV-01  linked test not found: a.test.ts::line n  [/rules/0/tests/2]
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -13553,7 +15313,13 @@ exports[`check with registry links: escaped titles > [INV-07] a vitest title hol
       "test": "a.test.ts::line n"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },

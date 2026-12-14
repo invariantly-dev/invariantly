@@ -22,6 +22,12 @@ npx @invariantly/cli validate path/to/invariants.yaml --json
 
 Exit codes: `0` valid, `1` invalid registry, `2` usage or file error.
 
+**A draft given as the registry.** `validate` and `check` recognise a draft by its text alone (the file name does not matter), and change neither the exit code nor `--json`:
+
+- A link draft from `invariantly link` (a top-level `links` or `no_test_found` key, or the link draft header `# Draft test links written by \`invariantly link\`` as first line) is still invalid (exit `1`, the same problems). After the problems, stderr adds: `This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.`
+- A file whose first line is still the propose draft header (`# Draft registry written by \`invariantly propose\``) is a valid registry. After the result, the human output adds: `This file still starts with the propose draft header: review each rule's status, then delete the header lines.` (on stdout, or on stderr with the problems when `check` fails).
+- A registry written by `invariantly init` (its own header) gets neither sentence.
+
 ## Check that every rule has a test: `check`
 
 ```bash
@@ -39,6 +45,8 @@ Instead of a marker, a rule can name its tests in `invariants.yaml`, in an optio
 `check` only reads files as text: it never runs or imports your tests, writes no file and makes no network or AI call, so it is safe in CI.
 
 A test file the scanner cannot read, such as one with an unterminated string or unbalanced brackets, gives a `lexical-fault` warning and supplies no coverage.
+
+**Rules not approved yet.** When at least one rule is not `approved`, the human output adds one line on stdout after the result: `ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)`. A rule without `status` counts as `proposed`, the documented default. The line goes away once every rule is `approved`; it never changes the exit code. With `--json` the same count is a `warnings[]` entry with code `rules-not-approved`, the same message and `path` set to the registry file name (no `line`). It is reported only for a valid registry, and it is not printed as a `⚠` warning on stderr.
 
 A passing `check` means every rule has an active marked or linked test, not that the test would catch a violation of the rule; verifying linked tests against planted violations is planned (see [Roadmap](../README.md#roadmap)).
 
@@ -272,7 +280,7 @@ invariantly apply [draft]
   Next: npx @invariantly/cli check
   ```
 
-  Statements are cut at 100 characters, reasons are shown in full, both with control characters removed. When `apply` creates the registry, the first line reads `✔ invariants.yaml created: added …`. Warnings go to stderr as `⚠ …`. On failure stdout is empty and the reason goes to stderr.
+  Statements are cut at 100 characters, reasons are shown in full, both with control characters removed. The first line names only what was added: `added 2 rules`, `added 3 links`, or both. When `apply` creates the registry, the first line reads `✔ invariants.yaml created: added …`. Warnings go to stderr as `⚠ …`. On failure stdout is empty and the reason goes to stderr.
 - **Platforms.** Works on native Windows (it needs no `claude`). In CI (`CI` set to anything but empty, `false` or `0`) it exits `2` before reading anything: `apply` exists for a person who has just reviewed a draft, and a committed draft merged by automation would skip that review.
 
 Exit codes (rule INV-25): `0` `invariants.yaml` was written (created or replaced), also when a draft was kept or a formatting warning was printed; `1` the draft is not a recognised draft, or at least one item failed a check (nothing written, the draft kept); `2` usage error, `CI` set, not in a git work tree, no draft found, a draft missing, unreadable, not UTF-8 text or over 4 MiB, a draft that is the registry, `invariants.yaml` unreadable, invalid or not a regular file, a links draft with no registry, the test files unreadable, a leftover temporary file, `invariants.yaml` or the draft changed while `apply` ran, or writing or renaming failed (nothing written).

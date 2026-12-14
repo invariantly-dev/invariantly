@@ -578,6 +578,7 @@ describe("execution of a literal test next to a template that renders its title 
     expect(result.warnings.map(({ code, message }) => ({ code, message }))).toEqual([
       { code: "report-entry-ambiguous", message },
       { code: "report-test-unmatchable", message: `INV-01: linked test cannot be matched to report entries: ${FILE}::refund 1` },
+      { code: "rules-not-approved", message: "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)" },
     ]);
   });
 
@@ -588,7 +589,7 @@ describe("execution of a literal test next to a template that renders its title 
     expect(result.ruleFacts).toMatchObject([{ executed: "no" }]);
     expect(result.notExecuted).toEqual([{ id: "INV-01", path: "/rules/0" }]);
     expect(result.ok).toBe(false);
-    expect(result.warnings.map(({ code }) => code)).toEqual([]);
+    expect(result.warnings.map(({ code }) => code)).toEqual(["rules-not-approved"]);
   });
 });
 

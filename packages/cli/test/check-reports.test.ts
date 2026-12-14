@@ -245,7 +245,7 @@ describe("check --report on the built CLI", () => {
     ] }] }));
     const human = cli(root, "--report", "run.json");
     expect(human.status, human.stderr).toBe(0);
-    expect(human.stdout).toMatch(/^Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report .*\n2 linked tests could not be matched to a report entry\n$/m);
+    expect(human.stdout).toMatch(/^Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report .*\n2 linked tests could not be matched to a report entry\nℹ 2 of 2 rules are not approved yet \(proposed 2, to-confirm 0\)\n$/m);
     const plain = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
     writeFileSync(join(plain.root, "run.json"), JSON.stringify({ testResults: [{ name: "a.test.ts", assertionResults: [
       { ancestorTitles: [], title: "[INV-101] counts", status: "passed" },
@@ -266,7 +266,7 @@ describe("check --report on the built CLI", () => {
     expect(withReport.status).toBe(0);
     expect(JSON.parse(withReport.stdout)).toMatchObject({
       ok: true, reports: [{ path: "empty.json", entries: 0 }],
-      ruleFacts: [{ executed: "unknown" }], warnings: [{ code: "report-empty" }],
+      ruleFacts: [{ executed: "unknown" }], warnings: [{ code: "report-empty" }, { code: "rules-not-approved" }],
     });
   });
 
@@ -330,6 +330,7 @@ it("[INV-05] [INV-06] [INV-23] reads only the named report, registry, test files
   expect(run.status, run.stderr).toBe(0);
   expect(JSON.parse(run.stdout).warnings).toMatchObject([
     { code: "report-entries-unmatched", message: expect.stringContaining("6 unmatched") },
+    { code: "rules-not-approved" },
   ]);
   const trace = readFileSync(fsTrace, "utf8").trim().split("\n").map((line) => JSON.parse(line) as {
     kind: string; path: string; flags?: number;

@@ -134,8 +134,9 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
   return { summary: `${lines.join("\n")}\n${footer}`, log: log.join("\n"), exit };
 }
 
-/** Warning codes about linked tests' results, also shown as notes in the Execution section. */
+/** The warning code shown as one visible line under the heading instead of in the collapsed list. */
 const NOTICE_CODE = "rules-not-approved";
+/** Warning codes about linked tests' results, also shown as notes in the Execution section. */
 const NOTE_CODES = new Set(["report-test-failed", "report-test-conflict"]);
 const STATES = { absent: "absent from reports", skipped: "skipped in reports" };
 

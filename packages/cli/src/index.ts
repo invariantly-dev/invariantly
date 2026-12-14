@@ -229,11 +229,12 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // Loaded here, not at startup, so `doctor` opens no file outside the package (INV-11).
-  const [{ BaseRefError, compareWithBase }, { checkFile, checkRegistryText, UnmappedReportError }, { GitError }, { validateFile }] = await Promise.all([
+  const [{ BaseRefError, compareWithBase }, { checkRegistryText, RULES_NOT_APPROVED, UnmappedReportError }, { GitError }, { validateText }, { draftKind, LINK_DRAFT_NOTE, PROPOSE_DRAFT_NOTE }] = await Promise.all([
     import("./base.js"),
     import("./check.js"),
     import("./git.js"),
     import("./validate.js"),
+    import("./draft-note.js"),
   ]);
 
   const ref = values.base;
@@ -244,12 +245,14 @@ async function main(argv: string[]): Promise<number> {
 
   let comparison: BaseComparison | undefined;
   let result: Result | CheckResult;
+  // The registry text, read once: what is validated and checked is also what the draft note looks at.
+  let text: string;
   try {
     // Preserve the legacy comparison order. With reports, validate report input before
     // comparison and send no output until all inputs have been accepted.
     if (ref !== undefined && !reportPaths.length) comparison = await compareWithBase(file, schema, ref);
+    text = await readFile(file, "utf8");
     if (reportPaths.length) {
-      const text = await readFile(file, "utf8");
       const { readReport, ReportError } = await import("./report.js");
       const seen = new Set<string>();
       const reports = [];
@@ -267,12 +270,12 @@ async function main(argv: string[]): Promise<number> {
       }
       const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots } })).result;
       if (ref !== undefined) comparison = await compareWithBase(file, schema, ref);
-      if (!values.json) for (const warning of checked.warnings) console.error(`⚠ ${warning.message}`);
+      if (!values.json) for (const warning of checked.warnings) if (warning.code !== RULES_NOT_APPROVED) console.error(`⚠ ${warning.message}`);
       result = checked;
     } else {
       result = command === "check"
-        ? await checkFile(file, schema, values.json ? {} : { warn: (message) => console.error(`⚠ ${message}`) })
-        : await validateFile(file, schema);
+        ? (await checkRegistryText(text, file, schema, values.json ? {} : { warn: (message) => console.error(`⚠ ${message}`) })).result
+        : validateText(text, schema, file);
     }
   } catch (error) {
     if (error instanceof BaseRefError || error instanceof GitError || error instanceof UnmappedReportError) {
@@ -301,6 +304,15 @@ async function main(argv: string[]): Promise<number> {
     console.log(`✔ ${file}: ${result.ruleCount} rule(s), format v0 valid`);
   }
   if (!values.json && command === "check") printExecutionSummary(result as CheckResult);
+  if (!values.json) {
+    // After the result: the count of rules not approved yet (check only), then a note when the file is a draft.
+    const unapproved = command === "check" ? (result as CheckResult).warnings.find((w) => w.code === RULES_NOT_APPROVED) : undefined;
+    if (unapproved) console.log(`ℹ ${unapproved.message}`);
+    const kind = draftKind(text);
+    const registryValid = result.problems.length === 0;
+    if (kind === "link" && !registryValid) console.error(LINK_DRAFT_NOTE);
+    if (kind === "propose" && registryValid) (result.ok ? console.log : console.error)(PROPOSE_DRAFT_NOTE);
+  }
   if (comparison && !values.json) printContractChange(comparison);
   // A contract change is advisory: the exit code follows the coverage result only (OD-01).
   return result.ok ? 0 : 1;

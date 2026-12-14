@@ -333,7 +333,7 @@ describe("check --base on the CLI", () => {
     const root = fixture(baseFiles, { "src/app.ts": "2" });
     expect(run(root, "check", "invariants.yaml", "--base", "main").stdout).toContain("✔ no contract change since main");
     const doc = JSON.parse(run(root, "check", "invariants.yaml", "--base", "main", "--json").stdout);
-    expect(doc).toMatchObject({ schemaVersion: 1, ok: true, contractChange: { changed: false, reasons: [] }, warnings: [] });
+    expect(doc).toMatchObject({ schemaVersion: 1, ok: true, contractChange: { changed: false, reasons: [] }, warnings: [{ code: "rules-not-approved", message: "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)", path: "invariants.yaml" }] });
     expect(Object.keys(doc).slice(-2)).toEqual(["contractChange", "warnings"]);
   });
 
@@ -414,6 +414,7 @@ describe("check --base with markers only: characterization", () => {
     const human = run("check", "invariants.yaml", "--base", "main");
     expect(human.status).toBe(1);
     expect(human.stdout.split("\n")).toEqual([
+      "ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
       "⚑ contract-change since main: 6 reason(s)",
       "  contract-path   invariants.yaml  matches invariants.yaml",
       "  contract-path   src/core/x.ts  matches src/core/**",

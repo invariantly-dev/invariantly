@@ -7,7 +7,8 @@ exports[`check --base on the CLI > [INV-05] check --base changes no file, ref or
     "stderr": "✖ invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "⚑ contract-change since main: 2 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 2 reason(s)
   contract-path  src/core/x.ts  matches src/core/**
   skip-added     test/a.test.ts  INV-01
 ",
@@ -65,7 +66,13 @@ exports[`check --base on the CLI > [INV-05] check --base changes no file, ref or
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -319,6 +326,7 @@ exports[`check --base on the CLI > [INV-09] a contract change is advisory: exit 
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   contract-path  src/core/x.ts  matches src/core/**
 ",
@@ -365,7 +373,13 @@ exports[`check --base on the CLI > [INV-09] a contract change is advisory: exit 
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -378,6 +392,7 @@ exports[`check --base on the CLI > [INV-09] says so when there is no contract ch
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -418,7 +433,13 @@ exports[`check --base on the CLI > [INV-09] says so when there is no contract ch
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -431,6 +452,7 @@ exports[`check --base on the CLI > [INV-09] says so when there is no contract ch
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -471,7 +493,13 @@ exports[`check --base on the CLI > [INV-09] says so when there is no contract ch
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -484,6 +512,7 @@ exports[`check --base on the CLI > names the matched glob only on contract-path 
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 2 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   registry       invariants.yaml
@@ -535,7 +564,13 @@ exports[`check --base on the CLI > names the matched glob only on contract-path 
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -551,7 +586,8 @@ exports[`check --base with markers only: characterization > [INV-09] pins every 
   INV-02  no active test
   INV-04  no active test
 ",
-    "stdout": "⚑ contract-change since main: 6 reason(s)
+    "stdout": "ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)
+⚑ contract-change since main: 6 reason(s)
   contract-path   invariants.yaml  matches invariants.yaml
   contract-path   src/core/x.ts  matches src/core/**
   registry        invariants.yaml  INV-01
@@ -642,7 +678,13 @@ exports[`check --base with markers only: characterization > [INV-09] pins every 
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -658,7 +700,8 @@ exports[`check --base with markers only: characterization > [INV-09] pins the hu
   INV-02  no active test
   INV-04  no active test
 ",
-    "stdout": "⚑ contract-change since main: 6 reason(s)
+    "stdout": "ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)
+⚑ contract-change since main: 6 reason(s)
   contract-path   invariants.yaml  matches invariants.yaml
   contract-path   src/core/x.ts  matches src/core/**
   registry        invariants.yaml  INV-01
@@ -749,7 +792,13 @@ exports[`check --base with markers only: characterization > [INV-09] pins the hu
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -765,7 +814,8 @@ exports[`check --base with markers only: characterization > [INV-09] pins the hu
   INV-02  no active test
   INV-04  no active test
 ",
-    "stdout": "⚑ contract-change since main: 6 reason(s)
+    "stdout": "ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)
+⚑ contract-change since main: 6 reason(s)
   contract-path   invariants.yaml  matches invariants.yaml
   contract-path   src/core/x.ts  matches src/core/**
   registry        invariants.yaml  INV-01
@@ -856,7 +906,13 @@ exports[`check --base with markers only: characterization > [INV-09] pins the hu
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -869,6 +925,7 @@ exports[`check --base with registry links > [INV-09] a link rewritten after a re
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 2 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   link-removed   invariants.yaml  INV-01
@@ -930,7 +987,13 @@ exports[`check --base with registry links > [INV-09] a link rewritten after a re
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -943,6 +1006,7 @@ exports[`check --base with registry links > [INV-09] a removed rule reports its 
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ⚑ contract-change since main: 3 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   registry       invariants.yaml  INV-01
@@ -1001,7 +1065,13 @@ exports[`check --base with registry links > [INV-09] a removed rule reports its 
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1016,7 +1086,8 @@ exports[`check --base with registry links > [INV-09] a test moved to another fil
   INV-01  no active test
   INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   linked-test-removed  test/a.test.ts  INV-01
 ",
   },
@@ -1076,7 +1147,13 @@ exports[`check --base with registry links > [INV-09] a test moved to another fil
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1089,6 +1166,7 @@ exports[`check --base with registry links > [INV-09] a test moved to another fil
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (3 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 2 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   link-removed   invariants.yaml  INV-01
@@ -1150,7 +1228,13 @@ exports[`check --base with registry links > [INV-09] a test moved to another fil
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1165,7 +1249,8 @@ exports[`check --base with registry links > [INV-09] invents no link reason from
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "✔ no contract change since main
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+✔ no contract change since main
 ",
   },
   {
@@ -1208,6 +1293,11 @@ exports[`check --base with registry links > [INV-09] invents no link reason from
       "message": "test/a.test.ts:5:11: unterminated template literal; this file supplies no coverage",
       "path": "test/a.test.ts",
       "line": 5
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -1222,6 +1312,7 @@ exports[`check --base with registry links > [INV-09] invents no link reason from
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -1271,7 +1362,13 @@ exports[`check --base with registry links > [INV-09] invents no link reason from
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1286,7 +1383,8 @@ exports[`check --base with registry links > [INV-09] invents no link reason from
 ✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "✔ no contract change since main
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+✔ no contract change since main
 ",
   },
   {
@@ -1318,6 +1416,11 @@ exports[`check --base with registry links > [INV-09] invents no link reason from
       "code": "link-outside-test-set",
       "message": "INV-01: linked test src/helpers.ts::orders > ship after payment is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "src/helpers.ts"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -1334,7 +1437,8 @@ exports[`check --base with registry links > [INV-09] on the CLI: a deleted linke
   INV-01  no active test
   INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   linked-test-removed  test/a.test.ts  INV-01
 ",
   },
@@ -1394,7 +1498,13 @@ exports[`check --base with registry links > [INV-09] on the CLI: a deleted linke
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1409,7 +1519,8 @@ exports[`check --base with registry links > [INV-09] on the CLI: a deleted linke
   INV-01  no active test
   INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   linked-test-removed  test/a.test.ts  INV-01
 ",
   },
@@ -1469,7 +1580,13 @@ exports[`check --base with registry links > [INV-09] on the CLI: a deleted linke
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1483,7 +1600,8 @@ exports[`check --base with registry links > [INV-09] reports link-removed for a 
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test
 ",
-    "stdout": "⚑ contract-change since main: 2 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 2 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   link-removed   invariants.yaml  INV-01
 ",
@@ -1541,7 +1659,13 @@ exports[`check --base with registry links > [INV-09] reports link-removed for a 
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1557,7 +1681,8 @@ exports[`check --base with registry links > [INV-09] reports linked-test-removed
   INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
   INV-02  linked test not found: tests/test_b.py::TestOrders::test_paid  [/rules/1/tests/0]
 ",
-    "stdout": "⚑ contract-change since main: 2 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 2 reason(s)
   linked-test-removed  test/a.test.ts  INV-01
   linked-test-removed  tests/test_b.py  INV-02
 ",
@@ -1620,7 +1745,13 @@ exports[`check --base with registry links > [INV-09] reports linked-test-removed
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1634,7 +1765,8 @@ exports[`check --base with registry links > [INV-09] reports linked-test-removed
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-02  linked test not found: tests/test_b.py::TestOrders::test_paid  [/rules/1/tests/0]
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   linked-test-removed  tests/test_b.py  INV-02
 ",
   },
@@ -1688,7 +1820,13 @@ exports[`check --base with registry links > [INV-09] reports linked-test-removed
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1701,6 +1839,7 @@ exports[`check --base with registry links > [INV-09] reports skip-added for a re
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   skip-added  tests/test_b.py  INV-02
 ",
@@ -1757,7 +1896,13 @@ exports[`check --base with registry links > [INV-09] reports skip-added for a re
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1771,7 +1916,8 @@ exports[`check --base with registry links > [INV-09] reports skip-added for a re
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "⚑ contract-change since main: 2 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 2 reason(s)
   skip-added  test/a.test.ts  INV-01
   skip-added  tests/test_b.py  INV-02
 ",
@@ -1839,7 +1985,13 @@ exports[`check --base with registry links > [INV-09] reports skip-added for a re
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1854,7 +2006,8 @@ exports[`check --base with registry links > [INV-09] reports the test file relat
   INV-01  no active test
   INV-01  linked test not found: test/a.test.ts::orders > ship after payment  [/rules/0/tests/0]
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   linked-test-removed  app/test/a.test.ts  INV-01
 ",
   },
@@ -1914,7 +2067,13 @@ exports[`check --base with registry links > [INV-09] reports the test file relat
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1927,6 +2086,7 @@ exports[`check --base: contract-change reasons > [INV-09] ignores a removed pyte
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -1967,7 +2127,13 @@ exports[`check --base: contract-change reasons > [INV-09] ignores a removed pyte
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1980,6 +2146,7 @@ exports[`check --base: contract-change reasons > [INV-09] ignores edits to sourc
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 2 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   contract-path  src/core/x.ts  matches src/core/**
@@ -2031,7 +2198,13 @@ exports[`check --base: contract-change reasons > [INV-09] ignores edits to sourc
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2044,6 +2217,7 @@ exports[`check --base: contract-change reasons > [INV-09] ignores edits to sourc
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 3 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   contract-path  src/core/x.ts  matches src/core/**
@@ -2100,7 +2274,13 @@ exports[`check --base: contract-change reasons > [INV-09] ignores edits to sourc
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2116,7 +2296,8 @@ exports[`check --base: contract-change reasons > [INV-09] invents no marker reas
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "✔ no contract change since main
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+✔ no contract change since main
 ",
   },
   {
@@ -2154,6 +2335,11 @@ exports[`check --base: contract-change reasons > [INV-09] invents no marker reas
       "message": "test/a.test.ts:2:11: unterminated template literal; this file supplies no coverage",
       "path": "test/a.test.ts",
       "line": 2
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2168,6 +2354,7 @@ exports[`check --base: contract-change reasons > [INV-09] invents no marker reas
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -2208,7 +2395,13 @@ exports[`check --base: contract-change reasons > [INV-09] invents no marker reas
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2222,6 +2415,7 @@ exports[`check --base: contract-change reasons > [INV-09] invents no marker reas
     "stderr": "⚠ tests/test_b.py:5:9: unterminated string; this file supplies no coverage
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -2268,6 +2462,11 @@ exports[`check --base: contract-change reasons > [INV-09] invents no marker reas
       "message": "tests/test_b.py:5:9: unterminated string; this file supplies no coverage",
       "path": "tests/test_b.py",
       "line": 5
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -2282,6 +2481,7 @@ exports[`check --base: contract-change reasons > [INV-09] reads an -m conjunctio
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 3 rule(s), each with an active test (4 test file(s))
+ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)
 ⚑ contract-change since main: 2 reason(s)
   marker-removed  tests/test_a.py  INV-01
   marker-removed  tests/test_b.py  INV-02
@@ -2344,7 +2544,13 @@ exports[`check --base: contract-change reasons > [INV-09] reads an -m conjunctio
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 3 rules are not approved yet (proposed 3, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2357,6 +2563,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports a changed cont
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   contract-path  src/core/x.ts  matches src/core/**
 ",
@@ -2403,7 +2610,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a changed cont
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2417,7 +2630,8 @@ exports[`check --base: contract-change reasons > [INV-09] reports a deleted or r
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-02  no active test
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   marker-removed  test/a.test.ts  INV-02
 ",
   },
@@ -2461,7 +2675,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a deleted or r
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2475,7 +2695,8 @@ exports[`check --base: contract-change reasons > [INV-09] reports a deleted or r
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-02  no active test
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   marker-removed  test/a.test.ts  INV-02
 ",
   },
@@ -2519,7 +2740,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a deleted or r
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2533,7 +2760,8 @@ exports[`check --base: contract-change reasons > [INV-09] reports a guarding tes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   skip-added  test/a.test.ts  INV-01
 ",
   },
@@ -2586,7 +2814,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a guarding tes
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2600,7 +2834,8 @@ exports[`check --base: contract-change reasons > [INV-09] reports a guarding tes
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   skip-added  test/a.test.ts  INV-01
 ",
   },
@@ -2653,7 +2888,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a guarding tes
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2666,6 +2907,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports a guarding tes
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (3 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   skip-added  test/b.test.ts  INV-01
 ",
@@ -2722,7 +2964,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a guarding tes
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2736,7 +2984,8 @@ exports[`check --base: contract-change reasons > [INV-09] reports a newly skippe
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (2 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "⚑ contract-change since main: 2 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 2 reason(s)
   skip-added  test/a.test.ts  INV-01
   skip-added  tests/test_b.py  INV-02
 ",
@@ -2804,7 +3053,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a newly skippe
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2817,6 +3072,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports a re-worded or
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
 ⚑ contract-change since main: 3 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   registry       invariants.yaml  INV-01
@@ -2875,7 +3131,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a re-worded or
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2888,6 +3150,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports a removed pyte
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   marker-removed  tests_a/test_guard.py  INV-01
 ",
@@ -2935,7 +3198,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a removed pyte
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -2948,6 +3217,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports a skipped pyte
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   skip-added  test_guard.py  INV-01
 ",
@@ -3004,7 +3274,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports a skipped pyte
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3017,6 +3293,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports an added and a
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 4 reason(s)
   contract-path   invariants.yaml  matches invariants.yaml
   registry        invariants.yaml  INV-01
@@ -3081,7 +3358,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports an added and a
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3094,6 +3377,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports marker-removed
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   marker-removed  test/js.test.ts  INV-01
 ",
@@ -3141,7 +3425,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports marker-removed
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3154,6 +3444,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports no contract ch
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -3194,7 +3485,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports no contract ch
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3207,6 +3504,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports nothing when a
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since main
 ",
   },
@@ -3247,7 +3545,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports nothing when a
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3260,6 +3564,7 @@ exports[`check --base: contract-change reasons > [INV-09] reports skip-added whe
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ⚑ contract-change since main: 1 reason(s)
   skip-added  test/js.test.ts  INV-01
 ",
@@ -3316,7 +3621,13 @@ exports[`check --base: contract-change reasons > [INV-09] reports skip-added whe
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3380,6 +3691,7 @@ exports[`check --base: contract-change reasons > compares an empty range for --b
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
 ✔ no contract change since HEAD
 ",
   },
@@ -3420,7 +3732,13 @@ exports[`check --base: contract-change reasons > compares an empty range for --b
     "changed": false,
     "reasons": []
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -3452,7 +3770,8 @@ exports[`check --base: contract-change reasons > resolves paths for a registry i
   INV-01  no active test
   INV-02  no active test
 ",
-    "stdout": "⚑ contract-change since main: 1 reason(s)
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+⚑ contract-change since main: 1 reason(s)
   contract-path  app/src/core/x.ts  matches src/core/**
 ",
   },
@@ -3490,7 +3809,13 @@ exports[`check --base: contract-change reasons > resolves paths for a registry i
       }
     ]
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
