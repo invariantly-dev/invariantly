@@ -26,7 +26,7 @@ jobs:
 - **Versions and pinning.** Action releases are tagged `vX.Y.Z`, and tag `vX.Y.Z` runs `@invariantly/cli@X.Y.Z` (the version in that tag's `packages/cli/package.json`). The `cli-vX.Y.Z` tags mark npm publishes of the CLI and are not Action references. There is no moving major tag (such as `v0`) before 1.0. **Recommended:** pin the full commit SHA of a `vX.Y.Z` tag, with the tag in a comment, since tags can move and the job downloads `@invariantly/cli` from npm at run time (install scripts disabled).
 - **Minimal trust.** The Action needs only `contents: read`. It reads no token and no secret, drops credential-looking variables (`*TOKEN*`, `*SECRET*`, `*_AUTH*`, …) from the environment it gives npm and the CLI, and makes no AI call. Because credential-like variables are removed before npm runs, authenticated or private npm mirrors are not supported. It pins `@invariantly/cli` exactly; the CLI's own dependencies resolve within their semver ranges at run time.
 - **Events.** Use `pull_request`. `pull_request_target` is unsupported and exits `2`: its default checkout is the base branch, so it would check the wrong code. On `push` and `workflow_dispatch` the Action runs coverage only, and the summary says the contract change was not evaluated.
-- **Inputs.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. `reports` and `report-roots` (both default empty) check execution; see [Check that linked tests ran](#check-that-linked-tests-ran). There are no outputs.
+- **Inputs.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. `reports` and `report-roots` (both default empty) check execution; see [Check that linked tests ran](#check-that-linked-tests-ran). `require-provenance` (default `"false"`) refuses reports that do not belong to this commit and run; see [Require report provenance](#require-report-provenance). There are no outputs.
 - **Runners.** The Action is tested on ubuntu-latest only.
 
 ## Check that linked tests ran
@@ -41,9 +41,9 @@ Without reports, `check` knows that a rule has a linked test, not that the test 
 Each line becomes one `--report=<path>` or `--report-root=<dir>` argument; the inputs reach the script only through `env:` and no shell sees them.
 
 - **Job result.** A linked rule whose tests the reports show as absent or skipped fails the job (exit `1`). A missing, unreadable or malformed report, or a report with entries none of which maps to a scanned test file, fails it with exit `2`, and the summary shows the CLI's message under *could not run*; for the last case check `report-roots`.
-- **Summary.** An *Execution (from N reports)* section lists each report with its format, entries and matched entries, then `Executed: X of Y linked rules; Z not executed; W not covered by a report.` A rule is *not covered* when none of its tests lies in a report's scope (for example a pytest-only rule with only a Vitest report) or none can be matched. `U linked tests could not be matched to a report entry.` follows when some cannot: a non-literal title, an ambiguous match, or, with CLI 0.0.8, any parameterised `.each`/`.for` test (CLI 0.0.9 and later match them by their title template). Rules linked but not executed are listed with their tests (*absent from reports* or *skipped in reports*), and linked tests that failed are listed as notes; failing tests are the test job's business, so they do not fail this job.
+- **Summary.** An *Execution (from N reports)* section lists each report with its format, entries and matched entries (and, with a CLI that compares provenance, its provenance status), then `Executed: X of Y linked rules; Z not executed; W not covered by a report.` and one `Provenance:` line (see [Require report provenance](#require-report-provenance)). A rule is *not covered* when none of its tests lies in a report's scope (for example a pytest-only rule with only a Vitest report) or none can be matched. `U linked tests could not be matched to a report entry.` follows when some cannot: a non-literal title, an ambiguous match, or, with CLI 0.0.8, any parameterised `.each`/`.for` test (CLI 0.0.9 and later match them by their title template). Rules linked but not executed are listed with their tests (*absent from reports* or *skipped in reports*), and linked tests that failed are listed as notes; failing tests are the test job's business, so they do not fail this job.
 - **Pass every report.** Evidence is combined across reports, and a test in a report's scope that appears in none of them counts as not executed. Pass every shard's and every job's report, or the job fails for tests that ran elsewhere.
-- **Same run, same commit.** Pass only reports produced by the same workflow run on the same commit. Because evidence is combined across reports, a stale report can hide a test that no longer runs. Write reports to a per-run location (for example `$RUNNER_TEMP`, outside the work tree) and move them between jobs only as artifacts of the same run.
+- **Same run, same commit.** Pass only reports produced by the same workflow run on the same commit. Because evidence is combined across reports, a stale report can hide a test that no longer runs. Write reports to a per-run location (for example `$RUNNER_TEMP`, outside the work tree) and move them between jobs only as artifacts of the same run. To have the job check this instead of trusting it, stamp each report and set `require-provenance: true` (see [Require report provenance](#require-report-provenance)).
 
 ### Two jobs
 
@@ -101,3 +101,59 @@ Run the Action after the tests. `if: ${{ !cancelled() }}` makes it run when test
         with:
           reports: ${{ runner.temp }}/vitest.json
 ```
+
+## Require report provenance
+
+> **Minimum version.** The `require-provenance` input exists only in Action references after `0.0.12` (the next release, which runs a CLI with `invariantly stamp` and `check --require-provenance`, or a later commit SHA on `main` once its `packages/cli/package.json` names that release). An older reference warns about an unexpected input and ignores it, so provenance is silently not required; its summary then has no `Provenance: required` line. If you set `require-provenance: true` and the summary does not say `required`, the pinned Action is too old. A commit on `main` that has the input but still runs CLI `0.0.12` fails with exit `2` under *could not run* (the CLI rejects `--require-provenance` as an unknown option); its summary reads `Provenance: not reported by this CLI version.` when the input is off.
+
+A report says which tests ran, not which commit or workflow run produced it. [`invariantly stamp`](commands.md#stamp-a-runner-report-stamp) writes a small manifest next to each report, `<report>.provenance.json`, binding the report's bytes to the HEAD commit and the run (`GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`). The Action compares it with the commit it checks out and the run it is in.
+
+- **`require-provenance`**: `"true"` or `"false"` (default `"false"`). With `"true"`, every report whose manifest is missing, belongs to another commit or run, or does not match the report's bytes is refused and the job fails with exit `2`. `"false"` or empty only reports provenance; any other value (`yes`, `True`, ` true`) fails the job with exit `2` before anything is installed. `"true"` requires `reports`; without it the job fails with exit `2`. The input reaches the script only through `env:`.
+- **The run.** The Action passes `GITHUB_ACTIONS`, `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` to the CLI unchanged (they are not credential-like, so they are not dropped), and the CLI reads HEAD from the checkout's `.git`. A report stamped in attempt 1 still matches in a re-run (attempt 2) of the same run and commit.
+- **Stamp in the job that ran the tests**, right after them, with `if: ${{ !cancelled() }}` so a failing test still gets a stamped report, and before the report is uploaded: the manifest must travel with the report, next to it, under the same name plus `.provenance.json`. The Action itself never stamps.
+- **Summary.** The *Execution* section gains one line, for example `Provenance: required; 2 of 2 reports match commit 9dbfde5 and run 102 attempt 1.`, or `Provenance: not required; 1 of 2 reports match …; 1 mismatch.` Each report shows `provenance: match`, `mismatch (commit, run)`, `no manifest` or `not checked`. Without `require-provenance`, a mismatch is a note and does not change the job result. When strict mode refuses, the summary is headed *provenance refused*, repeats the line (`Provenance: required; 1 of 2 reports refused; nothing was checked.`) and lists every refused report with its reason.
+- **What it is not.** Provenance catches mistakes: a stale file, a cache, another run's artifact. It does not prove that a report is genuine: whoever can write a report in your CI can also write a matching manifest. See [Report provenance](commands.md#report-provenance-advisory).
+
+### Two jobs, with provenance
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # … set up Node and install dependencies …
+      - run: npx vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+      - name: Stamp the report (provenance manifest)
+        if: ${{ !cancelled() }}
+        run: npx --yes @invariantly/cli@<version> stamp "$RUNNER_TEMP/vitest.json"   # the version the pinned Action runs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-reports
+          path: |
+            ${{ runner.temp }}/vitest.json
+            ${{ runner.temp }}/vitest.json.provenance.json
+  invariants:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+          path: ${{ runner.temp }}/reports
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin the release after 0.0.12 or later
+        with:
+          reports: |
+            ${{ runner.temp }}/reports/vitest.json
+          require-provenance: "true"
+```
+
+Both jobs check out the same commit of the same run (on `pull_request`, GitHub's merge commit), so the manifest's commit and run match. `actions/download-artifact` puts both files in the same directory, so the manifest stays next to its report. In one job, add the same `stamp` step between the tests and the Action.
