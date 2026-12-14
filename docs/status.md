@@ -22,16 +22,29 @@ Everything in this list is planned, not shipped.
 - Agents run through the coding-agent CLI you already installed and signed in to (for example Claude Code or Codex), through your own API key, or through a local model. invariantly never handles your credentials.
 - Repository code runs in a container by default.
 
+### Available since 0.0.13: report provenance
+
+A consistency check that a runner report belongs to the commit and CI run being checked. It catches mistakes (a stale file, a cache, another run's artifact); it does not prove that a report is genuine.
+
+- [`stamp`](commands.md#stamp-a-runner-report-stamp) writes `<report>.provenance.json` next to a report: its bytes, the HEAD commit and the CI run. Stamping the same report bytes again is refused for another commit, run id or attempt and is idempotent for the same ones; a regenerated report (other bytes) gets a new manifest.
+- [`check --report`](commands.md#report-provenance-advisory) compares each report with that manifest. By default a mismatch is only a warning and the report still counts.
+- [`check --report … --require-provenance`](commands.md#require-provenance---require-provenance) refuses every report that does not match and exits `2`.
+- The GitHub Action's [`require-provenance`](github-action.md#require-report-provenance) input does the same in CI.
+
+Still planned, not shipped:
+
+- **A policy for several attempts of the same job.** Today a report stamped in an earlier attempt of the same run and commit is accepted, so a report from attempt 1 and one from attempt 2 of the same job both count; the `Provenance:` line says how many matching reports came from an earlier attempt.
+- **Completeness of the report set:** a check that every test job of the run sent its report, so a missing report cannot go unnoticed.
+
 ### Planned: release evidence and local models
 
 Also planned, not shipped, for teams that must show evidence for a software release (starting with suppliers of dual-use software), in this order:
 
-1. **Report provenance for `check --report`:** an option to require that every runner report belongs to the commit and CI run being checked, so a report from an earlier run cannot confirm that a test ran.
-2. **A local-model runner:** agent commands run on a model hosted on your own machine or network, so no repository content leaves it. The `claude` runner stays. A local model will be recommended only after it is measured the same way the `claude` runner's proposals were.
-3. **Offline installation**, and a GitHub Action that does not download from npm.
-4. **A per-release evidence export:** a traceability file (CSV or JSON, with checksums) of rules, linked tests and runner reports for one release.
-5. **Verification:** the step above that runs each linked test against a planted violation.
-6. **Reviewer and approver roles**, only after we have talked to someone who actually receives such a report.
+1. **A local-model runner:** agent commands run on a model hosted on your own machine or network, so no repository content leaves it. The `claude` runner stays. A local model will be recommended only after it is measured the same way the `claude` runner's proposals were.
+2. **Offline installation**, and a GitHub Action that does not download from npm.
+3. **A per-release evidence export:** a traceability file (CSV or JSON, with checksums) of rules, linked tests and runner reports for one release.
+4. **Verification:** the step above that runs each linked test against a planted violation.
+5. **Reviewer and approver roles**, only after we have talked to someone who actually receives such a report.
 
 invariantly is not validated for this use yet, and does not claim to meet any release-evidence or certification requirement.
 
