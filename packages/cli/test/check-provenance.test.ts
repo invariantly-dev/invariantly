@@ -389,7 +389,9 @@ describe("the Delta scenarios without a sidecar (Q8 as answered, D35)", () => {
     expect(ci.doc.ok).toBe(true);
     expect(ci.doc.reports[0]!.provenance).toMatchObject({ status: "missing", olderThanCommit: true });
     expect(codes(ci.doc)).toEqual(["report-older-than-commit"]);
-    expect(ci.human.stderr).toContain(`⚠ reports/A.json: report started 2026-12-14T14:10:10.522Z, before the HEAD commit ${s.c.slice(0, 7)} was committed 2026-12-14T14:12:06.000Z; its evidence still counts`);
+    expect(ci.human.stderr).toContain(`⚠ reports/A.json: report started 2026-12-14T14:10:10.522Z, before the HEAD commit ${s.c.slice(0, 7)} was committed 2026-12-14T14:12:06.000Z; its evidence still counts\n`);
+    // Strict mode never refuses a report for its start time alone, so this warning gets no --require-provenance hint.
+    expect(ci.doc.warnings.find(({ code }) => code === "report-older-than-commit")?.message).not.toContain("--require-provenance");
   }, SLOW);
 
   it("[INV-08] GITHUB_ACTIONS=true without GITHUB_RUN_ID: no run identity, so no heuristic and no run comparison", () => {

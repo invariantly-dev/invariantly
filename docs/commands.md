@@ -69,7 +69,7 @@ pytest --junitxml=pytest.xml
 npx @invariantly/cli check --report pytest.xml
 ```
 
-Pass only reports produced by the same workflow run on the same commit. Evidence is combined across reports, so a stale report (from an earlier run or another commit) can hide a test that no longer runs; [`stamp`](#stamp-a-runner-report-stamp) the reports in the job that ran the tests and `check --report` warns about a report that belongs to another commit or run (see *Report provenance* below). Write reports to a per-run location, for example `$RUNNER_TEMP`, and move them between jobs only as artifacts of the same run. For each family you include, pass every shard's report and every job's report. `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and the same path spelling is read once. Distinct spellings are read separately because symlinks can make them resolve to different files. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
+Pass only reports produced by the same workflow run on the same commit. Evidence is combined across reports, so a stale report (from an earlier run or another commit) can hide a test that no longer runs; [`stamp`](#stamp-a-runner-report-stamp) the reports in the job that ran the tests and `check --report` warns about a report that belongs to another commit or run, or, with `--require-provenance`, refuses it (see *Report provenance* below). Write reports to a per-run location, for example `$RUNNER_TEMP`, and move them between jobs only as artifacts of the same run. For each family you include, pass every shard's report and every job's report. `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and the same path spelling is read once. Distinct spellings are read separately because symlinks can make them resolve to different files. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
 
 `--report-root <dir>` is repeatable and requires `--report`. Use a runner's absolute prefix (such as `/__w/repo/repo` or `C:\work\repo`) when its absolute paths start somewhere else, or a subdirectory of the registry's directory (such as `backend`) when it emits paths or pytest keys relative to that subdirectory. Roots match paths as strings. Each must be nonempty and contain no `..` segment.
 
@@ -79,43 +79,71 @@ The human output ends with a summary line such as `Executed: 40 of 45 linked rul
 
 - **Exit `0`** means the static check passed and there are no linked rules known to lack execution.
 - **Exit `1`** means the static check failed or a linked rule lacks execution.
-- **Exit `2`** covers usage or file errors, including any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file. File errors do not print a JSON document.
+- **Exit `2`** covers usage or file errors, including any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file, and, with `--require-provenance`, any report whose provenance is not `match` (see [Require provenance](#require-provenance---require-provenance)). File errors do not print a JSON document.
 
 `check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, unreleased, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`) and, unreleased, a top-level `provenance`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
 
 ### Report provenance (advisory)
 
-> **Unreleased** (after `@invariantly/cli@0.0.12`). It never changes the exit code.
+> **Unreleased** (after `@invariantly/cli@0.0.12`). Without `--require-provenance` it never changes the exit code.
 
 For each report, `check --report` looks for the sidecar that [`stamp`](#stamp-a-runner-report-stamp) writes, `<path>.provenance.json`, next to the path as you gave it (never at a path named inside a report), and compares it with what this `check` run expects:
 
 - **Expected commit:** HEAD of the git repository that contains the registry, read from `.git` without a `git` process, as `check --base` does. Outside a repository, with an unborn HEAD, or in a repository the reader cannot handle (reftable, SHA-256), there is no expected commit.
-- **Expected run:** when `GITHUB_ACTIONS` is `true`, `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` (default `1`); otherwise none (a local run). These three are the only environment variables `check` reads. When `GITHUB_RUN_ID` is not set or not usable, there is no expected run.
+- **Expected run:** `--run-id <id>` and `--run-attempt <n>` when given (with `provider` `cli`, validated as for [`stamp`](#stamp-a-runner-report-stamp); `--run-attempt` defaults to `1` and needs `--run-id`); otherwise, when `GITHUB_ACTIONS` is `true`, `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` (default `1`); otherwise none (a local run). These three are the only environment variables `check` reads. When `GITHUB_RUN_ID` is not set or not usable, there is no expected run (with `--require-provenance`, that is refused). On another CI system pass the same `--run-id` to `stamp` and to `check`.
 
 Each report gets one status:
 
 | `status` | When | What `check` does |
 |---|---|---|
 | `match` | the sidecar's `report.sha256` and `report.bytes` equal the report as read, its `commit` is HEAD, and, when a run is expected, its `run.id` is that run's and its `run.attempt` is not higher than this run's attempt (a re-run of failed jobs still matches) | nothing |
-| `mismatch` | any of these differ (`reasons`: `hash`, `commit`, `run`, `attempt`), or the sidecar cannot be used (`malformed manifest`: a symbolic link, not a regular file, over 64 KiB, not UTF-8 JSON, a required key missing or of the wrong type; `unsupported manifest version`) | warning `report-provenance-mismatch`, for example `⚠ reports/A.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; run 101 ≠ 102; its evidence still counts` |
+| `mismatch` | any of these differ (`reasons`: `hash`, `commit`, `run`, `attempt`), or the sidecar cannot be used (`malformed manifest`: a symbolic link, not a regular file, over 64 KiB, not UTF-8 JSON, a required key missing or of the wrong type; `unsupported manifest version`) | warning `report-provenance-mismatch`, for example `⚠ reports/A.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; run 101 ≠ 102; its evidence still counts (use --require-provenance to refuse it)` |
 | `missing` | no sidecar | nothing per report; the summary line counts it |
-| `unchecked` | a usable sidecar, no expected commit, and nothing else differs | warning `report-provenance-unchecked` |
+| `unchecked` | a usable sidecar, no expected commit, and nothing else differs | warning `report-provenance-unchecked`, ending, like the mismatch warning, with `(use --require-provenance to refuse it)` |
 
 Without an expected run (a local run), only the hash and the commit are compared. A sidecar that is a symbolic link, a directory or over 64 KiB is not opened at all. Keys a reader does not know are ignored.
 
 In a CI run (an expected commit **and** an expected run), a report whose own start time (the start time `stamp` records) is earlier than the HEAD commit's committer time also gets warning `report-older-than-commit`, with or without a sidecar: in CI the checkout comes before the tests, so such a report was produced from an earlier commit. Locally it is not evaluated, because running the tests and then committing is the normal order. A report produced from another commit **after** HEAD was committed is not caught by this warning; the sidecar's `commit` catches it.
 
-Every report still counts as evidence, whatever its status: a mismatch is a warning, and the exit code is the same as without sidecars. The human output adds one line after the *Executed* summary:
+Without `--require-provenance`, every report still counts as evidence, whatever its status: a mismatch is a warning, and the exit code is the same as without sidecars. The human output adds one line after the *Executed* summary:
 
 - `Provenance: 1 of 2 reports match this commit (9dbfde5) and run (102 attempt 1); 1 mismatch` (locally: `match this commit (9dbfde5)`);
 - `Provenance: not checked for 2 reports (no manifest; see invariantly stamp)` when no report has a sidecar.
 
 With `--json`, only when `--report` is given:
 
-- top-level `provenance`: `{ "required": false, "commit": string | null, "run": { "provider", "id", "attempt" } | null }`, the expected identity;
+- top-level `provenance`: `{ "required": boolean, "commit": string | null, "run": { "provider", "id", "attempt" } | null }`, the expected identity;
 - `reports[].provenance`: `{ "status", "commit", "run", "reasons": [], "startTime", "olderThanCommit" }`. `commit` and `run` are copied from a usable sidecar, otherwise `null`. `startTime` is the report's own start time or `null`. `olderThanCommit` is `true` or `false` in a CI run, and `null` when not evaluated (no start time, no expected commit, or no expected run). `status` and `reasons` are open sets: ignore values you do not know.
 
 This is a consistency check against mistakes (a wrong path, a cache, an old artifact, a crashed test step), not a proof of origin: anyone who can write a report can write a matching sidecar. Uncommitted local changes are not seen.
+
+### Require provenance: `--require-provenance`
+
+> **Unreleased** (after `@invariantly/cli@0.0.12`). Earlier versions reject `--require-provenance`, `--run-id` and `--run-attempt` as unknown options.
+
+```bash
+pnpm exec vitest run --reporter=json --outputFile=vitest.json
+npx @invariantly/cli stamp vitest.json
+npx @invariantly/cli check --report vitest.json --require-provenance
+```
+
+With `--require-provenance`, every report whose provenance status is not `match` is refused: `mismatch`, `missing` (no sidecar) and `unchecked` (no HEAD commit to compare with) alike. When any report is refused, `check` exits `2`, prints no `--json` document and nothing on stdout, and names every refused report with its reasons on stderr in one run:
+
+```text
+✖ --require-provenance: 1 of 2 reports refused; nothing was checked
+reports/A.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; run 101 ≠ 102
+```
+
+A report without a sidecar reads `reports/A.json: provenance missing: no manifest at reports/A.json.provenance.json (run invariantly stamp on it in the job that ran the tests)`; one that cannot be checked reads `reports/A.json: provenance not checked: no HEAD commit to compare with (…)`.
+
+- **Nothing is dropped.** A refused report is never left out while the others are used: a result computed from the remaining reports would look like a verdict on the code when it is a verdict on the pipeline. The refusal comes before the registry and the tests are checked.
+- **A report with zero entries** needs a matching sidecar too.
+- **A CI run must be known.** With `GITHUB_ACTIONS=true` and no usable `GITHUB_RUN_ID` or `GITHUB_RUN_ATTEMPT` (and no `--run-id`), the run is refused with exit `2` (`CI run unknown: GITHUB_ACTIONS is true but GITHUB_RUN_ID is not set; pass --run-id`), together with any refused report, instead of comparing only the commit. Without `--require-provenance` such a run compares only the commit, as before.
+- **Locally** (no `GITHUB_ACTIONS=true`, no `--run-id`) only the hash and the commit are compared, so the order is: commit, run the tests, `stamp`, `check`. A report produced before the last commit must be produced again (`stamp` refuses it).
+- **When nothing is refused**, the run goes on as without the flag: the same exit codes `0` and `1`, the same warnings (a CI report older than HEAD still gets `report-older-than-commit`, which never refuses a report), `--json` `provenance.required` is `true`, and the summary line reads `Provenance: required; 2 of 2 reports match this commit (9dbfde5) and run (102 attempt 1)`.
+- **Usage errors (exit `2`):** `--require-provenance`, `--run-id` or `--run-attempt` without `--report`; `--run-attempt` without `--run-id`; a run id that is not 1 to 128 printable ASCII characters without spaces; an attempt that is not a positive whole number. Other commands reject the three flags as unknown options.
+
+Strict mode refuses mistakes it can see; it does not make a report genuine. A report and a sidecar written together by someone who means to deceive pass it, as the paragraph above says.
 
 ## Report a contract change: `check --base`
 
@@ -150,7 +178,7 @@ pnpm exec vitest run --reporter=json --outputFile=vitest.json
 npx @invariantly/cli stamp vitest.json
 ```
 
-`stamp` writes a small manifest, the *sidecar* `<report>.provenance.json`, next to each report: which bytes the report had, which commit it was produced from and in which CI run. It is plain code: it starts no process (it reads HEAD from `.git` itself, as `check --base` does), makes no network call, reads no credential and makes no AI call, so it may run in CI (rules INV-28, INV-29). `check --report` compares it with the commit and CI run of the `check` invocation and warns about a report that does not match (see [Report provenance](#report-provenance-advisory)); it does not refuse such a report yet (see the [provenance spec](https://github.com/invariantly-dev/invariantly/blob/main/.ai/specs/2026-12-14-report-provenance.md)).
+`stamp` writes a small manifest, the *sidecar* `<report>.provenance.json`, next to each report: which bytes the report had, which commit it was produced from and in which CI run. It is plain code: it starts no process (it reads HEAD from `.git` itself, as `check --base` does), makes no network call, reads no credential and makes no AI call, so it may run in CI (rules INV-28, INV-29). `check --report` compares it with the commit and CI run of the `check` invocation and warns about a report that does not match (see [Report provenance](#report-provenance-advisory)), or, with `--require-provenance`, refuses it (see [Require provenance](#require-provenance---require-provenance)).
 
 - **Reports.** One or more paths, relative to the current directory, at most 32; each path is opened as given (not normalised), and the same path spelling is stamped once. Each is read with the limits of `check --report`: a regular file of at most 64 MiB, UTF-8, Vitest/Jest JSON or JUnit XML recognised by content and parsed in full. A missing, unreadable or malformed report exits `2`.
 - **Commit.** HEAD of the git repository that contains the current directory. Outside a repository, with an unborn HEAD, or in a repository the reader cannot handle (reftable, SHA-256), `stamp` exits `2` (`cannot read HEAD: …`).
