@@ -388,7 +388,8 @@ function holdsLink(draft: Draft): boolean {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function report(registryLabel: string, merged: Extract<ReturnType<typeof mergeDrafts>, { ok: true }>, deleted: readonly string[]): string[] {
-  const counts = `${plural(merged.rules.length, "rule")} and ${plural(merged.links.length, "link")}`;
+  const parts = [merged.rules.length > 0 ? plural(merged.rules.length, "rule") : "", merged.links.length > 0 ? plural(merged.links.length, "link") : ""].filter((p) => p !== "");
+  const counts = parts.length > 0 ? parts.join(" and ") : "nothing";
   const out = [merged.created ? `✔ ${printable(registryLabel)} created: added ${counts}` : `✔ ${printable(registryLabel)}: added ${counts}`];
   const idWidth = Math.max(0, ...merged.rules.map((r) => r.id.length), ...merged.links.map((l) => l.id.length));
   const statusWidth = Math.max(0, ...merged.rules.map((r) => (r.status ?? "(none)").length));
