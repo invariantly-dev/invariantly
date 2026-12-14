@@ -309,7 +309,9 @@ async function main(argv: string[]): Promise<number> {
         if (seen.has(path)) continue;
         seen.add(path);
         try {
-          read.push(await readReportFacts(path));
+          // Keep the hash and size, not the bytes: at most 32 reports of 64 MiB each are read.
+          const { report, bytes, sha256, startTime } = await readReportFacts(path);
+          read.push({ report, size: bytes.length, sha256, startTime });
         } catch (error) {
           if (!(error instanceof ReportError)) throw error;
           console.error(error.message);
@@ -322,7 +324,7 @@ async function main(argv: string[]): Promise<number> {
       for (const { report } of read) sidecars.push(await readSidecar(report.path + SIDECAR_SUFFIX));
       const provenance = {
         expected: await expectedIdentity(dirname(resolve(file)), process.env),
-        reports: read.map(({ bytes, sha256, startTime }, index) => ({ sha256, bytes: bytes.length, startTime, sidecar: sidecars[index]! })),
+        reports: read.map(({ size, sha256, startTime }, index) => ({ sha256, bytes: size, startTime, sidecar: sidecars[index]! })),
       };
       const reports = read.map(({ report }) => report);
       const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots, provenance } })).result;

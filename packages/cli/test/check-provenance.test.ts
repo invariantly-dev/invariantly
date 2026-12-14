@@ -112,6 +112,11 @@ function withoutProvenance(output: { status: number | null; stdout: string; stde
 }
 
 describe("characterization: check --report without sidecars", () => {
+  it("precondition: the temporary directory is not inside a git repository (otherwise HEAD would be found)", () => {
+    const probe = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: tmpdir(), encoding: "utf8" });
+    expect(probe.status, `TMPDIR ${tmpdir()} is inside a git repository; run the tests with TMPDIR outside one`).not.toBe(0);
+  });
+
   it.each(CASES)("[INV-08] [INV-23] $name: same exit code and output as before provenance, locally and in a CI run", ({ setup, args }) => {
     const root = setup();
     const raw = [[], ["--json"]].map((flags) => run(root, [...args, ...flags]));
@@ -577,3 +582,4 @@ it("[INV-23] the expected identity reads only GITHUB_ACTIONS, GITHUB_RUN_ID and 
   expect(identity).toEqual({ commit: s.b, committedAt: "2026-12-14T14:11:05.000Z", run: { provider: "github", id: "102", attempt: "2" } });
   expect([...read].sort()).toEqual(["GITHUB_ACTIONS", "GITHUB_RUN_ATTEMPT", "GITHUB_RUN_ID"]);
 }, SLOW);
+
