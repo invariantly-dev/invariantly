@@ -106,7 +106,48 @@ const HELP_APPLY_EXIT = `  init      0 invariants.yaml written (also with rules 
             file, or writing failed. Failures print nothing to stdout and write nothing.
 --json documents carry`;
 
+// `stamp` is listed in --help only, like init and apply, and parsed on its own (`stampArgs`), so every
+// other command's usage errors, including an unknown --run-id, keep their output byte for byte.
+const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>]
+                                         Write <report>.provenance.json next to each runner report:
+                                         its SHA-256 and size, its start time, the HEAD commit (read
+                                         from .git, no git process) and the CI run (GITHUB_RUN_ID and
+                                         GITHUB_RUN_ATTEMPT when GITHUB_ACTIONS=true, or --run-id).
+                                         Refuses a report that started before HEAD was committed.
+                                         Writes nothing else; no agent, no network; may run in CI
+  invariantly --version`;
+const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a report unreadable,
+            malformed, over 64 MiB or started before HEAD was committed, or writing failed
+            (nothing written when any report fails before writing).
+--json documents carry`;
+
+/** The arguments of `invariantly stamp`, or undefined when argv is not a well-formed stamp invocation. */
+function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string } | undefined {
+  try {
+    const { values, positionals } = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" } },
+    });
+    if (positionals[0] !== "stamp") return undefined;
+    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"] };
+  } catch {
+    return undefined;
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
+  const stampCall = stampArgs(argv);
+  if (stampCall) {
+    // Loaded only for `stamp`: report.ts and git.ts, no runner and no process module (INV-28).
+    const { stamp } = await import("./stamp.js");
+    const { exitCode, stdout, stderr } = await stamp(stampCall.paths, {
+      runId: stampCall.runId, runAttempt: stampCall.runAttempt, env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
+    });
+    for (const line of stderr) console.error(line);
+    for (const line of stdout) console.log(line);
+    return exitCode;
+  }
   let parsed;
   try {
     parsed = parseArgs({
@@ -139,7 +180,8 @@ async function main(argv: string[]): Promise<number> {
                                          exits 1. A bad or unmapped report exits 2.
     --report-root <dir>                  Declare a runner path prefix or relative project root.
                                          Repeat as needed. Requires --report.
-  invariantly doctor`).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT) : HELP);
+  invariantly doctor`).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT)
+      .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
   const reportPaths = values.report ?? [];
@@ -155,6 +197,11 @@ async function main(argv: string[]): Promise<number> {
       console.error(message);
       return 2;
     }
+  }
+  if (command === "stamp") {
+    // A well-formed stamp call was handled before; here a flag stamp does not take was given.
+    console.error("stamp takes report paths, --run-id and --run-attempt only");
+    return 2;
   }
   if (command === "doctor") {
     if (positionals.length > 1 || values.json || values.base !== undefined) {

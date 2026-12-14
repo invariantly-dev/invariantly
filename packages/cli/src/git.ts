@@ -587,6 +587,11 @@ export async function readCommit(repo: Repo, id: string): Promise<{ tree: string
   return { tree, parents };
 }
 
+/** A commit's committer time, in seconds since the epoch (0 when the committer line carries none). */
+export async function readCommitTime(repo: Repo, id: string): Promise<number> {
+  return parseCommit(await readTyped(repo, id, "commit"), id).time;
+}
+
 const shallowSet = (repo: Repo): Promise<Set<string>> => {
   const s = state(repo);
   return (s.shallow ??= (async () => {

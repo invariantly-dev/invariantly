@@ -42,7 +42,7 @@ jobs:
           reports: ${{ runner.temp }}/vitest-report.json
 
   # `invariantly apply` must work on native Windows (.ai/specs/2026-12-13-init.md, AC-A9), and so must
-  # the README example (`check`). Only these tests run here: the rest of the suite (fake `claude`,
+  # the README example (`check`) and `invariantly stamp` (.ai/specs/2026-12-14-report-provenance.md). Only these tests run here: the rest of the suite (fake `claude`,
   # POSIX permissions) is Linux-only today.
   apply-windows:
     runs-on: windows-latest
@@ -58,7 +58,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The README says `check` works on Windows: its "Example without AI" runs here as written.
-      - name: Build, then run the apply tests and the README example
+      - name: Build, then run the apply and stamp tests and the README example
         run: |
           pnpm --filter @invariantly/cli run build
-          pnpm --filter @invariantly/cli exec vitest run test/apply.test.ts test/readme-example.test.ts
+          pnpm --filter @invariantly/cli exec vitest run test/apply.test.ts test/stamp.test.ts test/readme-example.test.ts
