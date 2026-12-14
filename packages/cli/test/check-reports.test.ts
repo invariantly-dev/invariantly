@@ -245,7 +245,7 @@ describe("check --report on the built CLI", () => {
     ] }] }));
     const human = cli(root, "--report", "run.json");
     expect(human.status, human.stderr).toBe(0);
-    expect(human.stdout).toMatch(/^Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report .*\n2 linked tests could not be matched to a report entry\nℹ 2 of 2 rules are not approved yet \(proposed 2, to-confirm 0\)\n$/m);
+    expect(human.stdout).toMatch(/^Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report .*\n2 linked tests could not be matched to a report entry\nProvenance: not checked for 1 reports \(no manifest; see invariantly stamp\)\nℹ 2 of 2 rules are not approved yet \(proposed 2, to-confirm 0\)\n$/m);
     const plain = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
     writeFileSync(join(plain.root, "run.json"), JSON.stringify({ testResults: [{ name: "a.test.ts", assertionResults: [
       { ancestorTitles: [], title: "[INV-101] counts", status: "passed" },
@@ -359,8 +359,15 @@ it("[INV-05] [INV-06] [INV-23] reads only the named report, registry, test files
     expect(module.startsWith(distPrefix) || module.startsWith(dependencyPrefix)).toBe(true);
     expectedModules.add(module);
   }
+  // Provenance (phase 2): the sidecar next to the report path as given, and the search for the registry's `.git`
+  // (here none exists, so every directory from the registry's up to the root is probed once).
+  const gitProbes = [];
+  for (let dir = root; ; dir = dirname(dir)) {
+    gitProbes.push(join(dir, ".git"));
+    if (dirname(dir) === dir) break;
+  }
   expect(new Set(trace.filter(({ path }) => path !== importTrace && !expectedModules.has(path)).map(({ path }) => path))).toEqual(new Set([
-    root, file, join(root, "a.test.ts"), join(root, "pytest.ini"), report,
+    root, file, join(root, "a.test.ts"), join(root, "pytest.ini"), report, `${report}.provenance.json`, ...gitProbes,
     resolve(dirname(bin), "../package.json"), resolve(dirname(bin), "../schema/invariants.v0.schema.json"),
   ]));
   expect(trace.every((entry) => ["read", "open", "stat"].includes(entry.kind))).toBe(true);

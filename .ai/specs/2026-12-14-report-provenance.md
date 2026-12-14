@@ -161,7 +161,7 @@ Without a run expected (a local run), `run` is not compared: provenance binds to
 - `stamp` keeps its stale-file guard locally: a report whose start time is earlier than HEAD's commit time is refused (exit `2`). So for strict mode locally the order is "commit, then run tests, then stamp"; a report produced before the last commit must be produced again. That is the intended cost of binding a report to a commit.
 - Strict locally (`--require-provenance`): every report needs a sidecar whose commit is HEAD. The usual local flow is `vitest run --reporter=json --outputFile=r.json && invariantly stamp r.json && invariantly check --report r.json --require-provenance`.
 - **Limit (Q10):** uncommitted edits are invisible: a report produced from an edited work tree is stamped and accepted as HEAD's. Not a problem in CI (the work tree is the checkout); documented for local use.
-- Outside a git repository: no expected commit: status `unchecked` (warning; strict: exit `2`).
+- Outside a git repository: no expected commit: status `unchecked` (warning; strict: exit `2`). *Amended 2026-12-14, phase 2 implementation (PR #143):* `unchecked` applies to a report with a usable sidecar; a report without a sidecar is `missing` (no per-report warning) also outside a repository, and a sidecar whose hash or run differs is `mismatch` even without an expected commit. Strict mode refuses all three alike.
 
 ### GitHub Action
 

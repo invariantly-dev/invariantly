@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
-import type { ReportEntry, ReportStatus, RunnerReport } from "./report.js";
+import type { ExpectedIdentity, ReportEntry, ReportStatus, RunIdentity, RunnerReport, Sidecar } from "./report.js";
 import { validateText, type Problem } from "./validate.js";
 
 // `invariantly check` links tests to rules by the `[INV-NN]` marker in vitest test
@@ -66,6 +66,8 @@ export interface CheckResult {
   reports?: ReportSummary[];
   notExecuted?: RuleLocation[];
   ruleFacts?: RuleFact[];
+  /** With `--report` and provenance input: the identity the sidecars were compared with. */
+  provenance?: ExpectedProvenance;
 }
 
 type TestExecution = "passed" | "failed" | "skipped" | "absent" | "out-of-scope" | "unmatchable";
@@ -160,7 +162,7 @@ const MARKER = /\[(INV-[0-9]{2,})\]/g;
 export interface CheckOptions {
   /** Receives diagnostics that do not change the result: lexical faults, configuration problems, `skipif` coverage. */
   warn?: (message: string) => void;
-  runnerReports?: { reports: RunnerReport[]; roots: string[] };
+  runnerReports?: { reports: RunnerReport[]; roots: string[]; provenance?: ProvenanceInput };
 }
 
 /**
@@ -205,7 +207,8 @@ export async function checkRegistryText(
       if (!report.entries.length) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
       return { path: report.path, format: report.format, entries: report.entries.length, families: [], matched: 0, ambiguous: 0 };
     });
-    return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [] } : {}) } };
+    const provenance = reports && options.runnerReports?.provenance ? compareProvenance(reports, options.runnerReports.provenance, warn) : undefined;
+    return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [], ...provenance } : {}) } };
   }
 
   const rules = (parse(text) as { rules: { id: string; tests?: string[]; status?: string }[] }).rules;
@@ -353,6 +356,10 @@ export async function checkRegistryText(
     ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn)
     : undefined;
   const reportFacts = evidence ? applyRunnerEvidence(evidence, rules, index, knownLinks, warn) : undefined;
+  // After every evidence warning: provenance never changes evidence, `ok` or the exit code (phase 2, advisory).
+  const provenance = reportFacts && options.runnerReports?.provenance
+    ? compareProvenance(reportFacts.reports, options.runnerReports.provenance, warn)
+    : undefined;
   // Not passed to `options.warn`: in human mode the CLI prints it as an `ℹ` line on stdout, not a `⚠` warning.
   const unapproved = notApproved(rules, file);
   if (unapproved) warnings.push(unapproved);
@@ -368,6 +375,7 @@ export async function checkRegistryText(
       warnings,
       linkNotes,
       ...reportFacts,
+      ...provenance,
     },
     scan: { index, inTestSet, faulted },
   };
@@ -836,6 +844,112 @@ export interface ReportSummary {
   entries: number;
   matched: number;
   ambiguous: number;
+  /** With provenance input: how the report's sidecar compares with the expected identity. */
+  provenance?: ReportProvenance;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Report provenance (.ai/specs/2026-12-14-report-provenance.md, phase 2: advisory). The sidecars and the
+// expected identity are read by the CLI (report.ts); this part only compares. It never changes evidence,
+// `ok` or the exit code: a missing, malformed or mismatching manifest adds warnings and nothing else.
+// ---------------------------------------------------------------------------------------------
+
+/** What the CLI read for provenance: the expected identity, and per report (in `reports` order) its facts and sidecar. */
+export interface ProvenanceInput {
+  expected: ExpectedIdentity;
+  reports: { sha256: string; bytes: number; startTime: string | null; sidecar: Sidecar }[];
+}
+
+/** The `--json` top-level `provenance`: the identity sidecars are compared with. */
+export interface ExpectedProvenance {
+  required: boolean;
+  commit: string | null;
+  run: RunIdentity | null;
+}
+
+/** `reports[].provenance`. `status` and `reasons` are open enums. */
+export interface ReportProvenance {
+  status: "match" | "mismatch" | "missing" | "unchecked";
+  /** Copied from the sidecar; null without a usable one. */
+  commit: string | null;
+  run: RunIdentity | null;
+  /** For `mismatch`: `hash`, `commit`, `run`, `attempt`, `unsupported manifest version`, `malformed manifest`. */
+  reasons: string[];
+  /** The report's own start time. */
+  startTime: string | null;
+  /** Null when not evaluated: no start time, no HEAD commit (or committer time), or no CI run identity (Q8). */
+  olderThanCommit: boolean | null;
+}
+
+const short = (id: string): string => id.slice(0, 7);
+
+/**
+ * Compares each report's sidecar with the expected identity, adds `provenance` to each summary, and warns
+ * `report-provenance-mismatch`, `report-provenance-unchecked` and (with a CI run identity) `report-older-than-commit`.
+ */
+export function compareProvenance(
+  summaries: ReportSummary[], input: ProvenanceInput, warn: (warning: Warning) => void,
+): { provenance: ExpectedProvenance } {
+  const { expected } = input;
+  summaries.forEach((summary, index) => {
+    const facts = input.reports[index];
+    if (!facts) return;
+    const { sidecar } = facts;
+    const path = summary.path;
+    // Q8 as answered (D35): only with an expected commit and a CI run identity.
+    const olderThanCommit = facts.startTime !== null && expected.committedAt !== null && expected.run !== null
+      ? Date.parse(facts.startTime) < Date.parse(expected.committedAt)
+      : null;
+    const reasons: string[] = [];
+    const details: string[] = [];
+    let status: ReportProvenance["status"];
+    if (sidecar.kind === "absent") {
+      status = "missing";
+    } else if (sidecar.kind === "invalid") {
+      status = "mismatch";
+      reasons.push(sidecar.reason);
+      details.push(`${sidecar.reason}: ${path}.provenance.json ${sidecar.detail}`);
+    } else {
+      const { manifest } = sidecar;
+      if (manifest.report.sha256 !== facts.sha256 || manifest.report.bytes !== facts.bytes) {
+        reasons.push("hash");
+        details.push(`report changed after stamping (sha256 ${short(manifest.report.sha256)} ≠ ${short(facts.sha256)})`);
+      }
+      if (expected.commit !== null && manifest.commit !== expected.commit) {
+        reasons.push("commit");
+        details.push(`commit ${short(manifest.commit)} ≠ HEAD ${short(expected.commit)}`);
+      }
+      if (expected.run !== null) {
+        if (manifest.run === null || manifest.run.id !== expected.run.id) {
+          reasons.push("run");
+          details.push(`run ${manifest.run?.id ?? "none"} ≠ ${expected.run.id}`);
+        } else if (Number(manifest.run.attempt) > Number(expected.run.attempt)) {
+          reasons.push("attempt");
+          details.push(`attempt ${manifest.run.attempt} > ${expected.run.attempt}`);
+        }
+      }
+      status = reasons.length ? "mismatch" : expected.commit === null ? "unchecked" : "match";
+    }
+    const manifest = sidecar.kind === "manifest" ? sidecar.manifest : undefined;
+    summary.provenance = {
+      status, commit: manifest?.commit ?? null, run: manifest?.run ?? null, reasons, startTime: facts.startTime, olderThanCommit,
+    };
+    if (status === "mismatch") {
+      warn({ code: "report-provenance-mismatch", path, message: `${path}: provenance mismatch: ${details.join("; ")}; its evidence still counts` });
+    } else if (status === "unchecked") {
+      warn({
+        code: "report-provenance-unchecked", path,
+        message: `${path}: provenance not checked: no HEAD commit to compare with (${expected.commitProblem ?? "unknown"}); its evidence still counts`,
+      });
+    }
+    if (olderThanCommit) {
+      warn({
+        code: "report-older-than-commit", path,
+        message: `${path}: report started ${facts.startTime}, before the HEAD commit ${short(expected.commit!)} was committed ${expected.committedAt}; its evidence still counts`,
+      });
+    }
+  });
+  return { provenance: { required: false, commit: expected.commit, run: expected.run } };
 }
 
 export class UnmappedReportError extends Error {
