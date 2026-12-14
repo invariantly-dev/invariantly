@@ -1,0 +1,2075 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] empty report: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ empty.json: report has no entries
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report (1 reports, 0 entries, 0 matched)
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-101",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-101] counts",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-101] counts",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "empty.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 0,
+      "matched": 0,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-101",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "warnings": [
+    {
+      "code": "report-empty",
+      "message": "empty.json: report has no entries",
+      "path": "empty.json"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] invalid registry: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ empty.json: report has no entries
+✖ invariants.yaml: 1 problem(s)
+  /rules  must be array
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "/rules",
+      "message": "must be array"
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "empty.json",
+      "format": "vitest-json",
+      "entries": 0,
+      "families": [],
+      "matched": 0,
+      "ambiguous": 0
+    }
+  ],
+  "notExecuted": [],
+  "ruleFacts": [],
+  "warnings": [
+    {
+      "code": "report-empty",
+      "message": "empty.json: report has no entries",
+      "path": "empty.json"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] pytest xunit1: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (2 test file(s))
+  INV-113  no active test
+✖ INV-112: linked but not executed: tests/test_outcomes.py::test_setup_error (skipped in reports)
+Executed: 1 of 3 linked rules; 1 not executed; 1 not covered by a report (1 reports, 9 entries, 9 matched)
+",
+    "stdout": "ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-113",
+      "path": "/rules/3",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-110",
+      "file": "other.test.js",
+      "line": 1,
+      "test": "[INV-110] JavaScript",
+      "active": true,
+      "via": "marker",
+      "ref": "other.test.js::[INV-110] JavaScript",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-112",
+      "file": "tests/test_outcomes.py",
+      "line": 28,
+      "test": "test_setup_error",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/test_outcomes.py::test_setup_error",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-111",
+      "file": "tests/test_outcomes.py",
+      "line": 40,
+      "test": "test_parameter",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/test_outcomes.py::test_parameter",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/pytest/xunit1.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 9,
+      "matched": 9,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-110",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-111",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-112",
+      "path": "/rules/2",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-113",
+      "path": "/rules/3",
+      "linked": false,
+      "executed": null
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-112",
+      "path": "/rules/2"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] pytest xunit2 + integration: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (2 test file(s))
+  INV-113  no active test
+✖ INV-112: linked but not executed: tests/test_outcomes.py::test_setup_error (skipped in reports)
+Executed: 1 of 3 linked rules; 1 not executed; 1 not covered by a report (2 reports, 10 entries, 10 matched)
+",
+    "stdout": "ℹ 4 of 4 rules are not approved yet (proposed 4, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-113",
+      "path": "/rules/3",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-110",
+      "file": "other.test.js",
+      "line": 1,
+      "test": "[INV-110] JavaScript",
+      "active": true,
+      "via": "marker",
+      "ref": "other.test.js::[INV-110] JavaScript",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-112",
+      "file": "tests/test_outcomes.py",
+      "line": 28,
+      "test": "test_setup_error",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/test_outcomes.py::test_setup_error",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-111",
+      "file": "tests/test_outcomes.py",
+      "line": 40,
+      "test": "test_parameter",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/test_outcomes.py::test_parameter",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/pytest/xunit2.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 9,
+      "matched": 9,
+      "ambiguous": 0
+    },
+    {
+      "path": "<fixtures>/pytest/integration.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-110",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-111",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-112",
+      "path": "/rules/2",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-113",
+      "path": "/rules/3",
+      "linked": false,
+      "executed": null
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-112",
+      "path": "/rules/2"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "4 of 4 rules are not approved yet (proposed 4, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] unmapped report (exit 2): same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 2,
+    "stderr": "<fixtures>/vitest/full.json: 10 entries, none maps to a scanned test file; check --report-root (the runner's paths may start elsewhere)
+",
+    "stdout": "",
+  },
+  {
+    "status": 2,
+    "stderr": "<fixtures>/vitest/full.json: 10 entries, none maps to a scanned test file; check --report-root (the runner's paths may start elsewhere)
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest alternate-root.json: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure
+✖ invariants.yaml: 5 problem(s) (3 test file(s))
+  INV-103  no active test (1 skipped or todo)
+  INV-104  no active test (1 skipped or todo)
+✖ INV-105: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped (skipped in reports)
+✖ INV-106: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime (skipped in reports)
+✖ INV-108: linked but not executed: tests/excluded.test.js::[INV-108] is excluded by include (absent from reports)
+Executed: 3 of 6 linked rules; 3 not executed; 0 not covered by a report (1 reports, 10 entries, 10 matched)
+",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 8,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "skipped": 1
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-108",
+      "file": "tests/excluded.test.js",
+      "line": 3,
+      "test": "[INV-108] is excluded by include",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/excluded.test.js::[INV-108] is excluded by include",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-101",
+      "file": "tests/included-outcomes.test.js",
+      "line": 7,
+      "test": "[INV-101] adds two numbers",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-101] adds two numbers",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-102",
+      "file": "tests/included-outcomes.test.js",
+      "line": 11,
+      "test": "[INV-102] reports an assertion failure",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-103",
+      "file": "tests/included-outcomes.test.js",
+      "line": 16,
+      "test": "[INV-103] is explicitly skipped",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-103] is explicitly skipped"
+    },
+    {
+      "id": "INV-104",
+      "file": "tests/included-outcomes.test.js",
+      "line": 17,
+      "test": "[INV-104] is planned",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-104] is planned"
+    },
+    {
+      "id": "INV-105",
+      "file": "tests/included-outcomes.test.js",
+      "line": 18,
+      "test": "[INV-105] is conditionally skipped",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-106",
+      "file": "tests/included-outcomes.test.js",
+      "line": 19,
+      "test": "[INV-106] skips at runtime",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-107",
+      "file": "tests/included-parameters.test.js",
+      "line": 3,
+      "test": "[INV-107] doubles %i",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-parameters.test.js::[INV-107] doubles %i",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/alternate-root.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 10,
+      "matched": 10,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-101",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-102",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-105",
+      "path": "/rules/4",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-107",
+      "path": "/rules/6",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-105",
+      "path": "/rules/4"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "path": "tests/included-outcomes.test.js",
+      "line": 11
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest full.json: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure
+✖ invariants.yaml: 5 problem(s) (3 test file(s))
+  INV-103  no active test (1 skipped or todo)
+  INV-104  no active test (1 skipped or todo)
+✖ INV-105: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped (skipped in reports)
+✖ INV-106: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime (skipped in reports)
+✖ INV-108: linked but not executed: tests/excluded.test.js::[INV-108] is excluded by include (absent from reports)
+Executed: 3 of 6 linked rules; 3 not executed; 0 not covered by a report (1 reports, 10 entries, 10 matched)
+",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 8,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "skipped": 1
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-108",
+      "file": "tests/excluded.test.js",
+      "line": 3,
+      "test": "[INV-108] is excluded by include",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/excluded.test.js::[INV-108] is excluded by include",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-101",
+      "file": "tests/included-outcomes.test.js",
+      "line": 7,
+      "test": "[INV-101] adds two numbers",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-101] adds two numbers",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-102",
+      "file": "tests/included-outcomes.test.js",
+      "line": 11,
+      "test": "[INV-102] reports an assertion failure",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-103",
+      "file": "tests/included-outcomes.test.js",
+      "line": 16,
+      "test": "[INV-103] is explicitly skipped",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-103] is explicitly skipped"
+    },
+    {
+      "id": "INV-104",
+      "file": "tests/included-outcomes.test.js",
+      "line": 17,
+      "test": "[INV-104] is planned",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-104] is planned"
+    },
+    {
+      "id": "INV-105",
+      "file": "tests/included-outcomes.test.js",
+      "line": 18,
+      "test": "[INV-105] is conditionally skipped",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-106",
+      "file": "tests/included-outcomes.test.js",
+      "line": 19,
+      "test": "[INV-106] skips at runtime",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-107",
+      "file": "tests/included-parameters.test.js",
+      "line": 3,
+      "test": "[INV-107] doubles %i",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-parameters.test.js::[INV-107] doubles %i",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/full.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 10,
+      "matched": 10,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-101",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-102",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-105",
+      "path": "/rules/4",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-107",
+      "path": "/rules/6",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-105",
+      "path": "/rules/4"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "path": "tests/included-outcomes.test.js",
+      "line": 11
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest full.xml: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure
+✖ invariants.yaml: 5 problem(s) (3 test file(s))
+  INV-103  no active test (1 skipped or todo)
+  INV-104  no active test (1 skipped or todo)
+✖ INV-105: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped (skipped in reports)
+✖ INV-106: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime (skipped in reports)
+✖ INV-108: linked but not executed: tests/excluded.test.js::[INV-108] is excluded by include (absent from reports)
+Executed: 3 of 6 linked rules; 3 not executed; 0 not covered by a report (1 reports, 8 entries, 8 matched)
+",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 8,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "skipped": 1
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-108",
+      "file": "tests/excluded.test.js",
+      "line": 3,
+      "test": "[INV-108] is excluded by include",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/excluded.test.js::[INV-108] is excluded by include",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-101",
+      "file": "tests/included-outcomes.test.js",
+      "line": 7,
+      "test": "[INV-101] adds two numbers",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-101] adds two numbers",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-102",
+      "file": "tests/included-outcomes.test.js",
+      "line": 11,
+      "test": "[INV-102] reports an assertion failure",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-103",
+      "file": "tests/included-outcomes.test.js",
+      "line": 16,
+      "test": "[INV-103] is explicitly skipped",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-103] is explicitly skipped"
+    },
+    {
+      "id": "INV-104",
+      "file": "tests/included-outcomes.test.js",
+      "line": 17,
+      "test": "[INV-104] is planned",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-104] is planned"
+    },
+    {
+      "id": "INV-105",
+      "file": "tests/included-outcomes.test.js",
+      "line": 18,
+      "test": "[INV-105] is conditionally skipped",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-106",
+      "file": "tests/included-outcomes.test.js",
+      "line": 19,
+      "test": "[INV-106] skips at runtime",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-107",
+      "file": "tests/included-parameters.test.js",
+      "line": 3,
+      "test": "[INV-107] doubles %i",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-parameters.test.js::[INV-107] doubles %i",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/full.xml",
+      "format": "junit",
+      "families": [
+        "javascript"
+      ],
+      "entries": 8,
+      "matched": 8,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-101",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-102",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-105",
+      "path": "/rules/4",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-107",
+      "path": "/rules/6",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-105",
+      "path": "/rules/4"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "path": "tests/included-outcomes.test.js",
+      "line": 11
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest shards: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure
+✖ invariants.yaml: 5 problem(s) (3 test file(s))
+  INV-103  no active test (1 skipped or todo)
+  INV-104  no active test (1 skipped or todo)
+✖ INV-105: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped (skipped in reports)
+✖ INV-106: linked but not executed: tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime (skipped in reports)
+✖ INV-108: linked but not executed: tests/excluded.test.js::[INV-108] is excluded by include (absent from reports)
+Executed: 3 of 6 linked rules; 3 not executed; 0 not covered by a report (2 reports, 10 entries, 10 matched)
+",
+    "stdout": "ℹ 8 of 8 rules are not approved yet (proposed 8, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 8,
+  "problems": [],
+  "testFileCount": 3,
+  "untested": [
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "skipped": 1
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "skipped": 1
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-108",
+      "file": "tests/excluded.test.js",
+      "line": 3,
+      "test": "[INV-108] is excluded by include",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/excluded.test.js::[INV-108] is excluded by include",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-101",
+      "file": "tests/included-outcomes.test.js",
+      "line": 7,
+      "test": "[INV-101] adds two numbers",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-101] adds two numbers",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-102",
+      "file": "tests/included-outcomes.test.js",
+      "line": 11,
+      "test": "[INV-102] reports an assertion failure",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-103",
+      "file": "tests/included-outcomes.test.js",
+      "line": 16,
+      "test": "[INV-103] is explicitly skipped",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-103] is explicitly skipped"
+    },
+    {
+      "id": "INV-104",
+      "file": "tests/included-outcomes.test.js",
+      "line": 17,
+      "test": "[INV-104] is planned",
+      "active": false,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-104] is planned"
+    },
+    {
+      "id": "INV-105",
+      "file": "tests/included-outcomes.test.js",
+      "line": 18,
+      "test": "[INV-105] is conditionally skipped",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-105] is conditionally skipped",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-106",
+      "file": "tests/included-outcomes.test.js",
+      "line": 19,
+      "test": "[INV-106] skips at runtime",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-outcomes.test.js::arithmetic > [INV-106] skips at runtime",
+      "execution": "skipped"
+    },
+    {
+      "id": "INV-107",
+      "file": "tests/included-parameters.test.js",
+      "line": 3,
+      "test": "[INV-107] doubles %i",
+      "active": true,
+      "via": "marker",
+      "ref": "tests/included-parameters.test.js::[INV-107] doubles %i",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/shard-1-of-2.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 7,
+      "matched": 7,
+      "ambiguous": 0
+    },
+    {
+      "path": "<fixtures>/vitest/shard-2-of-2.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 3,
+      "matched": 3,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-101",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-102",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-103",
+      "path": "/rules/2",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-104",
+      "path": "/rules/3",
+      "linked": false,
+      "executed": null
+    },
+    {
+      "id": "INV-105",
+      "path": "/rules/4",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-107",
+      "path": "/rules/6",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-105",
+      "path": "/rules/4"
+    },
+    {
+      "id": "INV-106",
+      "path": "/rules/5"
+    },
+    {
+      "id": "INV-108",
+      "path": "/rules/7"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-102: linked test failed in a report: tests/included-outcomes.test.js::arithmetic > addition > [INV-102] reports an assertion failure",
+      "path": "tests/included-outcomes.test.js",
+      "line": 11
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "8 of 8 rules are not approved yet (proposed 8, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/each.json: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ <fixtures>/vitest/surplus/each.json: ambiguous report entry "/tmp/invariantly-vitest-surplus-fixtures/project/tests/each/orders.test.js" :: "refund 1" (the same rendered title was both run and not run for the .each/.for template at tests/each/orders.test.js:5: 2 entries; a test registered outside the file, for example by an imported helper, may share the title)
+✖ invariants.yaml: 2 problem(s) (15 test file(s))
+✖ INV-01: linked but not executed: tests/orders.test.js::refund 1 (absent from reports)
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (absent from reports)
+Executed: 0 of 2 linked rules; 2 not executed; 0 not covered by a report (1 reports, 27 entries, 25 matched)
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "absent"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/each.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 27,
+      "matched": 25,
+      "ambiguous": 2
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-entry-ambiguous",
+      "path": "<fixtures>/vitest/surplus/each.json",
+      "message": "<fixtures>/vitest/surplus/each.json: ambiguous report entry \\"/tmp/invariantly-vitest-surplus-fixtures/project/tests/each/orders.test.js\\" :: \\"refund 1\\" (the same rendered title was both run and not run for the .each/.for template at tests/each/orders.test.js:5: 2 entries; a test registered outside the file, for example by an imported helper, may share the title)"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/each.xml: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ <fixtures>/vitest/surplus/each.xml: ambiguous report entry "tests/each/orders.test.js" :: "refund 1" (the same rendered title was both run and not run for the .each/.for template at tests/each/orders.test.js:5: 2 entries; a test registered outside the file, for example by an imported helper, may share the title)
+✖ invariants.yaml: 2 problem(s) (15 test file(s))
+✖ INV-01: linked but not executed: tests/orders.test.js::refund 1 (absent from reports)
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (absent from reports)
+Executed: 0 of 2 linked rules; 2 not executed; 0 not covered by a report (1 reports, 20 entries, 18 matched)
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "absent"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/each.xml",
+      "format": "junit",
+      "families": [
+        "javascript"
+      ],
+      "entries": 20,
+      "matched": 18,
+      "ambiguous": 2
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-entry-ambiguous",
+      "path": "<fixtures>/vitest/surplus/each.xml",
+      "message": "<fixtures>/vitest/surplus/each.xml: ambiguous report entry \\"tests/each/orders.test.js\\" :: \\"refund 1\\" (the same rendered title was both run and not run for the .each/.for template at tests/each/orders.test.js:5: 2 entries; a test registered outside the file, for example by an imported helper, may share the title)"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/each-projects.json: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (15 test file(s))
+✖ INV-01: linked but not executed: tests/orders.test.js::refund 1 (absent from reports)
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (absent from reports)
+Executed: 0 of 2 linked rules; 2 not executed; 0 not covered by a report (1 reports, 6 entries, 6 matched)
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "absent"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/each-projects.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 6,
+      "matched": 6,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/each-projects.xml: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (15 test file(s))
+✖ INV-01: linked but not executed: tests/orders.test.js::refund 1 (absent from reports)
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (absent from reports)
+Executed: 0 of 2 linked rules; 2 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "absent"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/each-projects.xml",
+      "format": "junit",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/files.json: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ <fixtures>/vitest/surplus/files.json: ambiguous report entry "/tmp/invariantly-vitest-surplus-fixtures/project/tests/orders.test.js" :: "refund 1" (more report entries than scanned tests for this title: 2 entries, 1 declaration at tests/orders.test.js:5; a test registered outside the file, for example by an imported helper, may share the title)
+⚠ <fixtures>/vitest/surplus/files.json: ambiguous report entry "/tmp/invariantly-vitest-surplus-fixtures/project/tests/same.test.js" :: "refund 1" (2 entries)
+⚠ INV-01: linked test cannot be matched to report entries: tests/orders.test.js::refund 1
+✖ invariants.yaml: 1 problem(s) (15 test file(s))
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (skipped in reports)
+Executed: 0 of 2 linked rules; 1 not executed; 1 not covered by a report (1 reports, 18 entries, 14 matched)
+1 linked test could not be matched to a report entry
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "unmatchable"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "skipped"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/files.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 18,
+      "matched": 14,
+      "ambiguous": 4
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-entry-ambiguous",
+      "path": "<fixtures>/vitest/surplus/files.json",
+      "message": "<fixtures>/vitest/surplus/files.json: ambiguous report entry \\"/tmp/invariantly-vitest-surplus-fixtures/project/tests/orders.test.js\\" :: \\"refund 1\\" (more report entries than scanned tests for this title: 2 entries, 1 declaration at tests/orders.test.js:5; a test registered outside the file, for example by an imported helper, may share the title)"
+    },
+    {
+      "code": "report-entry-ambiguous",
+      "path": "<fixtures>/vitest/surplus/files.json",
+      "message": "<fixtures>/vitest/surplus/files.json: ambiguous report entry \\"/tmp/invariantly-vitest-surplus-fixtures/project/tests/same.test.js\\" :: \\"refund 1\\" (2 entries)"
+    },
+    {
+      "code": "report-test-unmatchable",
+      "message": "INV-01: linked test cannot be matched to report entries: tests/orders.test.js::refund 1",
+      "path": "tests/orders.test.js",
+      "line": 5
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/files.xml: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "⚠ <fixtures>/vitest/surplus/files.xml: ambiguous report entry "tests/orders.test.js" :: "refund 1" (more report entries than scanned tests for this title: 2 entries, 1 declaration at tests/orders.test.js:5; a test registered outside the file, for example by an imported helper, may share the title)
+⚠ <fixtures>/vitest/surplus/files.xml: ambiguous report entry "tests/same.test.js" :: "refund 1" (2 entries)
+⚠ INV-01: linked test cannot be matched to report entries: tests/orders.test.js::refund 1
+✖ invariants.yaml: 1 problem(s) (15 test file(s))
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (skipped in reports)
+Executed: 0 of 2 linked rules; 1 not executed; 1 not covered by a report (1 reports, 12 entries, 8 matched)
+1 linked test could not be matched to a report entry
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "unmatchable"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "skipped"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/files.xml",
+      "format": "junit",
+      "families": [
+        "javascript"
+      ],
+      "entries": 12,
+      "matched": 8,
+      "ambiguous": 4
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "report-entry-ambiguous",
+      "path": "<fixtures>/vitest/surplus/files.xml",
+      "message": "<fixtures>/vitest/surplus/files.xml: ambiguous report entry \\"tests/orders.test.js\\" :: \\"refund 1\\" (more report entries than scanned tests for this title: 2 entries, 1 declaration at tests/orders.test.js:5; a test registered outside the file, for example by an imported helper, may share the title)"
+    },
+    {
+      "code": "report-entry-ambiguous",
+      "path": "<fixtures>/vitest/surplus/files.xml",
+      "message": "<fixtures>/vitest/surplus/files.xml: ambiguous report entry \\"tests/same.test.js\\" :: \\"refund 1\\" (2 entries)"
+    },
+    {
+      "code": "report-test-unmatchable",
+      "message": "INV-01: linked test cannot be matched to report entries: tests/orders.test.js::refund 1",
+      "path": "tests/orders.test.js",
+      "line": 5
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/projects.json: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (15 test file(s))
+✖ INV-01: linked but not executed: tests/orders.test.js::refund 1 (absent from reports)
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (absent from reports)
+Executed: 0 of 2 linked rules; 2 not executed; 0 not covered by a report (1 reports, 6 entries, 6 matched)
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "absent"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/projects.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 6,
+      "matched": 6,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`characterization: check --report without sidecars > [INV-08] [INV-23] vitest surplus/projects.xml: same exit code and output as before provenance, locally and in a CI run 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 2 problem(s) (15 test file(s))
+✖ INV-01: linked but not executed: tests/orders.test.js::refund 1 (absent from reports)
+✖ INV-02: linked but not executed: tests/control.test.js::refund 1 (absent from reports)
+Executed: 0 of 2 linked rules; 2 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 15,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "tests/orders.test.js",
+      "line": 5,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/orders.test.js::refund 1",
+      "execution": "absent"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/control.test.js",
+      "line": 4,
+      "test": "refund 1",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/control.test.js::refund 1",
+      "execution": "absent"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<fixtures>/vitest/surplus/projects.xml",
+      "format": "junit",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "no"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "no"
+    }
+  ],
+  "notExecuted": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
