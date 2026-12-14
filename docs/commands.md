@@ -2,6 +2,8 @@
 
 Reference for every `invariantly` command in the current release. Run them with `npx @invariantly/cli <command>`, or as `invariantly <command>` once the package is installed. Requires Node.js 22 or newer. For the registry format see [format.md](format.md); for how the agent commands start your `claude` CLI see [agent-runner.md](agent-runner.md); for the GitHub Action see [github-action.md](github-action.md).
 
+New to invariantly? [getting-started.md](getting-started.md) shows how a rule and its test look and walks through the workflow step by step. What a passing `check` proves and what it does not: [green-check.md](green-check.md). What leaves your machine: [agent-runner.md](agent-runner.md#what-leaves-your-machine). Project status, roadmap and the full documentation list: [status.md](status.md).
+
 - [`validate`](#validate-the-registry-validate)
 - [`check`](#check-that-every-rule-has-a-test-check)
 - [`check --report`](#check-execution-from-runner-reports-check---report)
