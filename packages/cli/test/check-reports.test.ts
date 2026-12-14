@@ -256,6 +256,20 @@ describe("check --report on the built CLI", () => {
     expect(cli(plain.root).stdout).not.toContain("could not be matched");
   });
 
+  it("[INV-08] with --report, the not-approved count is one ℹ line on stdout and never a ⚠ warning on stderr", () => {
+    const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
+    writeFileSync(join(root, "run.json"), JSON.stringify({ testResults: [{ name: "a.test.ts", assertionResults: [
+      { ancestorTitles: [], title: "[INV-101] counts", status: "passed" },
+    ] }] }));
+    const human = cli(root, "--report", "run.json");
+    expect(human.status, human.stderr).toBe(0);
+    const line = "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)";
+    expect(human.stdout.split("\n").filter((l) => l === line)).toHaveLength(1);
+    expect(human.stdout.match(/not approved/g)).toHaveLength(1);
+    expect(human.stderr.split("\n").filter((l) => l.startsWith("⚠") && l.includes("not approved"))).toEqual([]);
+    expect(human.stderr).not.toContain("not approved");
+  });
+
   it("[INV-08] [INV-23] preserves coverage for an empty report and adds fields only with reports", () => {
     const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] counts", () => {});' });
     writeFileSync(join(root, "empty.json"), '{"testResults":[]}');

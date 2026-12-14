@@ -516,6 +516,29 @@ no_test_found: []
       expect(check.stderr.trimEnd().split("\n").at(-1)).toBe(PROPOSE_NOTE);
     });
 
+    it("[INV-04] a valid registry whose first line is the link draft header gets no link sentence", () => {
+      const file = write(header("Draft test links written by `invariantly link`, prompt link-v1."));
+      writeFileSync(join(file, "..", "a.test.ts"), `it("[INV-01] holds", () => {});\n`);
+      for (const command of ["validate", "check"]) {
+        const r = run(command, file);
+        expect(r.status, r.stderr).toBe(0);
+        expect(r.stdout + r.stderr).not.toContain(LINK_NOTE);
+        expect(r.stdout + r.stderr).not.toContain("link draft");
+      }
+    });
+
+    it("[INV-04] an invalid file that starts with the propose draft header gets no propose sentence", () => {
+      const file = write(header("Draft registry written by `invariantly propose`, prompt candidates-v3.").replace(/^    rationale: .*\n/m, ""));
+      writeFileSync(join(file, "..", "a.test.ts"), `it("[INV-01] holds", () => {});\n`);
+      for (const command of ["validate", "check"]) {
+        const r = run(command, file);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('missing required field "rationale"');
+        expect(r.stdout + r.stderr).not.toContain(PROPOSE_NOTE);
+        expect(r.stdout + r.stderr).not.toContain("propose draft header");
+      }
+    });
+
     it("[INV-04] a registry written by invariantly init gets neither sentence", () => {
       const file = write(header("Registry written by `invariantly init`, prompts candidates-v3 and link-v1."));
       writeFileSync(join(file, "..", "a.test.ts"), `it("[INV-01] holds", () => {});\n`);

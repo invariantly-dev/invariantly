@@ -1986,6 +1986,87 @@ exports[`invariantly CLI > validate and check recognise a draft given as the reg
 ]
 `;
 
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] a valid registry whose first line is the link draft header gets no link sentence 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] an invalid file that starts with the propose draft header gets no propose sentence 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  /rules/0  missing required field "rationale"
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"rationale\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
 exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] only no_test_found: exit 1 with the same problems, then one sentence naming apply 1`] = `
 [
   {
