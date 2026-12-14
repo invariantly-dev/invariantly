@@ -16,6 +16,13 @@ const registry = (...ids: string[]) =>
     .map((id) => `  - id: ${id}\n    statement: An order is never shipped before it is paid.\n    source: ADR-007\n    rationale: Goods would leave unpaid.\n`)
     .join("")}`;
 
+/** The `rules-not-approved` warning for a registry of `n` rules without `status`: each counts as `proposed`. */
+const notApproved = (n: number) => ({
+  code: "rules-not-approved",
+  message: `${n} of ${n} rules are not approved yet (proposed ${n}, to-confirm 0)`,
+  path: "invariants.yaml",
+});
+
 /** Creates a throwaway repository: the registry at its root plus the given files. */
 const repo = (ids: string[], files: Record<string, string>) => {
   const root = mkdtempSync(join(tmpdir(), "invariantly-check-"));
@@ -364,7 +371,7 @@ describe("check", () => {
     const result = await checkFile(file, schema);
     expect(result.ok).toBe(false);
     expect(result.untested).toEqual([{ id: "INV-01", path: "/rules/0", skipped: 1 }]);
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings).toEqual([notApproved(1)]);
   });
 
   it.each([
@@ -385,7 +392,7 @@ describe("check", () => {
   ])("[INV-07] still counts a guarding test whose skipIf/runIf condition is not the skipping literal: %s", async (_label, source) => {
     const file = repo(["INV-01"], { "test/a.test.ts": source });
     const result = await checkFile(file, schema);
-    expect(result).toMatchObject({ ok: true, untested: [], unknownMarkers: [], warnings: [] });
+    expect(result).toMatchObject({ ok: true, untested: [], unknownMarkers: [], warnings: [notApproved(1)] });
     expect(result.links).toEqual([expect.objectContaining({ id: "INV-01", active: true })]);
   });
 
@@ -811,6 +818,7 @@ describe("check with a JS lexical fault", () => {
       expect(result.links).toEqual([]);
       expect(result.warnings).toEqual([
         { code: "lexical-fault", message: `${name}:3:18: unterminated string; this file supplies no coverage`, path: name, line: 3 },
+        notApproved(2),
       ]);
       expect(warnings).toEqual([result.warnings[0]!.message]);
     },
@@ -842,6 +850,7 @@ describe("check with a JS lexical fault", () => {
           path: name,
           line: 1,
         },
+        notApproved(2),
       ]);
     },
   );
@@ -868,6 +877,7 @@ describe("check with a JS lexical fault", () => {
       "lexical-fault:test/b_template.test.ts:2",
       "lexical-fault:test/c_brackets.test.ts:2",
       "lexical-fault:test/d_closer.test.ts:2",
+      "rules-not-approved:invariants.yaml:undefined",
     ]);
   });
 
@@ -1258,15 +1268,16 @@ describe("check collects structured warnings", () => {
   const run = async (files: Record<string, string>) => {
     const messages: string[] = [];
     const result = await checkFile(repo(["INV-01"], files), schema, { warn: (m) => messages.push(m) });
-    // The `warn` callback still receives every message, in the same order.
-    expect(messages).toEqual(result.warnings.map((w) => w.message));
+    // The `warn` callback still receives every message, in the same order, except `rules-not-approved`:
+    // the CLI prints that one as an `ℹ` line on stdout, not as a `⚠` warning.
+    expect(messages).toEqual(result.warnings.filter((w) => w.code !== "rules-not-approved").map((w) => w.message));
     return result;
   };
 
   it("returns an empty list when nothing produces a diagnostic, and works without a warn callback", async () => {
-    expect((await run({ "test_a.py": marked })).warnings).toEqual([]);
+    expect((await run({ "test_a.py": marked })).warnings).toEqual([notApproved(1)]);
     const result = await checkFile(repo(["INV-01"], { "test_a.py": `@pytest.mark.skipif(X, reason="x")\n${marked}` }), schema);
-    expect(result.warnings.map((w) => w.code)).toEqual(["skipif-runtime-condition"]);
+    expect(result.warnings.map((w) => w.code)).toEqual(["skipif-runtime-condition", "rules-not-approved"]);
   });
 
   it("returns an empty list for an invalid registry", async () => {
@@ -1284,6 +1295,7 @@ describe("check collects structured warnings", () => {
         path: "tests/test_maybe.py",
         line: 4,
       },
+      notApproved(1),
     ]);
   });
 
@@ -1296,6 +1308,7 @@ describe("check collects structured warnings", () => {
         path: "tests/test_broken.py",
         line: 4,
       },
+      notApproved(1),
     ]);
   });
 
@@ -1307,6 +1320,7 @@ describe("check collects structured warnings", () => {
         message: "pytest.ini: python_functions not evaluated; Python coverage may include tests pytest does not select",
         path: "pytest.ini",
       },
+      notApproved(1),
     ]);
     expect(result.warnings[0]).not.toHaveProperty("line");
   });
@@ -1317,7 +1331,8 @@ describe("check collects structured warnings", () => {
     ["setup.cfg", `[tool:pytest]\n  continuation\n`],
   ])("reports pytest-config-invalid for %s, without a line", async (name, text) => {
     const result = await run({ [name]: text, "test_a.py": marked });
-    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings).toHaveLength(2);
+    expect(result.warnings[1]).toEqual(notApproved(1));
     expect(result.warnings[0]).toEqual({
       code: "pytest-config-invalid",
       message: expect.stringMatching(new RegExp(`^${name.replace(".", "\\.")}: .*; Python tests supply no coverage$`)),
@@ -1383,9 +1398,9 @@ describe("check is read-only and offline", () => {
   it("[INV-06] the check command imports no network, process or AI module", () => {
     const allowed = new Set([
       "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
-      "./base.js", "./check.js", "./git.js", "./report.js", "./validate.js",
+      "./base.js", "./check.js", "./draft-note.js", "./git.js", "./report.js", "./validate.js",
     ]);
-    for (const name of ["base.ts", "check.ts", "git.ts", "index.ts", "report.ts", "validate.ts"]) {
+    for (const name of ["base.ts", "check.ts", "draft-note.ts", "git.ts", "index.ts", "report.ts", "validate.ts"]) {
       const text = source(name);
       for (const spec of imports(text)) expect(allowed, `${name} imports ${spec}`).toContain(spec);
       expect(text, name).not.toMatch(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/);
@@ -1593,6 +1608,7 @@ describe("check with markers only: characterization", () => {
         path: "test/broken.test.ts",
         line: 2,
       },
+      notApproved(5),
     ]);
   });
 
@@ -1602,7 +1618,7 @@ describe("check with markers only: characterization", () => {
     expectCheckGolden([file], dirname(file));
     const human = spawnSync(process.execPath, [bin, "check", file], { encoding: "utf8" });
     expect(human.status).toBe(1);
-    expect(human.stdout).toBe("");
+    expect(human.stdout).toBe("ℹ 5 of 5 rules are not approved yet (proposed 5, to-confirm 0)\n");
     expect(human.stderr.split("\n")).toEqual([
       "⚠ test/broken.test.ts:2:11: unterminated template literal; this file supplies no coverage",
       `✖ ${file}: 4 problem(s) (3 test file(s))`,
@@ -1626,13 +1642,13 @@ describe("check with markers only: characterization", () => {
       { id: "INV-02", file: "test/a.test.ts", line: 4, test: "[INV-02] refunds skipped", active: false },
       { id: "INV-03", file: "tests/test_b.py", line: 4, test: "test_paid", active: true },
     ]);
-    expect(doc.warnings.map((w: { code: string }) => w.code)).toEqual(["lexical-fault"]);
+    expect(doc.warnings.map((w: { code: string }) => w.code)).toEqual(["lexical-fault", "rules-not-approved"]);
 
     const passing = repo(["INV-01"], { "test/a.test.ts": `it("[INV-01] holds", () => {});\n` });
     expectCheckGolden([passing], dirname(passing));
     const ok = spawnSync(process.execPath, [bin, "check", passing], { encoding: "utf8" });
     expect(ok.status).toBe(0);
-    expect(ok.stdout).toBe(`✔ ${passing}: 1 rule(s), each with an active test (1 test file(s))\n`);
+    expect(ok.stdout).toBe(`✔ ${passing}: 1 rule(s), each with an active test (1 test file(s))\nℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)\n`);
   }, 30_000);
 });
 
@@ -1806,7 +1822,7 @@ describe("check with registry links", () => {
     });
     expect(result.linkProblems).toEqual([]);
     expect(result.untested).toEqual([{ id: "INV-01", path: "/rules/0", skipped: 0 }]);
-    expect(result.warnings.map((w) => w.code)).toEqual(["lexical-fault"]);
+    expect(result.warnings.map((w) => w.code)).toEqual(["lexical-fault", "rules-not-approved"]);
   });
 
   it("[INV-07] a test linked by a marker and by the registry counts once; each link is listed with its own via", async () => {
@@ -1845,6 +1861,7 @@ describe("check with registry links", () => {
     expect(result.ok).toBe(true);
     expect(result.warnings).toEqual([
       { code: "skipif-runtime-condition", message: "tests/test_registry.py:23: test_posix: coverage depends on a runtime condition (skipif)", path: "tests/test_registry.py", line: 23 },
+      notApproved(1),
     ]);
   });
 

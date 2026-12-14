@@ -7,7 +7,8 @@ exports[`invariantly CLI > a draft beside the registry > a draft rule does not c
     "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
   a.test.ts:1  marker [INV-90] names no rule in the registry: "[INV-90] from the draft"
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -41,7 +42,13 @@ exports[`invariantly CLI > a draft beside the registry > a draft rule does not c
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -54,6 +61,7 @@ exports[`invariantly CLI > a draft beside the registry > check and validate igno
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -80,7 +88,13 @@ exports[`invariantly CLI > a draft beside the registry > check and validate igno
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -93,6 +107,7 @@ exports[`invariantly CLI > a draft beside the registry > check and validate igno
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -119,7 +134,13 @@ exports[`invariantly CLI > a draft beside the registry > check and validate igno
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -134,7 +155,8 @@ exports[`invariantly CLI > check > [INV-07] reports rules guarded only by skipIf
   INV-01  no active test (1 skipped or todo)
   INV-02  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 2 of 2 rules are not approved yet (proposed 2, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -180,7 +202,13 @@ exports[`invariantly CLI > check > [INV-07] reports rules guarded only by skipIf
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "2 of 2 rules are not approved yet (proposed 2, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -193,6 +221,7 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -219,7 +248,13 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -233,7 +268,8 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -265,7 +301,13 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -279,6 +321,7 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
     "stderr": "⚠ test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -311,6 +354,11 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
       "message": "test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "test_orders.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -326,6 +374,7 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
     "stderr": "⚠ test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -358,6 +407,11 @@ exports[`invariantly CLI > check > [INV-08] exits 0 for a pytest-only repository
       "message": "test_orders.py:3: test_a: coverage depends on a runtime condition (skipif)",
       "path": "test_orders.py",
       "line": 3
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -372,6 +426,7 @@ exports[`invariantly CLI > check > [INV-08] exits 0 when every rule has an activ
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -398,7 +453,13 @@ exports[`invariantly CLI > check > [INV-08] exits 0 when every rule has an activ
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -412,7 +473,8 @@ exports[`invariantly CLI > check > [INV-08] exits 1 for a rule without an active
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test (1 skipped or todo)
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -444,7 +506,13 @@ exports[`invariantly CLI > check > [INV-08] exits 1 for a rule without an active
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -458,7 +526,8 @@ exports[`invariantly CLI > check > [INV-08] exits 1 for a rule without an active
     "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   a.test.ts:2  marker [INV-07] names no rule in the registry: "[INV-07] b"
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -492,7 +561,13 @@ exports[`invariantly CLI > check > [INV-08] exits 1 for a rule without an active
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -861,7 +936,8 @@ exports[`invariantly CLI > check > [INV-08] prints exactly one JSON document wit
   INV-01  no active test
   a.test.ts:1  marker [INV-02] names no rule in the registry: "[INV-02] stale"
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -891,7 +967,13 @@ exports[`invariantly CLI > check > [INV-08] prints exactly one JSON document wit
   ],
   "links": [],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -904,6 +986,7 @@ exports[`invariantly CLI > check > [INV-08] prints exactly one JSON document wit
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -930,7 +1013,13 @@ exports[`invariantly CLI > check > [INV-08] prints exactly one JSON document wit
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -980,7 +1069,8 @@ exports[`invariantly CLI > check > registry links > [INV-08] a link outside the 
 ✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
   INV-01  no active test
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1007,6 +1097,11 @@ exports[`invariantly CLI > check > registry links > [INV-08] a link outside the 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "src/orders.ts"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -1022,6 +1117,7 @@ exports[`invariantly CLI > check > registry links > [INV-08] a link outside the 
     "stderr": "⚠ INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1053,6 +1149,11 @@ exports[`invariantly CLI > check > registry links > [INV-08] a link outside the 
       "code": "link-outside-test-set",
       "message": "INV-01: linked test src/orders.ts::x is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
       "path": "src/orders.ts"
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -1067,6 +1168,7 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 0 when a rule
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1093,7 +1195,13 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 0 when a rule
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1106,6 +1214,7 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 0 when a rule
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1132,7 +1241,13 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 0 when a rule
     }
   ],
   "linkProblems": [],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1148,7 +1263,8 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 1 for a linke
   INV-01  linked test is ambiguous (matches 2 tests): a.test.ts::orders > twice  [/rules/0/tests/2]
   INV-01  linked test not found (names a suite, not a test): a.test.ts::orders  [/rules/0/tests/3]
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1193,7 +1309,13 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 1 for a linke
       "test": "a.test.ts::orders"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1209,7 +1331,8 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 1 for a linke
   INV-01  linked test is ambiguous (matches 2 tests): a.test.ts::orders > twice  [/rules/0/tests/2]
   INV-01  linked test not found (names a suite, not a test): a.test.ts::orders  [/rules/0/tests/3]
 ",
-    "stdout": "",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
   },
   {
     "status": 1,
@@ -1254,7 +1377,13 @@ exports[`invariantly CLI > check > registry links > [INV-08] exits 1 for a linke
       "test": "a.test.ts::orders"
     }
   ],
-  "warnings": []
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
 }
 ",
   },
@@ -1268,6 +1397,7 @@ exports[`invariantly CLI > check > reports a skipif warning in warnings[], not o
     "stderr": "⚠ test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1300,6 +1430,11 @@ exports[`invariantly CLI > check > reports a skipif warning in warnings[], not o
       "message": "test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)",
       "path": "test_orders.py",
       "line": 5
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }
@@ -1315,6 +1450,7 @@ exports[`invariantly CLI > check > reports a skipif warning in warnings[], not o
     "stderr": "⚠ test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)
 ",
     "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
 ",
   },
   {
@@ -1347,6 +1483,892 @@ exports[`invariantly CLI > check > reports a skipif warning in warnings[], not o
       "message": "test_orders.py:5: test_a: coverage depends on a runtime condition (skipif)",
       "path": "test_orders.py",
       "line": 5
+    },
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check counts the rules not approved yet > [INV-08] keeps exit 1 for a failing check and still prints the count 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (1 test file(s))
+  INV-01  no active test
+",
+    "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 0, to-confirm 1)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-02] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-02] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 0, to-confirm 1)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check counts the rules not approved yet > [INV-08] prints no line and no warning when every rule is approved 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    },
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "[INV-02] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-02] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check counts the rules not approved yet > [INV-08] prints no line and no warning when every rule is approved 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (1 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    },
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "[INV-02] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-02] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check counts the rules not approved yet > [INV-08] prints one ℹ line on stdout after the result, counts a rule without status as proposed, and keeps exit 0 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 4 rule(s), each with an active test (1 test file(s))
+ℹ 3 of 4 rules are not approved yet (proposed 2, to-confirm 1)
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    },
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "[INV-02] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-02] holds"
+    },
+    {
+      "id": "INV-03",
+      "file": "a.test.ts",
+      "line": 3,
+      "test": "[INV-03] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-03] holds"
+    },
+    {
+      "id": "INV-04",
+      "file": "a.test.ts",
+      "line": 4,
+      "test": "[INV-04] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-04] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 4 rules are not approved yet (proposed 2, to-confirm 1)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > check counts the rules not approved yet > [INV-08] prints one ℹ line on stdout after the result, counts a rule without status as proposed, and keeps exit 0 2`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 4 rule(s), each with an active test (1 test file(s))
+ℹ 3 of 4 rules are not approved yet (proposed 2, to-confirm 1)
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 4,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    },
+    {
+      "id": "INV-02",
+      "file": "a.test.ts",
+      "line": 2,
+      "test": "[INV-02] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-02] holds"
+    },
+    {
+      "id": "INV-03",
+      "file": "a.test.ts",
+      "line": 3,
+      "test": "[INV-03] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-03] holds"
+    },
+    {
+      "id": "INV-04",
+      "file": "a.test.ts",
+      "line": 4,
+      "test": "[INV-04] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-04] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "3 of 4 rules are not approved yet (proposed 2, to-confirm 1)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] a file that still starts with the propose draft header stays valid, with one sentence 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+This file still starts with the propose draft header: review each rule's status, then delete the header lines.
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] a link draft without its header (top-level links): exit 1 with the same problems, then one sentence naming apply 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 4 problem(s)
+  (file)  missing required field "version"
+  (file)  missing required field "rules"
+  (file)  unknown field "links"
+  (file)  unknown field "no_test_found"
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "missing required field \\"version\\""
+    },
+    {
+      "path": "",
+      "message": "missing required field \\"rules\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"links\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"no_test_found\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] a link draft without its header (top-level links): exit 1 with the same problems, then one sentence naming apply 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 4 problem(s)
+  (file)  missing required field "version"
+  (file)  missing required field "rules"
+  (file)  unknown field "links"
+  (file)  unknown field "no_test_found"
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "missing required field \\"version\\""
+    },
+    {
+      "path": "",
+      "message": "missing required field \\"rules\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"links\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"no_test_found\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] a registry written by invariantly init gets neither sentence 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] a valid registry whose first line is the link draft header gets no link sentence 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 1 rule(s), each with an active test (1 test file(s))
+ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "a.test.ts",
+      "line": 1,
+      "test": "[INV-01] holds",
+      "active": true,
+      "via": "marker",
+      "ref": "a.test.ts::[INV-01] holds"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] an invalid file that starts with the propose draft header gets no propose sentence 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  /rules/0  missing required field "rationale"
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"rationale\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] only no_test_found: exit 1 with the same problems, then one sentence naming apply 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 3 problem(s)
+  (file)  missing required field "version"
+  (file)  missing required field "rules"
+  (file)  unknown field "no_test_found"
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "missing required field \\"version\\""
+    },
+    {
+      "path": "",
+      "message": "missing required field \\"rules\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"no_test_found\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] only no_test_found: exit 1 with the same problems, then one sentence naming apply 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 3 problem(s)
+  (file)  missing required field "version"
+  (file)  missing required field "rules"
+  (file)  unknown field "no_test_found"
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "missing required field \\"version\\""
+    },
+    {
+      "path": "",
+      "message": "missing required field \\"rules\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"no_test_found\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] the link draft as written: exit 1 with the same problems, then one sentence naming apply 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 4 problem(s)
+  (file)  missing required field "version"
+  (file)  missing required field "rules"
+  (file)  unknown field "links"
+  (file)  unknown field "no_test_found"
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "missing required field \\"version\\""
+    },
+    {
+      "path": "",
+      "message": "missing required field \\"rules\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"links\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"no_test_found\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] the link draft as written: exit 1 with the same problems, then one sentence naming apply 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 4 problem(s)
+  (file)  missing required field "version"
+  (file)  missing required field "rules"
+  (file)  unknown field "links"
+  (file)  unknown field "no_test_found"
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "missing required field \\"version\\""
+    },
+    {
+      "path": "",
+      "message": "missing required field \\"rules\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"links\\""
+    },
+    {
+      "path": "",
+      "message": "unknown field \\"no_test_found\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] the link draft header above broken YAML: exit 1 with the same problems, then one sentence naming apply 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1"
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-04] the link draft header above broken YAML: exit 1 with the same problems, then one sentence naming apply 2`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s)
+  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1
+This is a link draft from invariantly link, not a registry: restore invariants.yaml (for example from git), then run invariantly apply invariants.links.proposed.yaml.
+",
+    "stdout": "",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 0,
+  "problems": [
+    {
+      "path": "",
+      "message": "YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1"
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`invariantly CLI > validate and check recognise a draft given as the registry > [INV-08] a propose draft that fails check keeps exit 1; the sentence goes to stderr with the problems 1`] = `
+[
+  {
+    "status": 1,
+    "stderr": "✖ <fixture>/invariants.yaml: 1 problem(s) (0 test file(s))
+  INV-01  no active test
+This file still starts with the propose draft header: review each rule's status, then delete the header lines.
+",
+    "stdout": "ℹ 1 of 1 rules are not approved yet (proposed 1, to-confirm 0)
+",
+  },
+  {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 0,
+  "untested": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 1 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
     }
   ]
 }

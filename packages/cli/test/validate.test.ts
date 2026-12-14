@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { draftKind } from "../src/draft-note.js";
 import { validateFile, validateText } from "../src/validate.js";
 
 const schema = JSON.parse(
@@ -134,5 +135,20 @@ describe("validate", () => {
     await validateFile(file, schema);
     expect(readFileSync(file, "utf8")).toBe(text);
     expect(statSync(file).mtimeMs).toBe(before);
+  });
+
+  it("[INV-03] recognises a draft from the text it is given alone: the module opens no file", () => {
+    const source = readFileSync(new URL("../src/draft-note.ts", import.meta.url), "utf8");
+    expect([...source.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1])).toEqual(["yaml"]);
+    expect(source).not.toMatch(/\bimport\s*\(|\brequire\s*\(/);
+    expect(draftKind("# Draft test links written by `invariantly link`, prompt link-v1.\nlinks: []\n")).toBe("link");
+    expect(draftKind("﻿# Draft test links written by `invariantly link`, prompt link-v1.\r\nlinks: [\n")).toBe("link");
+    expect(draftKind("no_test_found: []\n")).toBe("link");
+    expect(draftKind("version: 0\nrules: []\nlinks: []\n")).toBe("link");
+    expect(draftKind("# Draft registry written by `invariantly propose`, prompt candidates-v3.\nversion: 0\n")).toBe("propose");
+    expect(draftKind("# note\n# Draft registry written by `invariantly propose`\nversion: 0\n")).toBeUndefined();
+    expect(draftKind("# Registry written by `invariantly init`, prompt candidates-v3. No test is linked yet.\nversion: 0\n")).toBeUndefined();
+    expect(draftKind(registry(rule("INV-01")))).toBeUndefined();
+    expect(draftKind("- links\n")).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
 import type { ReportEntry, ReportStatus, RunnerReport } from "./report.js";
 import { validateText, type Problem } from "./validate.js";
@@ -78,7 +78,7 @@ interface RuleFact extends RuleLocation {
 /**
  * A diagnostic that does not change `ok` or the exit code.
  * `code` is an open enum: `pytest-config-invalid`, `pytest-option-ignored`, `lexical-fault`,
- * `skipif-runtime-condition`, `link-outside-test-set`, and with `--report` the `report-*` codes, today; consumers must ignore codes they do not know.
+ * `skipif-runtime-condition`, `link-outside-test-set`, `rules-not-approved`, and with `--report` the `report-*` codes, today; consumers must ignore codes they do not know.
  */
 export interface Warning {
   code: string;
@@ -208,7 +208,7 @@ export async function checkRegistryText(
     return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [] } : {}) } };
   }
 
-  const rules = (parse(text) as { rules: { id: string; tests?: string[] }[] }).rules;
+  const rules = (parse(text) as { rules: { id: string; tests?: string[]; status?: string }[] }).rules;
   const ids = new Set(rules.map((r) => r.id));
   const root = dirname(file);
   const found = await findTestFiles(root);
@@ -353,6 +353,9 @@ export async function checkRegistryText(
     ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn)
     : undefined;
   const reportFacts = evidence ? applyRunnerEvidence(evidence, rules, index, knownLinks, warn) : undefined;
+  // Not passed to `options.warn`: in human mode the CLI prints it as an `ℹ` line on stdout, not a `⚠` warning.
+  const unapproved = notApproved(rules, file);
+  if (unapproved) warnings.push(unapproved);
   return {
     result: {
       ...registry,
@@ -371,6 +374,24 @@ export async function checkRegistryText(
 }
 
 /** A test or suite the scan found, under its identifier. */
+/** The code of the warning that counts the rules not yet `approved`; it never changes `ok`. */
+export const RULES_NOT_APPROVED = "rules-not-approved";
+
+/**
+ * The `rules-not-approved` warning, or nothing when every rule is `approved`. A rule without
+ * `status` counts as `proposed`, the format's default. `path` is the registry, relative to its own directory.
+ */
+function notApproved(rules: readonly { status?: string }[], file: string): Warning | undefined {
+  const proposed = rules.filter((r) => (r.status ?? "proposed") === "proposed").length;
+  const toConfirm = rules.filter((r) => r.status === "to-confirm").length;
+  if (proposed + toConfirm === 0) return undefined;
+  return {
+    code: RULES_NOT_APPROVED,
+    message: `${proposed + toConfirm} of ${rules.length} rules are not approved yet (proposed ${proposed}, to-confirm ${toConfirm})`,
+    path: basename(file),
+  };
+}
+
 export interface IndexedTest {
   kind: "suite" | "test";
   file: string;

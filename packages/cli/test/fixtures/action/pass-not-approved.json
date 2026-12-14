@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 3,
+  "problems": [],
+  "testFileCount": 1,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 1,
+      "test": "[INV-01] a",
+      "active": true
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "[INV-02] b",
+      "active": true
+    },
+    {
+      "id": "INV-03",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "[INV-03] c",
+      "active": true
+    }
+  ],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "12 of 40 rules are not approved yet (proposed 9, to-confirm 3)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
