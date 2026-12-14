@@ -1,6 +1,6 @@
 # Run it in GitHub Actions
 
-> **Not in a release tag yet.** No `vX.Y.Z` tag of this repository contains `action.yml` yet; until the first one, reference the Action by a commit SHA on `main`. The Action runs the CLI version in its own `packages/cli/package.json` (today `@invariantly/cli@0.0.12`, which has `--base`).
+> **Not in a release tag yet.** No `vX.Y.Z` tag of this repository contains `action.yml` yet; until the first one, reference the Action by a commit SHA on `main`. The Action runs the CLI version in its own `packages/cli/package.json` (today `@invariantly/cli@0.0.13`, which has `--base`).
 
 This repository ships a composite GitHub Action at its root. One step after `actions/checkout` runs `invariantly check --base <the PR's base commit>` with a pinned `@invariantly/cli`:
 
@@ -104,7 +104,7 @@ Run the Action after the tests. `if: ${{ !cancelled() }}` makes it run when test
 
 ## Require report provenance
 
-> **Minimum version.** The `require-provenance` input exists only in Action references after `0.0.12` (the next release, which runs a CLI with `invariantly stamp` and `check --require-provenance`, or a later commit SHA on `main` once its `packages/cli/package.json` names that release). An older reference warns about an unexpected input and ignores it, so provenance is silently not required; its summary then has no `Provenance: required` line. If you set `require-provenance: true` and the summary does not say `required`, the pinned Action is too old. A commit on `main` that has the input but still runs CLI `0.0.12` fails with exit `2` under *could not run* (the CLI rejects `--require-provenance` as an unknown option); its summary reads `Provenance: not reported by this CLI version.` when the input is off.
+> **Minimum version.** The `require-provenance` input exists only in Action references whose `packages/cli/package.json` names `0.0.13` or later (CLI `0.0.13` is the first with `invariantly stamp` and `check --require-provenance`). An older reference warns about an unexpected input and ignores it, so provenance is silently not required; its summary then has no `Provenance: required` line. If you set `require-provenance: true` and the summary does not say `required`, the pinned Action is too old. A commit on `main` that has the input but still runs CLI `0.0.12` fails with exit `2` under *could not run* (the CLI rejects `--require-provenance` as an unknown option); its summary reads `Provenance: not reported by this CLI version.` when the input is off.
 
 A report says which tests ran, not which commit or workflow run produced it. [`invariantly stamp`](commands.md#stamp-a-runner-report-stamp) writes a small manifest next to each report, `<report>.provenance.json`, binding the report's bytes to the HEAD commit and the run (`GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`). The Action compares it with the commit it checks out and the run it is in.
 
@@ -149,7 +149,7 @@ jobs:
         with:
           name: test-reports
           path: ${{ runner.temp }}/reports
-      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin the release after 0.0.12 or later
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a commit that runs CLI 0.0.13 or later
         with:
           reports: |
             ${{ runner.temp }}/reports/vitest.json

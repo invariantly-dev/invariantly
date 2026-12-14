@@ -51,9 +51,10 @@ jobs:
         with:
           # The report from the test step of this run and this commit (same-run reports only).
           reports: ${{ runner.temp }}/vitest-report.json
-          # require-provenance stays off here: this step installs the CLI version in packages/cli/package.json
-          # from npm (0.0.12), which has no --require-provenance and ignores the .provenance.json sidecar.
-          # `require-provenance: true` is switched on in the release PR that bumps that version.
+          # This step installs the CLI version in packages/cli/package.json from npm (0.0.13 or later, which has
+          # --require-provenance). The stamp step above binds the report to this commit and run; a report without a
+          # matching provenance manifest fails this step with exit 2.
+          require-provenance: "true"
 
   # `invariantly apply` must work on native Windows (.ai/specs/2026-12-13-init.md, AC-A9), and so must
   # the README example (`check`) and `invariantly stamp` (.ai/specs/2026-12-14-report-provenance.md). Only these tests run here: the rest of the suite (fake `claude`,

@@ -81,11 +81,11 @@ The human output ends with a summary line such as `Executed: 40 of 45 linked rul
 - **Exit `1`** means the static check failed or a linked rule lacks execution.
 - **Exit `2`** covers usage or file errors, including any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file, and, with `--require-provenance`, any report whose provenance is not `match` (see [Require provenance](#require-provenance---require-provenance)). File errors do not print a JSON document.
 
-`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, unreleased, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`) and, unreleased, a top-level `provenance`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
+`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, since 0.0.13, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`) and, since 0.0.13, a top-level `provenance`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
 
 ### Report provenance (advisory)
 
-> **Unreleased** (after `@invariantly/cli@0.0.12`). Without `--require-provenance` it never changes the exit code.
+> **Since `@invariantly/cli@0.0.13`.** Without `--require-provenance` it never changes the exit code.
 
 For each report, `check --report` looks for the sidecar that [`stamp`](#stamp-a-runner-report-stamp) writes, `<path>.provenance.json`, next to the path as you gave it (never at a path named inside a report), and compares it with what this `check` run expects:
 
@@ -119,7 +119,7 @@ This is a consistency check against mistakes (a wrong path, a cache, an old arti
 
 ### Require provenance: `--require-provenance`
 
-> **Unreleased** (after `@invariantly/cli@0.0.12`). Earlier versions reject `--require-provenance`, `--run-id` and `--run-attempt` as unknown options.
+> **Since `@invariantly/cli@0.0.13`.** Earlier versions reject `--require-provenance`, `--run-id` and `--run-attempt` as unknown options.
 
 ```bash
 pnpm exec vitest run --reporter=json --outputFile=vitest.json
@@ -165,7 +165,7 @@ The result is advisory: it never changes the exit code. This is an interim setti
 
 ## Stamp a runner report: `stamp`
 
-> **Unreleased** (after `@invariantly/cli@0.0.12`). Earlier versions exit `2` with `Unknown command`.
+> **Since `@invariantly/cli@0.0.13`.** Earlier versions exit `2` with `Unknown command`.
 
 ```bash
 invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>]
