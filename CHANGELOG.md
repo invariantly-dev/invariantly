@@ -4,6 +4,12 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Changed behaviour
+
+- **`stamp` does not re-label a report it already stamped.** When `<report>.provenance.json` is a usable version-1 manifest for the same report bytes, `stamp` writes it again only for the same commit, run id and run attempt; otherwise it exits `2`, writes no sidecar for any report in the call, and names both identities: `r.xml: already stamped for commit 9dbfde5, run 101 attempt 1; refusing to re-label it as run 102 attempt 1 (stamp a report once, in the job that produced it; delete r.xml.provenance.json to stamp it again)`. A sidecar for other bytes (a regenerated report) or one that is not a usable manifest is replaced as before; the other refusals are unchanged. INV-29 re-worded for the new exit-`2` case. See [docs/commands.md](docs/commands.md#stamp-a-runner-report-stamp).
+- **`check --report` says when a matching report came from an earlier attempt.** With an expected run, the `Provenance:` line gains `; N from an earlier attempt` for matching manifests whose attempt is lower than the current one (a re-run of one job). The status stays `match`; no new warning; `--json` unchanged. The Action's summary line says the same.
+- **`check --report` says when the run was not compared.** Without an expected run (no `GITHUB_ACTIONS`, no `--run-id`) and with at least one usable manifest, the `Provenance:` line ends `; run not compared`. If the manifests of two or more reports name different run ids, one new warning `report-runs-differ` lists the ids (advisory and with `--require-provenance` alike; it never refuses). No exit code of `check` changes. A consistency check against mistakes, not a proof of origin.
+
 ## 0.0.13 — 2026-12-14
 
 **Report provenance: a new command `stamp`; `check --report` compares each report with its sidecar (advisory), and can require a match; the Action gains a `require-provenance` input and a provenance line in its summary.** Provenance is a consistency check against mistakes (a wrong path, a cache, an old artifact), not a proof of origin: the manifest is not signed, and anyone who can write a report can write a matching sidecar.

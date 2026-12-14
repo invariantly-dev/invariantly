@@ -2,7 +2,7 @@ import { constants, lstat as realLstat, open as realOpen, rename as realRename, 
 import { isAbsolute, sep } from "node:path";
 import { GitError, openRepo, readCommitTime, resolveRef } from "./git.js";
 import {
-  MANIFEST_VERSION, readReportFacts, ReportError, runIdentity, SIDECAR_SUFFIX, type Manifest, type ReportFacts, type RunIdentity,
+  MANIFEST_VERSION, readReportFacts, readSidecar, ReportError, runIdentity, SIDECAR_SUFFIX, type Manifest, type ReportFacts, type RunIdentity,
 } from "./report.js";
 
 // `invariantly stamp <report>…` (.ai/specs/2026-12-14-report-provenance.md, phase 1).
@@ -64,6 +64,20 @@ const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException | und
 const describeRun = (run: RunIdentity | null): string =>
   run === null ? "no CI run" : `run ${run.id} attempt ${run.attempt} (${run.provider})`;
 
+const runWords = (run: RunIdentity | null): string => (run === null ? "no CI run" : `run ${run.id} attempt ${run.attempt}`);
+
+/**
+ * Why a sidecar that already records the report being stamped may not be replaced, or undefined when it records
+ * the same commit, run id and run attempt (the provider is not compared). Names both identities; the new commit
+ * only when it differs.
+ */
+function relabelling(manifest: Manifest, commit: string, run: RunIdentity | null): string | undefined {
+  const sameRun = manifest.run === null ? run === null : run !== null && manifest.run.id === run.id && manifest.run.attempt === run.attempt;
+  if (manifest.commit === commit && sameRun) return undefined;
+  const now = manifest.commit === commit ? runWords(run) : `commit ${commit.slice(0, 7)}, ${runWords(run)}`;
+  return `already stamped for commit ${manifest.commit.slice(0, 7)}, ${runWords(manifest.run)}; refusing to re-label it as ${now}`;
+}
+
 /** Stamps every report, or none: any failure before the renames writes nothing that stays. */
 export async function stamp(paths: readonly string[], options: StampOptions, fs: StampFs = realFs): Promise<StampResult> {
   const stderr: string[] = [];
@@ -116,6 +130,17 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
       if (!existing.isFile() || existing.isSymbolicLink()) {
         problems.push(`${label}: exists and is not a regular file; remove it, then stamp again`);
         continue;
+      }
+      // A sidecar that already records these exact report bytes keeps its identity: stamping again is allowed
+      // only for the same commit, run id and run attempt (idempotent). A sidecar for other bytes (the report was
+      // regenerated) or one that is not a usable version-1 manifest is replaced.
+      const current = await readSidecar(sidecar);
+      if (current.kind === "manifest" && current.manifest.report.sha256 === facts.sha256) {
+        const relabel = relabelling(current.manifest, commit, run);
+        if (relabel) {
+          problems.push(`${path}: ${relabel} (stamp a report once, in the job that produced it; delete ${label} to stamp it again)`);
+          continue;
+        }
       }
     } catch (error) {
       if (codeOf(error) !== "ENOENT") {

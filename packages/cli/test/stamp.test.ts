@@ -161,17 +161,18 @@ describe("invariantly stamp", () => {
       .toEqual({ provider: "cli", id: "p-77", attempt: "1" });
     expect(runIdentity({ env: {}, runId: "p-77", runAttempt: "4" })).toEqual({ provider: "cli", id: "p-77", attempt: "4" });
 
-    const r = repo({ "r.json": vitestJson(COMMITTED_MS) });
-    const github = cli(r, ["stamp", "r.json"], { env: { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "102", GITHUB_RUN_ATTEMPT: "1" } });
+    // One report per identity: stamp refuses to re-label a report it already stamped (INV-29).
+    const r = repo({ "r1.json": vitestJson(COMMITTED_MS), "r2.json": vitestJson(COMMITTED_MS + 1), "r3.json": vitestJson(COMMITTED_MS + 2) });
+    const github = cli(r, ["stamp", "r1.json"], { env: { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "102", GITHUB_RUN_ATTEMPT: "1" } });
     expect(github.status, github.stderr).toBe(0);
     expect(github.stdout).toContain("run 102 attempt 1 (github)");
-    expect(JSON.parse(readFileSync(join(r.dir, "r.json.provenance.json"), "utf8")).run).toEqual({ provider: "github", id: "102", attempt: "1" });
-    const option = cli(r, ["stamp", "--run-id", "pipeline-5", "--run-attempt", "2", "r.json"], { env: { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "102" } });
+    expect(JSON.parse(readFileSync(join(r.dir, "r1.json.provenance.json"), "utf8")).run).toEqual({ provider: "github", id: "102", attempt: "1" });
+    const option = cli(r, ["stamp", "--run-id", "pipeline-5", "--run-attempt", "2", "r2.json"], { env: { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "102" } });
     expect(option.status, option.stderr).toBe(0);
-    expect(JSON.parse(readFileSync(join(r.dir, "r.json.provenance.json"), "utf8")).run).toEqual({ provider: "cli", id: "pipeline-5", attempt: "2" });
-    const local = cli(r, ["stamp", "r.json"]);
+    expect(JSON.parse(readFileSync(join(r.dir, "r2.json.provenance.json"), "utf8")).run).toEqual({ provider: "cli", id: "pipeline-5", attempt: "2" });
+    const local = cli(r, ["stamp", "r3.json"]);
     expect(local.status, local.stderr).toBe(0);
-    expect(JSON.parse(readFileSync(join(r.dir, "r.json.provenance.json"), "utf8")).run).toBeNull();
+    expect(JSON.parse(readFileSync(join(r.dir, "r3.json.provenance.json"), "utf8")).run).toBeNull();
   });
 
   it("[INV-28] records the report's own start time: vitest JSON startTime, the earliest zoned JUnit timestamp, else null", async () => {
@@ -263,6 +264,122 @@ describe("invariantly stamp", () => {
     expect(leftover.stderr).toContain("a.json.provenance.json.tmp: a leftover temporary file is in the way");
     expect(readFileSync(join(r.dir, "a.json.provenance.json.tmp"), "utf8")).toBe("crash");
     expect(readFileSync(join(r.dir, "a.json.provenance.json"), "utf8")).toBe(stamped);
+  });
+
+  describe("a report already stamped (the same bytes)", () => {
+    const ci = (id: string, attempt = "1") => ({ GITHUB_ACTIONS: "true", GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt });
+    /** a.json and b.json stamped in run 101 attempt 1; c.json not stamped yet. */
+    const stamped = () => {
+      const r = repo({ "a.json": vitestJson(COMMITTED_MS + 1), "b.json": vitestJson(COMMITTED_MS + 2), "c.json": vitestJson(COMMITTED_MS + 3) });
+      const first = cli(r, ["stamp", "a.json", "b.json"], { env: ci("101") });
+      expect(first.status, first.stderr).toBe(0);
+      return { ...r, a: readFileSync(join(r.dir, "a.json.provenance.json")), b: readFileSync(join(r.dir, "b.json.provenance.json")) };
+    };
+    /** stamp refused with exit 2: the expected lines, every sidecar byte for byte as before, and c.json not stamped. */
+    const refused = (r: ReturnType<typeof stamped>, run: ReturnType<typeof cli>, lines: string[]) => {
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe("");
+      expect(run.stderr.trim().split("\n")).toEqual(lines);
+      expect(readFileSync(join(r.dir, "a.json.provenance.json"))).toEqual(r.a);
+      expect(readFileSync(join(r.dir, "b.json.provenance.json"))).toEqual(r.b);
+      expect(existsSync(join(r.dir, "c.json.provenance.json"))).toBe(false);
+      expect(existsSync(join(r.dir, "c.json.provenance.json.tmp"))).toBe(false);
+      expect(run.fs.filter((e) => e.kind === "write" || (e.kind === "open" && writeFlag(e.flags)))).toEqual([]);
+    };
+    const HINT = "(stamp a report once, in the job that produced it; delete a.json.provenance.json to stamp it again)";
+
+    it("[INV-29] refuses to re-label it with another run id, with exit 2, and writes no sidecar for any report", { timeout: SLOW }, () => {
+      const r = stamped();
+      const run = cli(r, ["stamp", "c.json", "a.json"], { env: ci("102"), trace: true });
+      refused(r, run, [
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, run 101 attempt 1; refusing to re-label it as run 102 attempt 1 ${HINT}`,
+        "nothing written: 1 of 2 report(s) could not be stamped",
+      ]);
+      // --run-id names another run too, and so does stamping outside CI.
+      const option = cli(r, ["stamp", "c.json", "a.json", "--run-id", "101x"], { trace: true });
+      refused(r, option, [
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, run 101 attempt 1; refusing to re-label it as run 101x attempt 1 ${HINT}`,
+        "nothing written: 1 of 2 report(s) could not be stamped",
+      ]);
+      const local = cli(r, ["stamp", "a.json", "c.json"], { trace: true });
+      refused(r, local, [
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, run 101 attempt 1; refusing to re-label it as no CI run ${HINT}`,
+        "nothing written: 1 of 2 report(s) could not be stamped",
+      ]);
+    });
+
+    it("[INV-29] refuses to re-label it with another run attempt, and names every refused report", { timeout: SLOW }, () => {
+      const r = stamped();
+      const run = cli(r, ["stamp", "a.json", "b.json", "c.json"], { env: ci("101", "2"), trace: true });
+      refused(r, run, [
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, run 101 attempt 1; refusing to re-label it as run 101 attempt 2 ${HINT}`,
+        `b.json: already stamped for commit ${r.head.slice(0, 7)}, run 101 attempt 1; refusing to re-label it as run 101 attempt 2 ${HINT.replace("a.json.", "b.json.")}`,
+        "nothing written: 2 of 3 report(s) could not be stamped",
+      ]);
+    });
+
+    it("[INV-29] refuses to re-label it with another commit, naming both commits", { timeout: SLOW }, () => {
+      const r = stamped();
+      const git = (...args: string[]) => {
+        const g = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], {
+          cwd: r.dir, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_DATE: COMMITTED, GIT_COMMITTER_DATE: COMMITTED },
+        });
+        expect(g.status, g.stderr).toBe(0);
+        return g.stdout.trim();
+      };
+      git("commit", "-q", "--allow-empty", "-m", "second");
+      const next = git("rev-parse", "HEAD");
+      expect(next).not.toBe(r.head);
+      const run = cli(r, ["stamp", "c.json", "a.json"], { env: ci("101"), trace: true });
+      refused(r, run, [
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, run 101 attempt 1; refusing to re-label it as commit ${next.slice(0, 7)}, run 101 attempt 1 ${HINT}`,
+        "nothing written: 1 of 2 report(s) could not be stamped",
+      ]);
+    });
+
+    it("[INV-29] refuses to re-label a report stamped with no CI run as a run, with exit 2, the sidecar unchanged", { timeout: SLOW }, () => {
+      const r = repo({ "a.json": vitestJson(COMMITTED_MS + 1) });
+      const local = cli(r, ["stamp", "a.json"]);
+      expect(local.status, local.stderr).toBe(0);
+      const before = readFileSync(join(r.dir, "a.json.provenance.json"));
+      expect(JSON.parse(before.toString("utf8")).run).toBeNull();
+      const run = cli(r, ["stamp", "a.json", "--run-id", "pipeline-7", "--run-attempt", "2"], { trace: true });
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe("");
+      expect(run.stderr.trim().split("\n")).toEqual([
+        `a.json: already stamped for commit ${r.head.slice(0, 7)}, no CI run; refusing to re-label it as run pipeline-7 attempt 2 ${HINT}`,
+        "nothing written: 1 of 1 report(s) could not be stamped",
+      ]);
+      expect(readFileSync(join(r.dir, "a.json.provenance.json"))).toEqual(before);
+      expect(existsSync(join(r.dir, "a.json.provenance.json.tmp"))).toBe(false);
+      expect(run.fs.filter((e) => e.kind === "write" || (e.kind === "open" && writeFlag(e.flags)))).toEqual([]);
+    });
+
+    it("[INV-29] stamps it again for the same commit, run id and attempt, and re-stamps a regenerated report or an unusable sidecar", { timeout: SLOW }, () => {
+      const r = stamped();
+      const same = cli(r, ["stamp", "a.json", "c.json"], { env: ci("101") });
+      expect(same.status, same.stderr).toBe(0);
+      expect(JSON.parse(readFileSync(join(r.dir, "a.json.provenance.json"), "utf8")).run).toEqual({ provider: "github", id: "101", attempt: "1" });
+      expect(existsSync(join(r.dir, "c.json.provenance.json"))).toBe(true);
+
+      // The report was regenerated (other bytes): the sidecar is replaced with the new run.
+      const regenerated = vitestJson(COMMITTED_MS + 9);
+      writeFileSync(join(r.dir, "a.json"), regenerated);
+      const again = cli(r, ["stamp", "a.json"], { env: ci("102", "2") });
+      expect(again.status, again.stderr).toBe(0);
+      const manifest = JSON.parse(readFileSync(join(r.dir, "a.json.provenance.json"), "utf8"));
+      expect(manifest.run).toEqual({ provider: "github", id: "102", attempt: "2" });
+      expect(manifest.report.sha256).toBe(createHash("sha256").update(regenerated).digest("hex"));
+
+      // A sidecar that is not a usable version-1 manifest is replaced, even if it names these bytes.
+      const sha256 = createHash("sha256").update(readFileSync(join(r.dir, "b.json"))).digest("hex");
+      const old = JSON.parse(r.b.toString("utf8"));
+      writeFileSync(join(r.dir, "b.json.provenance.json"), JSON.stringify({ ...old, invariantlyProvenance: 2 }));
+      expect(old.report.sha256).toBe(sha256);
+      const unusable = cli(r, ["stamp", "b.json"], { env: ci("103") });
+      expect(unusable.status, unusable.stderr).toBe(0);
+      expect(JSON.parse(readFileSync(join(r.dir, "b.json.provenance.json"), "utf8")).run).toEqual({ provider: "github", id: "103", attempt: "1" });
+    });
   });
 
   it("[INV-29] removes its own temporary files and replaces no sidecar when a write or the first rename fails", async () => {

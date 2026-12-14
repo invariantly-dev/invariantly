@@ -477,9 +477,15 @@ function provenanceSummary(result: CheckResult): string | undefined {
   const { commit, run } = result.provenance;
   const target = commit === null ? "(no HEAD commit to compare with)"
     : `this commit (${commit.slice(0, 7)})${run ? ` and run (${run.id} attempt ${run.attempt})` : ""}`;
+  // Matching reports stamped in an earlier attempt of the expected run (a re-run of one job is legitimate).
+  const earlier = run === null ? 0 : result.reports.filter(({ provenance: p }) =>
+    p?.status === "match" && p.run !== null && Number(p.run.attempt) < Number(run.attempt)).length;
   const rest = [
+    [earlier, "from an earlier attempt"],
     [tally("mismatch"), "mismatch"], [tally("unchecked"), "not checked"], [tally("missing"), "without manifest"],
   ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
+  // No CI run identity: sidecars were compared with the commit only.
+  if (run === null && result.reports.some((report) => report.provenance?.commit != null)) rest.push("run not compared");
   // Strict mode prints this line only when nothing was refused, so every report matched.
   const required = result.provenance.required ? "required; " : "";
   return `Provenance: ${required}${tally("match")} of ${total} reports match ${target}${rest.length ? `; ${rest.join("; ")}` : ""}`;

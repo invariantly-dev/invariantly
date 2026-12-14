@@ -239,7 +239,7 @@ rules:
     check: integration
     components: [packages/cli/src/stamp.ts, packages/cli/src/report.ts, packages/cli/src/git.ts, packages/cli/src/index.ts]
   - id: INV-29
-    statement: "`invariantly stamp` exits 0 only after writing a sidecar for every report named, and 2 for a usage error, an unreadable HEAD, a report that is missing, not a regular file, over 64 MiB, not UTF-8, of an unrecognised format or malformed, a report whose own start time is earlier than the HEAD commit's committer time, a sidecar path that is not a regular file, a leftover temporary file, or a failed write. When any report fails before the first rename it writes no sidecar for any report and leaves no temporary file; on failure it prints nothing to stdout."
+    statement: "`invariantly stamp` exits 0 only after writing a sidecar for every report named, and 2 for a usage error, an unreadable HEAD, a report that is missing, not a regular file, over 64 MiB, not UTF-8, of an unrecognised format or malformed, a report whose own start time is earlier than the HEAD commit's committer time, a sidecar path that is not a regular file, a sidecar that already records the same report bytes (SHA-256) for another commit, run id or run attempt, a leftover temporary file, or a failed write. When any report fails before the first rename it writes no sidecar for any report and leaves no temporary file; on failure it prints nothing to stdout."
     source: ".ai/specs/2026-12-14-report-provenance.md (invariantly stamp: stale-file guard, exit codes); D35"
     rationale: "CI steps branch on this code; a zero with a missing sidecar, or a sidecar for a report left over from an earlier commit, would later let a stale report look current."
     status: approved

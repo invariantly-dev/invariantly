@@ -192,7 +192,12 @@ function provenanceLine(report, md) {
   const target = p.commit === null
     ? "(no HEAD commit to compare with)"
     : `commit ${fmt(p.commit.slice(0, 7))}${p.run ? ` and run ${fmt(p.run.id)} attempt ${fmt(p.run.attempt)}` : " (no CI run identity)"}`;
-  const rest = [...tally].map(([status, n]) => `; ${n} ${md ? esc(word(TALLY, status)) : oneLine(word(TALLY, status))}`).join("");
+  // Matching reports stamped in an earlier attempt of the run compared with (a re-run of one job is legitimate).
+  const attempt = Number(p.run?.attempt);
+  const earlier = report.reports.filter((r) => r.provenance?.status === "match"
+    && Number(r.provenance.run?.attempt) < attempt).length;
+  const rest = (earlier > 0 ? `; ${earlier} from an earlier attempt` : "")
+    + [...tally].map(([status, n]) => `; ${n} ${md ? esc(word(TALLY, status)) : oneLine(word(TALLY, status))}`).join("");
   return `Provenance: ${p.required ? "required" : "not required"}; ${match} of ${report.reports.length} ${report.reports.length === 1 ? "report matches" : "reports match"} ${target}${rest}.`;
 }
 

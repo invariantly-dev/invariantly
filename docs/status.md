@@ -26,14 +26,14 @@ Everything in this list is planned, not shipped.
 
 A consistency check that a runner report belongs to the commit and CI run being checked. It catches mistakes (a stale file, a cache, another run's artifact); it does not prove that a report is genuine.
 
-- [`stamp`](commands.md#stamp-a-runner-report-stamp) writes `<report>.provenance.json` next to a report: its bytes, the HEAD commit and the CI run.
+- [`stamp`](commands.md#stamp-a-runner-report-stamp) writes `<report>.provenance.json` next to a report: its bytes, the HEAD commit and the CI run. Stamping the same report bytes again is refused for another commit, run id or attempt and is idempotent for the same ones; a regenerated report (other bytes) gets a new manifest.
 - [`check --report`](commands.md#report-provenance-advisory) compares each report with that manifest. By default a mismatch is only a warning and the report still counts.
 - [`check --report … --require-provenance`](commands.md#require-provenance---require-provenance) refuses every report that does not match and exits `2`.
 - The GitHub Action's [`require-provenance`](github-action.md#require-report-provenance) input does the same in CI.
 
 Still planned, not shipped:
 
-- **A policy for several attempts of the same job.** Today a report stamped in an earlier attempt of the same run and commit is accepted, so a report from attempt 1 and one from attempt 2 of the same job both count.
+- **A policy for several attempts of the same job.** Today a report stamped in an earlier attempt of the same run and commit is accepted, so a report from attempt 1 and one from attempt 2 of the same job both count; the `Provenance:` line says how many matching reports came from an earlier attempt.
 - **Completeness of the report set:** a check that every test job of the run sent its report, so a missing report cannot go unnoticed.
 
 ### Planned: release evidence and local models
