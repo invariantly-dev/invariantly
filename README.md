@@ -18,6 +18,7 @@ Requires [Node.js 22+](https://nodejs.org/en/download). Run commands in the proj
 | `npx @invariantly/cli validate` | Checks the format of `invariants.yaml`. |
 | `npx @invariantly/cli check --report results.xml` | Uses a test report to check which tests ran. |
 | `npx @invariantly/cli stamp results.xml` | Records which commit and CI run a test report belongs to, for `check --report`. |
+| `npx @invariantly/cli check --report results.xml --require-provenance` | Refuses a test report not stamped for this commit (and, in CI, this run). [Local run vs. CI](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#require-provenance---require-provenance). |
 | `npx @invariantly/cli check --base main` | Shows changes to rules and test links since the branch split from `main`. |
 | `npx @invariantly/cli propose` | Saves proposed new rules in a separate draft file. Uses AI. |
 | `npx @invariantly/cli link` | Saves suggested tests for rules without an active test in a draft file. Uses AI. |
