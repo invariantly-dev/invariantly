@@ -22,6 +22,19 @@ Everything in this list is planned, not shipped.
 - Agents run through the coding-agent CLI you already installed and signed in to (for example Claude Code or Codex), through your own API key, or through a local model. invariantly never handles your credentials.
 - Repository code runs in a container by default.
 
+### Planned: release evidence and local models
+
+Also planned, not shipped, for teams that must show evidence for a software release (starting with suppliers of dual-use software), in this order:
+
+1. **Report provenance for `check --report`:** an option to require that every runner report belongs to the commit and CI run being checked, so a report from an earlier run cannot confirm that a test ran.
+2. **A local-model runner:** agent commands run on a model hosted on your own machine or network, so no repository content leaves it. The `claude` runner stays. A local model will be recommended only after it is measured the same way the `claude` runner's proposals were.
+3. **Offline installation**, and a GitHub Action that does not download from npm.
+4. **A per-release evidence export:** a traceability file (CSV or JSON, with checksums) of rules, linked tests and runner reports for one release.
+5. **Verification:** the step above that runs each linked test against a planted violation.
+6. **Reviewer and approver roles**, only after we have talked to someone who actually receives such a report.
+
+invariantly is not validated for this use yet, and does not claim to meet any release-evidence or certification requirement.
+
 ## Documentation
 
 - [Getting started](getting-started.md): what invariantly is, how a rule and its test look, and the step-by-step workflow.
