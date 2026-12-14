@@ -942,7 +942,8 @@ function assessProvenance(
 
 /**
  * Compares each report's sidecar with the expected identity, adds `provenance` to each summary, and warns
- * `report-provenance-mismatch`, `report-provenance-unchecked` and (with a CI run identity) `report-older-than-commit`.
+ * `report-provenance-mismatch`, `report-provenance-unchecked`, (with a CI run identity) `report-older-than-commit`
+ * and (without one) `report-runs-differ`.
  */
 export function compareProvenance(
   summaries: ReportSummary[], input: ProvenanceInput, warn: (warning: Warning) => void,
@@ -969,6 +970,23 @@ export function compareProvenance(
       });
     }
   });
+  // With no CI run to compare with, the run is not compared; reports whose manifests name different run ids are
+  // named in one warning, advisory in either mode (no run was asked for, so strict mode does not refuse for it).
+  if (expected.run === null) {
+    const runs = new Map<string, string[]>();
+    summaries.forEach((summary, index) => {
+      const sidecar = input.reports[index]?.sidecar;
+      const run = sidecar?.kind === "manifest" ? sidecar.manifest.run : null;
+      if (run !== null) runs.set(run.id, [...(runs.get(run.id) ?? []), summary.path]);
+    });
+    if (runs.size > 1) {
+      const listed = [...runs].map(([id, paths]) => `${id} (${paths.join(", ")})`).join(", ");
+      warn({
+        code: "report-runs-differ", path: [...runs.values()][0]![0]!,
+        message: `reports were stamped in different CI runs: ${listed}; the run was not compared (no CI run identity; pass --run-id to compare one); their evidence still counts`,
+      });
+    }
+  }
   return { provenance: { required: input.required === true, commit: expected.commit, run: expected.run } };
 }
 

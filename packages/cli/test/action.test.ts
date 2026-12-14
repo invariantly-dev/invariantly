@@ -877,7 +877,14 @@ console.log(${JSON.stringify(JSON.stringify(doc))});
         const r = runAction(ws, { ...ci("4242", "2"), INV_REQUIRE_PROVENANCE: "true" });
         expect(r.status, r.stdout).toBe(0);
         expect(r.summary).toContain("- `ran.json` vitest-json, 2 entries, 2 matched; provenance: match\n");
-        expect(r.summary).toContain(`Provenance: required; 1 of 1 report matches commit \`${head}\` and run \`4242\` attempt \`2\`.`);
+        // The report came from attempt 1 of the run checked in attempt 2: still a match, and the line says so.
+        expect(r.summary).toContain(`Provenance: required; 1 of 1 report matches commit \`${head}\` and run \`4242\` attempt \`2\`; 1 from an earlier attempt.`);
+        expect(r.stdout).toContain(`Provenance: required; 1 of 1 report matches commit ${head} and run 4242 attempt 2; 1 from an earlier attempt.`);
+        // In the attempt that produced it, nothing is added.
+        const same = runAction(ws, { ...ci("4242", "1"), INV_REQUIRE_PROVENANCE: "true" });
+        expect(same.status, same.stdout).toBe(0);
+        expect(same.summary).toContain(`Provenance: required; 1 of 1 report matches commit \`${head}\` and run \`4242\` attempt \`1\`.`);
+        expect(same.summary).not.toContain("earlier attempt");
       });
 
       it("[INV-10] refuses the report of another run with exit 2 and names it and the reason", () => {

@@ -286,7 +286,11 @@ describe.each(["json", "xml"] as const)("the Measured table in advisory mode (%s
     expect(nine.json.status).toBe(1);
     expect(nine.doc.reports[0]!.provenance.status).toBe("match");
     expect(codes(nine.doc)).toEqual([]);
-    // The other way round (manifest attempt 3, check in attempt 2) is an `attempt` mismatch.
+    // The human line says the matching report came from an earlier attempt; the status stays `match`.
+    expect(nine.human.stderr).toContain(`Provenance: 1 of 1 reports match this commit (${s.b.slice(0, 7)}) and run (102 attempt 2); 1 from an earlier attempt\n`);
+    // The other way round (manifest attempt 3, check in attempt 2) is an `attempt` mismatch. stamp refuses to
+    // re-label the same report bytes with another attempt, so the sidecar is removed first.
+    rmSync(join(s.dir, `${B}.provenance.json`));
     expect((await stampAt(s, s.b, B, ciRun("102", "3"))).exitCode).toBe(0);
     const later = check(s, [B], ciRun("102", "2"));
     expect(later.json.status).toBe(1);
@@ -298,7 +302,7 @@ describe.each(["json", "xml"] as const)("the Measured table in advisory mode (%s
     expect(ten.json.status).toBe(1);
     expect(ten.doc.reports[0]!.provenance).toMatchObject({ status: "match", olderThanCommit: null });
     expect(ten.doc.provenance).toEqual({ required: false, commit: s.b, run: null });
-    expect(ten.human.stderr).toContain(`Provenance: 1 of 1 reports match this commit (${s.b.slice(0, 7)})\n`);
+    expect(ten.human.stderr).toContain(`Provenance: 1 of 1 reports match this commit (${s.b.slice(0, 7)}); run not compared\n`);
   }, SLOW);
 
   it("[INV-08] case 4: a copy of A cannot be stamped at B; without a sidecar it is missing and, in CI, older than HEAD", async () => {
@@ -692,14 +696,17 @@ describe.each(["json", "xml"] as const)("the Measured table in strict mode (%s r
     const nine = strict(s.dir, [B], ciRun("102", "2"));
     expect(accepted(nine).reports[0]!.provenance.status).toBe("match");
     expect(nine.json.status).toBe(1);
+    expect(nine.human.stderr).toContain(`Provenance: required; 1 of 1 reports match this commit (${b}) and run (102 attempt 2); 1 from an earlier attempt\n`);
 
     // Case 10: local, no run identity: the commit alone decides.
     const ten = strict(s.dir, [B]);
     expect(accepted(ten).provenance).toEqual({ required: true, commit: s.b, run: null });
     expect(ten.json.status).toBe(1);
-    expect(ten.human.stderr).toContain(`Provenance: required; 1 of 1 reports match this commit (${b})\n`);
+    expect(ten.human.stderr).toContain(`Provenance: required; 1 of 1 reports match this commit (${b}); run not compared\n`);
 
-    // A manifest from a later attempt than this run's is refused.
+    // A manifest from a later attempt than this run's is refused (stamp does not re-label the same bytes, so the
+    // sidecar is removed first).
+    rmSync(join(s.dir, `${B}.provenance.json`));
     expect((await stampAt(s, s.b, B, ciRun("102", "3"))).exitCode).toBe(0);
     expect(refusal(strict(s.dir, [B], ciRun("102", "2")))).toEqual([header(1, 1), `${B}: provenance mismatch: attempt 3 > 2`]);
   }, SLOW);
@@ -845,8 +852,11 @@ describe("strict mode and the CI run identity", () => {
 
   it("[INV-08] --run-attempt is compared as a number: 9 ≤ 10 matches, 10 > 9 is refused", async () => {
     const s = scenario();
-    const stampWith = async (attempt: string) =>
+    const stampWith = async (attempt: string) => {
+      // stamp does not re-label the same report bytes with another attempt; remove the sidecar first.
+      rmSync(join(s.dir, "reports/B.json.provenance.json"), { force: true });
       expect((await stamp(["reports/B.json"], { runId: "77", runAttempt: attempt, env: {}, cwd: s.dir, tool: "@invariantly/cli@test" })).exitCode).toBe(0);
+    };
     await stampWith("9");
     expect(accepted(strict(s.dir, ["reports/B.json"], undefined, ["--run-id", "77", "--run-attempt", "10"])).reports[0]!.provenance.status).toBe("match");
     await stampWith("10");
@@ -937,4 +947,58 @@ describe("strict mode: usage", () => {
     expect(help.stdout).toContain("with --require-provenance also\n            a report whose provenance is missing, does not match or cannot be checked).");
     expect(flags).not.toMatch(/verif|attest|tamper/i);
   });
+});
+
+describe("no CI run to compare with: the run is not compared", () => {
+  const RUNS = (paths: string[][]) => `reports were stamped in different CI runs: ${paths.map(([id, ...p]) => `${id} (${p.join(", ")})`).join(", ")}; the run was not compared (no CI run identity; pass --run-id to compare one); their evidence still counts`;
+  const runsDiffer = (doc: Doc) => doc.warnings.filter(({ code }) => code === "report-runs-differ");
+
+  it("[INV-08] reports stamped in different runs: one report-runs-differ warning listing the ids, advisory and strict alike; exit codes unchanged", async () => {
+    const s = scenario();
+    const reports = ["reports/B.json", "reports/B.xml"];
+    expect((await stampAt(s, s.b, reports[0]!, ciRun("102"))).exitCode).toBe(0);
+    expect((await stampAt(s, s.b, reports[1]!, ciRun("103", "2"))).exitCode).toBe(0);
+
+    const advisory = check(s, reports);
+    expect(advisory.json.status).toBe(withoutSidecars(s, reports).status);
+    expect(advisory.doc.reports.map((r) => r.provenance.status)).toEqual(["match", "match"]);
+    expect(runsDiffer(advisory.doc)).toEqual([{ code: "report-runs-differ", path: "reports/B.json", message: RUNS([["102", "reports/B.json"], ["103", "reports/B.xml"]]) }]);
+    expect(advisory.human.status).toBe(advisory.json.status);
+    expect(advisory.human.stderr).toContain(`⚠ ${RUNS([["102", "reports/B.json"], ["103", "reports/B.xml"]])}\n`);
+    expect(`${advisory.human.stdout}${advisory.human.stderr}`).toContain(`Provenance: 2 of 2 reports match this commit (${s.b.slice(0, 7)}); run not compared\n`);
+
+    // Strict mode does not refuse for it: no run was asked for.
+    const required = strict(s.dir, reports);
+    expect(accepted(required).reports.map((r) => r.provenance.status)).toEqual(["match", "match"]);
+    expect(required.json.status).toBe(advisory.json.status);
+    expect(runsDiffer(required.doc!)).toHaveLength(1);
+    expect(`${required.human.stdout}${required.human.stderr}`).toContain(`Provenance: required; 2 of 2 reports match this commit (${s.b.slice(0, 7)}); run not compared\n`);
+
+    // With a CI run to compare with, the run is compared instead: a mismatch, no report-runs-differ, no "run not compared".
+    const ci = check(s, reports, ciRun("102"));
+    expect(runsDiffer(ci.doc)).toEqual([]);
+    expect(ci.doc.reports.map((r) => r.provenance.status)).toEqual(["match", "mismatch"]);
+    expect(`${ci.human.stdout}${ci.human.stderr}`).not.toContain("run not compared");
+  }, SLOW);
+
+  it("[INV-08] reports stamped in the same run, or without a run: no report-runs-differ warning", async () => {
+    const s = scenario();
+    const reports = ["reports/B.json", "reports/B.xml"];
+    expect((await stampAt(s, s.b, reports[0]!, ciRun("102"))).exitCode).toBe(0);
+    expect((await stampAt(s, s.b, reports[1]!, ciRun("102", "2"))).exitCode).toBe(0);
+    const same = check(s, reports);
+    expect(runsDiffer(same.doc)).toEqual([]);
+    expect(`${same.human.stdout}${same.human.stderr}`).toContain(`Provenance: 2 of 2 reports match this commit (${s.b.slice(0, 7)}); run not compared\n`);
+
+    // One manifest without a run and one with: a single run id is named, so nothing differs.
+    rmSync(join(s.dir, `${reports[1]}.provenance.json`));
+    expect((await stampAt(s, s.b, reports[1]!)).exitCode).toBe(0);
+    expect(runsDiffer(check(s, reports).doc)).toEqual([]);
+
+    // No manifest at all: the line says no manifest, not "run not compared".
+    for (const report of reports) rmSync(join(s.dir, `${report}.provenance.json`));
+    const none = check(s, reports);
+    expect(runsDiffer(none.doc)).toEqual([]);
+    expect(`${none.human.stdout}${none.human.stderr}`).toContain("Provenance: not checked for 2 reports (no manifest; see invariantly stamp)\n");
+  }, SLOW);
 });
