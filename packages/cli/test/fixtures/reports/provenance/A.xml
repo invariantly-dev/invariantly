@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0.078">
+    <testsuite name="test/refund.test.ts" timestamp="2026-12-14T14:10:10.522Z" hostname="runner" tests="1" failures="0" errors="0" skipped="0" time="0.001">
+        <testcase classname="test/refund.test.ts" name="[INV-01] pays a refund at most once" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>
