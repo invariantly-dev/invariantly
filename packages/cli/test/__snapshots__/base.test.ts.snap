@@ -863,15 +863,16 @@ exports[`check --base with markers only: characterization > [INV-09] pins the hu
 ]
 `;
 
-exports[`check --base with registry links > [INV-09] a link rewritten after a rename is link-removed; the new entry is not reported on its own 1`] = `
+exports[`check --base with registry links > [INV-09] a link rewritten after a rename is link-removed for the old entry and link-added for the new one 1`] = `
 [
   {
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
-⚑ contract-change since main: 2 reason(s)
+⚑ contract-change since main: 3 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   link-removed   invariants.yaml  INV-01
+  link-added     invariants.yaml  INV-01  test/a.test.ts::orders > ships after payment
 ",
   },
   {
@@ -927,6 +928,12 @@ exports[`check --base with registry links > [INV-09] a link rewritten after a re
         "kind": "link-removed",
         "path": "invariants.yaml",
         "ruleId": "INV-01"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/a.test.ts::orders > ships after payment"
       }
     ]
   },
@@ -1008,7 +1015,7 @@ exports[`check --base with registry links > [INV-09] a removed rule reports its 
 ]
 `;
 
-exports[`check --base with registry links > [INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed 1`] = `
+exports[`check --base with registry links > [INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed and link-added 1`] = `
 [
   {
     "status": 1,
@@ -1083,15 +1090,16 @@ exports[`check --base with registry links > [INV-09] a test moved to another fil
 ]
 `;
 
-exports[`check --base with registry links > [INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed 2`] = `
+exports[`check --base with registry links > [INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed and link-added 2`] = `
 [
   {
     "status": 0,
     "stderr": "",
     "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (3 test file(s))
-⚑ contract-change since main: 2 reason(s)
+⚑ contract-change since main: 3 reason(s)
   contract-path  invariants.yaml  matches invariants.yaml
   link-removed   invariants.yaml  INV-01
+  link-added     invariants.yaml  INV-01  test/moved.test.ts::orders > ship after payment
 ",
   },
   {
@@ -1147,6 +1155,12 @@ exports[`check --base with registry links > [INV-09] a test moved to another fil
         "kind": "link-removed",
         "path": "invariants.yaml",
         "ruleId": "INV-01"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/moved.test.ts::orders > ship after payment"
       }
     ]
   },
@@ -1911,6 +1925,735 @@ exports[`check --base with registry links > [INV-09] reports the test file relat
         "kind": "linked-test-removed",
         "path": "app/test/a.test.ts",
         "ruleId": "INV-01"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] a link added and another removed in the same rule gives link-removed and link-added 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  link-removed  invariants.yaml  INV-02
+  link-added    invariants.yaml  INV-02  test/a.test.ts::orders > ship after payment
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-removed",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02",
+        "test": "test/a.test.ts::orders > ship after payment"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] a link moved between rules is link-removed on the old rule and link-added on the new one 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  link-removed  invariants.yaml  INV-02
+  link-added    invariants.yaml  INV-01  test/a.test.ts::orders > refund
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-removed",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/a.test.ts::orders > refund"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] a marker-based link added to a test is still not reported 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 5,
+      "test": "[INV-01] [INV-02] marked",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] [INV-02] marked"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 5,
+      "test": "[INV-01] [INV-02] marked",
+      "active": true,
+      "via": "marker",
+      "ref": "test/a.test.ts::[INV-01] [INV-02] marked"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] a new rule with links is one registry reason, with no link-added for its links 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 3 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  registry  invariants.yaml  INV-03
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 3,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-03",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-03"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] on the CLI: link-added names the rule and the test in the human output and in --json, and the exit code does not change 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  link-added  invariants.yaml  INV-01  test/a.test.ts::orders > refund
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/a.test.ts::orders > refund"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] reordering a tests list without changing it gives no reason 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+✔ no contract change since main
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] reports link-added for one tests entry added to an existing rule, naming the rule and the test 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 1 reason(s)
+  link-added  invariants.yaml  INV-01  test/a.test.ts::orders > refund
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/a.test.ts::orders > refund"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] reports one link-added per link for links added to two rules 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ <fixture>/invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  link-added  invariants.yaml  INV-01  tests/test_b.py::TestOrders::test_paid
+  link-added  invariants.yaml  INV-02  test/a.test.ts::orders > ship after payment
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "<fixture>/invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-01",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "tests/test_b.py::TestOrders::test_paid"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02",
+        "test": "test/a.test.ts::orders > ship after payment"
+      }
+    ]
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`check --base with registry links > link-added > [INV-09] two links added to the same rule give two link-added reasons, one per test, sorted by test, in the human output and in --json 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+⚑ contract-change since main: 2 reason(s)
+  link-added  invariants.yaml  INV-01  test/a.test.ts::orders > refund
+  link-added  invariants.yaml  INV-01  tests/test_b.py::TestOrders::test_paid
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 2,
+      "test": "ship after payment",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > ship after payment"
+    },
+    {
+      "id": "INV-01",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    },
+    {
+      "id": "INV-02",
+      "file": "tests/test_b.py",
+      "line": 4,
+      "test": "TestOrders::test_paid",
+      "active": true,
+      "via": "registry",
+      "ref": "tests/test_b.py::TestOrders::test_paid"
+    },
+    {
+      "id": "INV-02",
+      "file": "test/a.test.ts",
+      "line": 3,
+      "test": "refund",
+      "active": true,
+      "via": "registry",
+      "ref": "test/a.test.ts::orders > refund"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "test/a.test.ts::orders > refund"
+      },
+      {
+        "kind": "link-added",
+        "path": "invariants.yaml",
+        "ruleId": "INV-01",
+        "test": "tests/test_b.py::TestOrders::test_paid"
       }
     ]
   },

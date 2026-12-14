@@ -26,11 +26,13 @@ import { validateText } from "./validate.js";
 
 /** One reason why a change is a contract change. `kind` is an open enum. */
 export interface ContractReason {
-  kind: "contract-path" | "registry" | "link-removed" | "marker-removed" | "linked-test-removed" | "skip-added";
+  kind: "contract-path" | "registry" | "link-removed" | "link-added" | "marker-removed" | "linked-test-removed" | "skip-added";
   /** Relative to the repository root, with `/` separators. */
   path: string;
   /** Present only when the reason concerns one rule. */
   ruleId?: string;
+  /** Present only for `link-added`: the `tests` entry as written at HEAD. */
+  test?: string;
 }
 
 export interface ContractChange {
@@ -50,7 +52,7 @@ export interface BaseComparison {
 /** The base ref cannot be resolved, or has no merge base with HEAD: exit 2 with a fetch hint. */
 export class BaseRefError extends Error {}
 
-const KIND_ORDER: ContractReason["kind"][] = ["contract-path", "registry", "link-removed", "marker-removed", "linked-test-removed", "skip-added"];
+const KIND_ORDER: ContractReason["kind"][] = ["contract-path", "registry", "link-removed", "link-added", "marker-removed", "linked-test-removed", "skip-added"];
 
 interface Registry {
   /** `undefined` when the file is absent; `null` when it is not valid YAML. */
@@ -302,7 +304,9 @@ function linkPairs(reg: Registry): Map<string, { id: string; ref: string }> {
 }
 
 /**
- * Registry links: `link-removed` for a pair of the base registry missing at HEAD; for a pair unchanged in
+ * Registry links: `link-removed` for a pair of the base registry missing at HEAD; `link-added` for a pair
+ * at HEAD missing at the base whose rule exists in both registries (a rule new at HEAD is already a
+ * `registry` reason, so its links add nothing; order and repeats within a list are ignored); for a pair unchanged in
  * both, whose test file changed, `linked-test-removed` when its test resolved at the base and is not found
  * at HEAD, and `skip-added` when it was active at the base and is inactive at HEAD. A file outside the test
  * set or with a lexical fault on either side gives no reason, as for markers.
@@ -325,6 +329,10 @@ async function linkReasons(
   const reasons: ContractReason[] = [];
   for (const [key, { id }] of before) {
     if (!after.has(key)) reasons.push({ kind: "link-removed", path: regRel, ruleId: id });
+  }
+  const baseIds = new Set(ruleIds(base));
+  for (const [key, { id, ref }] of after) {
+    if (!before.has(key) && baseIds.has(id)) reasons.push({ kind: "link-added", path: regRel, ruleId: id, test: ref });
   }
 
   const changedPaths = new Set(changed);
@@ -435,7 +443,7 @@ function wildcard(glob: string, name: string): boolean {
 
 function dedupe(reasons: ContractReason[]): ContractReason[] {
   const seen = new Map<string, ContractReason>();
-  for (const r of reasons) seen.set(`${r.kind}\0${r.path}\0${r.ruleId ?? ""}`, r);
+  for (const r of reasons) seen.set(`${r.kind}\0${r.path}\0${r.ruleId ?? ""}\0${r.test ?? ""}`, r);
   return [...seen.values()];
 }
 
@@ -445,7 +453,10 @@ function compareReasons(a: ContractReason, b: ContractReason): number {
   if (a.path !== b.path) return a.path < b.path ? -1 : 1;
   const x = a.ruleId ?? "";
   const y = b.ruleId ?? "";
-  return x < y ? -1 : x > y ? 1 : 0;
+  if (x !== y) return x < y ? -1 : 1;
+  const t = a.test ?? "";
+  const u = b.test ?? "";
+  return t < u ? -1 : t > u ? 1 : 0;
 }
 
 function toPosix(path: string): string {
