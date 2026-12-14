@@ -150,6 +150,8 @@ const PROVENANCE = { match: "match", mismatch: "mismatch", missing: "no manifest
 const TALLY = { mismatch: "mismatch", missing: "without manifest", unchecked: "not checked" };
 /** A status's wording, or the status itself when it is unknown (an open enum; never an inherited property). */
 const word = (map, status) => (Object.hasOwn(map, status) ? map[status] : status);
+const CLI_HINT = "(use --require-provenance to refuse it)";
+const ACTION_HINT = "(set require-provenance: true to refuse it)";
 /** The first line of the CLI's message when `--require-provenance` refuses (exit 2). */
 const REFUSED = "✖ --require-provenance: ";
 const STAMP_HINT = "Run `invariantly stamp` on each report right after the tests, in the job that ran them, and keep each `<report>.provenance.json` next to its report.";
@@ -243,7 +245,8 @@ function execution(report, lines, log) {
   const notes = report.warnings.filter((w) => NOTE_CODES.has(w.code));
   if (notes.length > 0) {
     lines.push("", "#### Notes", "");
-    for (const w of notes) lines.push(`- ${esc(w.message)}`);
+    // The CLI's hint names its flag; in the Action the same switch is the require-provenance input.
+    for (const w of notes) lines.push(`- ${esc(w.message.replace(CLI_HINT, ACTION_HINT))}`);
   }
 }
 

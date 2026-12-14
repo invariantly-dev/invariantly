@@ -447,7 +447,9 @@ describe("action render()", () => {
         expect(r.exit).toBe(0);
         expect(r.summary).toContain("- `r2.json` vitest-json, 5 entries, 4 matched; provenance: mismatch (commit, run)\n- `r3.json` vitest-json, 5 entries, 4 matched; provenance: no manifest\n");
         expect(r.summary).toContain("Provenance: not required; 1 of 3 reports match commit `9dbfde5` and run `102` attempt `1`; 1 mismatch; 1 without manifest.");
-        expect(r.summary).toContain("#### Notes\n\n- r2.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; its evidence still counts (use --require-provenance to refuse it)\n- r2.json: report started");
+        expect(r.summary).toContain("#### Notes\n\n- r2.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; its evidence still counts (set require-provenance: true to refuse it)\n- r2.json: report started");
+        // The collapsed warnings keep the CLI's own text.
+        expect(r.summary).toContain("its evidence still counts (use --require-provenance to refuse it)");
         expect(r.log).toContain("Provenance: not required; 1 of 3 reports match commit 9dbfde5 and run 102 attempt 1; 1 mismatch; 1 without manifest.");
       });
 
