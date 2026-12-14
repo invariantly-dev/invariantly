@@ -45,6 +45,10 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
   const lines = [];
   const log = [];
   const rules = `${report.ruleCount} rule(s) in ${code(report.file)}`;
+  // A rules-not-approved warning is lifted out of the collapsed list into one visible line.
+  // Only the first such entry is shown; any further ones (malformed input) are dropped.
+  const notice = report.warnings.find((w) => w.code === NOTICE_CODE);
+  const warnings = report.warnings.filter((w) => w.code !== NOTICE_CODE);
   if (report.ok) {
     lines.push("## ✅ invariantly check: every rule has an active test", "", rules);
     log.push(`✅ every rule has an active test (${report.ruleCount} rule(s) in ${report.file})`);
@@ -87,6 +91,11 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
     }
   }
 
+  if (notice) {
+    lines.splice(3, 0, "", `ℹ ${esc(notice.message)}`);
+    log.splice(1, 0, `ℹ ${oneLine(notice.message)}`);
+  }
+
   if (reports) execution(report, lines, log);
 
   lines.push("");
@@ -112,9 +121,9 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
     log.push("Execution not checked (no reports input).");
   }
 
-  if (report.warnings.length > 0) {
-    lines.push("", `<details><summary>Warnings (${report.warnings.length})</summary>`, "");
-    for (const w of report.warnings) {
+  if (warnings.length > 0) {
+    lines.push("", `<details><summary>Warnings (${warnings.length})</summary>`, "");
+    for (const w of warnings) {
       const where = w.line === undefined ? w.path : `${w.path}:${w.line}`;
       lines.push(`- ${code(w.code)} ${code(where)} ${esc(w.message)}`);
       log.push(`  ⚠ ${oneLine(w.code)}  ${oneLine(where)}  ${oneLine(w.message)}`);
@@ -126,6 +135,7 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
 }
 
 /** Warning codes about linked tests' results, also shown as notes in the Execution section. */
+const NOTICE_CODE = "rules-not-approved";
 const NOTE_CODES = new Set(["report-test-failed", "report-test-conflict"]);
 const STATES = { absent: "absent from reports", skipped: "skipped in reports" };
 
