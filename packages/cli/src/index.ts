@@ -178,18 +178,19 @@ async function main(argv: string[]): Promise<number> {
   }
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { ...OPTIONS, ...CHECK_OPTIONS } });
-    // The strict-provenance flags belong to `check` only. Any other command (or none) given one fails exactly
-    // as before they existed, with the same message and help text (golden snapshots).
-    const { values: given, positionals: [command] } = parsed;
-    if (command !== "check" && Object.keys(CHECK_OPTIONS).some((name) => given[name as keyof typeof given] !== undefined)) {
-      parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
-    }
+    // The strict-provenance flags belong to `check` only: every other command (or none) is parsed exactly as
+    // before they existed, so its usage errors keep their message and help text (golden snapshots).
+    const all = { ...OPTIONS, ...CHECK_OPTIONS };
+    const forCheck = parseArgs({ args: argv, allowPositionals: true, strict: false, options: all }).positionals[0] === "check";
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: forCheck ? all : OPTIONS });
   } catch (error) {
     console.error(`${(error as Error).message}\n\n${HELP}`);
     return 2;
   }
-  const { values, positionals } = parsed;
+  // Without `check`, the three strict-provenance keys are simply absent.
+  const { values, positionals } = parsed as typeof parsed & {
+    values: { "require-provenance"?: boolean; "run-id"?: string; "run-attempt"?: string };
+  };
 
   if (positionals[0] === "stamp") {
     // A well-formed stamp call was handled before; here a flag stamp does not take was given (also --help, --version).

@@ -913,8 +913,11 @@ describe("strict mode: usage", () => {
 
   it("[INV-04] every other command rejects the new flags exactly as before they existed", () => {
     const root = project("invariantly-strict-other-", rules(["INV-101"]), {});
-    for (const [command, flag] of [["validate", "--require-provenance"], ["validate", "--run-id"], ["doctor", "--run-attempt"], ["stamp", "--require-provenance"]] as const) {
-      const args = flag === "--require-provenance" ? [command, flag] : [command, flag, "1"];
+    for (const args of [
+      ["validate", "--require-provenance"], ["validate", "--run-id", "1"], ["validate", "--run-id"], ["doctor", "--run-attempt", "1"],
+      ["stamp", "--require-provenance"], ["--require-provenance"],
+    ]) {
+      const flag = args.find((arg) => arg.startsWith("--"))!;
       const result = cli(root, args);
       expect(result.status, args.join(" ")).toBe(2);
       expect(result.stdout).toBe("");
