@@ -67,6 +67,37 @@ describe("action render()", () => {
     expect(r.summary).toContain("- `lexical-fault` `test/test_bad.py:1`");
   });
 
+  describe("rules-not-approved notice", () => {
+    const MSG = "12 of 40 rules are not approved yet (proposed 9, to-confirm 3)";
+    const LINE = `ℹ ${MSG}`;
+    const notice = { code: "rules-not-approved", message: MSG, path: "invariants.yaml" };
+
+    it("[INV-10] shows it as one visible line under the heading of an ok report, with no details block", () => {
+      const r = show(fixture("pass-not-approved.json"), 0);
+      expect(r.summary).toContain(`## ✅ invariantly check: every rule has an active test\n\n3 rule(s) in \`invariants.yaml\`\n\n${LINE}\n`);
+      expect(r.summary).not.toContain("<details>");
+      expect(r.log.split("\n")[1]).toBe(LINE);
+    });
+
+    it("[INV-10] shows it under the heading of a failing report, outside the collapsed list and its count", () => {
+      const stdout = edit("fail-untested.json", (d) => { d.warnings.push(notice); });
+      const r = show(stdout, 1);
+      expect(r.summary).toContain(`problem(s)\n\n${r.summary.match(/\d+ rule\(s\) in `[^`]+`/)![0]}\n\n${LINE}\n`);
+      expect(r.summary).toContain("<details><summary>Warnings (1)</summary>");
+      expect(r.summary.split("<details>")[1]).not.toContain("rules-not-approved");
+      expect(r.log.split("\n")[1]).toBe(LINE);
+    });
+
+    it("[INV-10] drops duplicate notices and leaves a report without one unchanged", () => {
+      const twice = edit("pass-not-approved.json", (d) => { d.warnings.push({ ...notice, message: "again" }); });
+      const r = show(twice, 0);
+      expect(r.summary).toContain(LINE);
+      expect(r.summary).not.toContain("again");
+      expect(r.summary).not.toContain("<details>");
+      expect(show(fixture("pass-no-change.json"), 0).summary).not.toContain("ℹ");
+    });
+  });
+
   it("[INV-10] shows the problems of an invalid registry", () => {
     const r = show(fixture("fail-invalid.json"), 1);
     expect(r.exit).toBe(1);
