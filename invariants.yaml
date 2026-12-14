@@ -64,9 +64,10 @@ rules:
     check: integration
     components: [packages/cli/src/check.ts, packages/cli/src/index.ts]
   # INV-09 guards `check --base` (issue #15, E02-S03).
+  # Re-worded for `link-added` in PR 3 of .ai/specs/2026-12-13-init.md (Phasing); a maintainer approves it in that PR.
   - id: INV-09
-    statement: "`invariantly check --base` reports a contract change for every changed contract path, every added, removed or re-worded rule, every registry link removed from a rule, and every guarding test, linked by a marker or a registry link, removed or newly skipped since the merge base, and never changes the exit code because of it."
-    source: "Issue #15 (E02-S03); .ai/specs/2026-12-06-check-base-contract-change.md; .ai/specs/2026-12-12-link-tests-to-rules.md; OD-01, OD-05"
+    statement: "`invariantly check --base` reports a contract change for every changed contract path, every added, removed or re-worded rule, every registry link removed from a rule or added to a rule that exists on both sides, and every guarding test, linked by a marker or a registry link, removed or newly skipped since the merge base, and never changes the exit code because of it."
+    source: "Issue #15 (E02-S03); .ai/specs/2026-12-06-check-base-contract-change.md; .ai/specs/2026-12-12-link-tests-to-rules.md; .ai/specs/2026-12-13-init.md (PR 3); OD-01, OD-05"
     rationale: A change to a promise that the report misses never reaches a human, and an exit code driven by the report would turn an advisory signal into a gate nobody approved.
     status: approved
     check: integration

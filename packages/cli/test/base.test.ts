@@ -461,7 +461,7 @@ describe("check --base with registry links", () => {
     ]);
   });
 
-  it("[INV-09] a link rewritten after a rename is link-removed; the new entry is not reported on its own", async () => {
+  it("[INV-09] a link rewritten after a rename is link-removed for the old entry and link-added for the new one", async () => {
     const r = await reasons(
       {
         "invariants.yaml": linkedRegistry([
@@ -475,6 +475,7 @@ describe("check --base with registry links", () => {
     expect(r).toEqual([
       { kind: "contract-path", path: "invariants.yaml" },
       { kind: "link-removed", path: "invariants.yaml", ruleId: "INV-01" },
+      { kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: "test/a.test.ts::orders > ships after payment" },
     ]);
   });
 
@@ -493,7 +494,7 @@ describe("check --base with registry links", () => {
     expect(await reasons({ "tests/test_b.py": null }, linkedBase)).toEqual([{ kind: "linked-test-removed", path: "tests/test_b.py", ruleId: "INV-02" }]);
   });
 
-  it("[INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed", async () => {
+  it("[INV-09] a test moved to another file breaks an unchanged link (linked-test-removed); editing the link gives link-removed and link-added", async () => {
     const moved: Files = {
       "test/a.test.ts": `describe("orders", () => {\n  it("refund", () => {});\n});\n`,
       "test/moved.test.ts": `describe("orders", () => {\n  it("ship after payment", () => {});\n});\n`,
@@ -512,6 +513,7 @@ describe("check --base with registry links", () => {
     expect(edited).toEqual([
       { kind: "contract-path", path: "invariants.yaml" },
       { kind: "link-removed", path: "invariants.yaml", ruleId: "INV-01" },
+      { kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: "test/moved.test.ts::orders > ship after payment" },
     ]);
   });
 
@@ -581,4 +583,78 @@ describe("check --base with registry links", () => {
     expect(human.status).toBe(1);
     expect(human.stdout).toContain("  linked-test-removed  test/a.test.ts  INV-01");
   }, 30_000);
+
+  // link-added (spec 2026-12-13-init, Phasing PR 3). The registry is not a contract path in these
+  // fixtures, so every reason comes from the links alone.
+  describe("link-added", () => {
+    const paths = ["src/core/**"];
+    const ship = "test/a.test.ts::orders > ship after payment";
+    const refund = "test/a.test.ts::orders > refund";
+    const paid = "tests/test_b.py::TestOrders::test_paid";
+    const base: Files = {
+      ...linkedBase,
+      "invariants.yaml": linkedRegistry([{ id: "INV-01", tests: [ship] }, { id: "INV-02", tests: [paid, refund] }], paths),
+    };
+    const head = (rules: { id: string; tests?: string[]; statement?: string }[]): Files => ({ "invariants.yaml": linkedRegistry(rules, paths) });
+
+    it("[INV-09] reports link-added for one tests entry added to an existing rule, naming the rule and the test", async () => {
+      const r = await reasons(head([{ id: "INV-01", tests: [ship, refund] }, { id: "INV-02", tests: [paid, refund] }]), base);
+      expect(r).toEqual([{ kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: refund }]);
+    });
+
+    it("[INV-09] reports one link-added per link for links added to two rules", async () => {
+      const r = await reasons(head([{ id: "INV-01", tests: [ship, paid] }, { id: "INV-02", tests: [paid, refund, ship] }]), base);
+      expect(r).toEqual([
+        { kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: paid },
+        { kind: "link-added", path: "invariants.yaml", ruleId: "INV-02", test: ship },
+      ]);
+    });
+
+    it("[INV-09] a link added and another removed in the same rule gives link-removed and link-added", async () => {
+      const r = await reasons(head([{ id: "INV-01", tests: [ship] }, { id: "INV-02", tests: [ship, refund] }]), base);
+      expect(r).toEqual([
+        { kind: "link-removed", path: "invariants.yaml", ruleId: "INV-02" },
+        { kind: "link-added", path: "invariants.yaml", ruleId: "INV-02", test: ship },
+      ]);
+    });
+
+    it("[INV-09] a link moved between rules is link-removed on the old rule and link-added on the new one", async () => {
+      const r = await reasons(head([{ id: "INV-01", tests: [ship, refund] }, { id: "INV-02", tests: [paid] }]), base);
+      expect(r).toEqual([
+        { kind: "link-removed", path: "invariants.yaml", ruleId: "INV-02" },
+        { kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: refund },
+      ]);
+    });
+
+    it("[INV-09] a new rule with links is one registry reason, with no link-added for its links", async () => {
+      const r = await reasons(
+        head([{ id: "INV-01", tests: [ship] }, { id: "INV-02", tests: [paid, refund] }, { id: "INV-03", tests: [refund, ship] }]),
+        base,
+      );
+      expect(r).toEqual([{ kind: "registry", path: "invariants.yaml", ruleId: "INV-03" }]);
+    });
+
+    it("[INV-09] reordering a tests list without changing it gives no reason", async () => {
+      expect(await reasons(head([{ id: "INV-01", tests: [ship] }, { id: "INV-02", tests: [refund, paid] }]), base)).toEqual([]);
+    });
+
+    it("[INV-09] a marker-based link added to a test is still not reported", async () => {
+      const r = await reasons({ "test/a.test.ts": `${vitest}it("[INV-01] [INV-02] marked", () => {});\n` }, base);
+      expect(r).toEqual([]);
+    });
+
+    it("[INV-09] on the CLI: link-added names the rule and the test in the human output and in --json, and the exit code does not change", () => {
+      const root = fixture(base, head([{ id: "INV-01", tests: [ship, refund] }, { id: "INV-02", tests: [paid, refund] }]));
+      const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+      expectCheckGolden(["invariants.yaml", "--base", "main"], root);
+      const json = run("check", "invariants.yaml", "--base", "main", "--json");
+      expect(json.status).toBe(0);
+      const doc = JSON.parse(json.stdout);
+      expect(doc.schemaVersion).toBe(1);
+      expect(doc.contractChange).toEqual({ changed: true, reasons: [{ kind: "link-added", path: "invariants.yaml", ruleId: "INV-01", test: refund }] });
+      const human = run("check", "invariants.yaml", "--base", "main");
+      expect(human.status).toBe(0);
+      expect(human.stdout).toContain(`⚑ contract-change since main: 1 reason(s)\n  link-added  invariants.yaml  INV-01  ${refund}\n`);
+    }, 30_000);
+  });
 });
