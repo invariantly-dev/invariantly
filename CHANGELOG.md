@@ -4,6 +4,18 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+## 0.0.12 — 2026-12-14
+
+**Two new commands, `init` and `apply`; `check` reports added links and rules not approved yet; `validate` and `check` recognise a draft; two `check --report` fixes; a shorter README.**
+
+- **New command: `invariantly init [dir]`** creates a checked `invariants.yaml` on a repository that has none, using the `claude` CLI you installed (never in CI).
+- **New command: `invariantly apply [draft]`** merges a draft from `propose` or `link` that you reviewed into `invariants.yaml`, with no agent and no network call (never in CI).
+- **Changed behaviour: `check --base` reports `link-added`** for each `tests:` entry added to a rule that exists at both commits. A contract change stays advisory, so the exit code does not change.
+- **Changed behaviour: `check` prints `ℹ N of M rules are not approved yet (…)`** when at least one rule is not `approved`; with `--json` it adds a `rules-not-approved` warning code. The exit code does not change.
+- **`validate` and `check` recognise a draft** given as the registry and add one sentence that says what to do with it.
+- **`check --report` fixes for `.each` / `.for` templates** (PR #133, external review of 0.0.11): a skipped template no longer takes the pass of a test with the same title registered by an imported helper, and `report-entry-ambiguous` / `report-entries-unmatched` warnings are grouped and shortened correctly.
+- **README shortened** to a command table and one example; the details moved to `docs/`.
+
 **Changed behaviour: `check --base` reports a link added to an existing rule as a contract change** (.ai/specs/2026-12-13-init.md, PR 3; INV-09 re-worded). A pull request that only adds a `tests:` entry to a rule that exists at both commits, whether written by hand or by `invariantly apply`, used to report no contract change; it now reports one `link-added` reason per added link, naming the rule and the test (`  link-added  invariants.yaml  INV-01  test/a.test.ts::orders > refund`). A link rewritten after a rename now gives `link-added` for the new entry next to the existing `link-removed`. The links of a rule new at `HEAD` stay covered by its `registry` reason, and reordering a `tests:` list gives no reason. Unchanged: the exit code (a contract change stays advisory), the other reasons' output byte for byte, `check --json` `schemaVersion: 1` (`link-added` is a new value of the open `reasons[].kind` enum, and its reason carries a new optional `test` field), and the registry format (`version: 0`).
 
 **New command: `invariantly init [dir]` creates a checked `invariants.yaml` in one command on a repository that has none** (.ai/specs/2026-12-13-init.md, PR 2; new rules INV-26, INV-27; `init.ts` joins `contract_paths` and the components of INV-11, INV-12 and INV-15; product brief R11 supersedes R08). The only output change to an existing command: `apply`'s message for a links draft with no `invariants.yaml` now also names `invariantly init`. No golden snapshot changes, the usage errors of the other commands still print the old help text, and only `--help` gains `init` and its exit codes. Format version 0 is unchanged.
