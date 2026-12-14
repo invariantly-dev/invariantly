@@ -56,9 +56,11 @@ rules:
     status: approved
     check: example
     components: [packages/cli/src/check.ts]
+  # INV-08 re-worded for `--require-provenance` in phase 3 of .ai/specs/2026-12-14-report-provenance.md;
+  # a maintainer approves it in that PR.
   - id: INV-08
-    statement: "`invariantly check` exits 0 only when the registry is valid, every rule has an active test linked by a marker or a registry link, every marker names an existing rule, every registry link names exactly one existing test, and, when test-runner reports are given, no linked rule whose linked tests all lie in a report's scope and can be matched lacks a test that a report shows as executed; 1 when any of these fails; 2 for usage or file errors, including a missing, unreadable, oversized, unrecognised or malformed report, and a report with at least one entry none of which maps to a scanned test file."
-    source: "BACKWARD_COMPATIBILITY.md (exit codes); issue #13 (E02-S01); .ai/specs/2026-12-12-link-tests-to-rules.md (Q3)"
+    statement: "`invariantly check` exits 0 only when the registry is valid, every rule has an active test linked by a marker or a registry link, every marker names an existing rule, every registry link names exactly one existing test, and, when test-runner reports are given, no linked rule whose linked tests all lie in a report's scope and can be matched lacks a test that a report shows as executed; 1 when any of these fails; 2 for usage or file errors, including a missing, unreadable, oversized, unrecognised or malformed report, a report with at least one entry none of which maps to a scanned test file, and, with `--require-provenance`, a report whose provenance manifest is missing, does not match the checked commit and run, or cannot be checked."
+    source: "BACKWARD_COMPATIBILITY.md (exit codes); issue #13 (E02-S01); .ai/specs/2026-12-12-link-tests-to-rules.md (Q3); .ai/specs/2026-12-14-report-provenance.md (Q3, phase 3)"
     rationale: CI relies on the exit code; a zero while a rule has no test would let an unguarded promise merge.
     status: approved
     check: integration

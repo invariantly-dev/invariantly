@@ -260,7 +260,7 @@ describe.each(["json", "xml"] as const)("the Measured table in advisory mode (%s
       expect(two.doc.reports.find((report) => report.path === B)!.provenance.status).toBe("match");
       expect(codes(two.doc)).toEqual(["report-provenance-mismatch", "report-older-than-commit"]);
       expect(two.doc.warnings.filter(({ path }) => path === A).map(({ message }) => message)).toEqual(expect.arrayContaining([
-        `${A}: provenance mismatch: commit ${s.a.slice(0, 7)} ≠ HEAD ${s.b.slice(0, 7)}; run 101 ≠ 102; its evidence still counts`,
+        `${A}: provenance mismatch: commit ${s.a.slice(0, 7)} ≠ HEAD ${s.b.slice(0, 7)}; run 101 ≠ 102; its evidence still counts (use --require-provenance to refuse it)`,
         `${A}: report started 2026-12-14T14:10:10.522Z, before the HEAD commit ${s.b.slice(0, 7)} was committed 2026-12-14T14:11:05.000Z; its evidence still counts`,
       ]));
       expect(two.human.status).toBe(0);
@@ -389,7 +389,9 @@ describe("the Delta scenarios without a sidecar (Q8 as answered, D35)", () => {
     expect(ci.doc.ok).toBe(true);
     expect(ci.doc.reports[0]!.provenance).toMatchObject({ status: "missing", olderThanCommit: true });
     expect(codes(ci.doc)).toEqual(["report-older-than-commit"]);
-    expect(ci.human.stderr).toContain(`⚠ reports/A.json: report started 2026-12-14T14:10:10.522Z, before the HEAD commit ${s.c.slice(0, 7)} was committed 2026-12-14T14:12:06.000Z; its evidence still counts`);
+    expect(ci.human.stderr).toContain(`⚠ reports/A.json: report started 2026-12-14T14:10:10.522Z, before the HEAD commit ${s.c.slice(0, 7)} was committed 2026-12-14T14:12:06.000Z; its evidence still counts\n`);
+    // Strict mode never refuses a report for its start time alone, so this warning gets no --require-provenance hint.
+    expect(ci.doc.warnings.find(({ code }) => code === "report-older-than-commit")?.message).not.toContain("--require-provenance");
   }, SLOW);
 
   it("[INV-08] GITHUB_ACTIONS=true without GITHUB_RUN_ID: no run identity, so no heuristic and no run comparison", () => {
@@ -487,7 +489,7 @@ describe("sidecars that cannot be used", () => {
     expect(doc.ok).toBe(true);
     expect(doc.reports[0]!.provenance).toMatchObject({ status: "mismatch", commit: null, run: null, reasons: ["malformed manifest"] });
     expect(doc.warnings.filter(({ code }) => code === "report-provenance-mismatch").map(({ message }) => message)).toEqual([
-      `reports/A.json: provenance mismatch: malformed manifest: reports/A.json.provenance.json ${detail}; its evidence still counts`,
+      `reports/A.json: provenance mismatch: malformed manifest: reports/A.json.provenance.json ${detail}; its evidence still counts (use --require-provenance to refuse it)`,
     ]);
     // The sidecar is inspected without following it; it is opened (read-only) only when it is a regular file within 64 KiB,
     // and nothing under or behind it is opened. (Test discovery may list a directory, as it lists every directory.)
@@ -526,7 +528,7 @@ describe("sidecars that cannot be used", () => {
     expect(unchecked.doc.reports[0]!.provenance).toMatchObject({ status: "unchecked", commit: s.a, reasons: [], olderThanCommit: null });
     expect(codes(unchecked.doc)).toEqual(["report-provenance-unchecked"]);
     expect(unchecked.doc.warnings.find(({ code }) => code === "report-provenance-unchecked")?.message)
-      .toMatch(/^reports\/A\.json: provenance not checked: no HEAD commit to compare with \(no git repository found at or above .*\); its evidence still counts$/);
+      .toMatch(/^reports\/A\.json: provenance not checked: no HEAD commit to compare with \(no git repository found at or above .*\); its evidence still counts \(use --require-provenance to refuse it\)$/);
     expect(unchecked.human.stdout).toContain("Provenance: 0 of 1 reports match (no HEAD commit to compare with); 1 not checked\n");
   }, SLOW);
 });
@@ -623,4 +625,316 @@ describe("comparison details", () => {
     expect(result.doc.reports[0]!.provenance).toMatchObject({ status: "mismatch", reasons: ["hash"] });
     expect(codes(result.doc)).toEqual(["report-provenance-mismatch"]);
   }, SLOW);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Strict mode (.ai/specs/2026-12-14-report-provenance.md, phase 3): `--require-provenance`, `--run-id`, `--run-attempt`.
+
+/** `check --report … --require-provenance` (plus `extra`), human and `--json`; `doc` only when a document was printed. */
+function strict(dir: string, reports: string[], ci?: Record<string, string>, extra: string[] = []) {
+  const env = { ...localEnv, ...ci };
+  const args = [...reports.flatMap((report) => ["--report", report]), "--require-provenance", ...extra];
+  const human = run(dir, args, env);
+  const json = run(dir, [...args, "--json"], env);
+  return { human, json, doc: json.stdout ? JSON.parse(json.stdout) as Doc : undefined };
+}
+
+/** A strict refusal: exit 2 and nothing on stdout, with and without `--json`, the same message on stderr; its lines. */
+function refusal(result: ReturnType<typeof strict>): string[] {
+  expect([result.human.status, result.json.status], result.human.stderr).toEqual([2, 2]);
+  expect([result.human.stdout, result.json.stdout]).toEqual(["", ""]);
+  expect(result.json.stderr).toBe(result.human.stderr);
+  // Nothing was checked: no rule result, no Executed or Provenance summary, no warning.
+  expect(result.human.stderr).not.toMatch(/Executed:|Provenance:|⚠|✔/);
+  return result.human.stderr.trimEnd().split("\n");
+}
+
+/** Not refused: the run went on and its document says provenance was required. */
+function accepted(result: ReturnType<typeof strict>): Doc & { provenance: { required: boolean } } {
+  expect(result.json.status).not.toBe(2);
+  expect(result.human.status).toBe(result.json.status);
+  const doc = result.doc! as Doc & { provenance: { required: boolean } };
+  expect(doc.provenance.required).toBe(true);
+  return doc;
+}
+
+const header = (refused: number, total: number) => `✖ --require-provenance: ${refused} of ${total} ${total === 1 ? "report" : "reports"} refused; nothing was checked`;
+const MISSING = (path: string) => `${path}: provenance missing: no manifest at ${path}.provenance.json (run invariantly stamp on it in the job that ran the tests)`;
+
+describe.each(["json", "xml"] as const)("the Measured table in strict mode (%s reports)", (ext) => {
+  const A = `reports/A.${ext}`;
+  const B = `reports/B.${ext}`;
+
+  it("[INV-08] cases 1, 9, 10 pass with provenance required; cases 2, 3, 5 and a later attempt are refused with exit 2", async () => {
+    const s = scenario();
+    const [a, b] = [s.a.slice(0, 7), s.b.slice(0, 7)];
+    expect((await stampAt(s, s.a, A, ciRun("101"))).exitCode).toBe(0);
+    expect((await stampAt(s, s.b, B, ciRun("102"))).exitCode).toBe(0);
+
+    // Case 1: match; the rule was skipped at B, so exit 1 as without --require-provenance.
+    const one = strict(s.dir, [B], ciRun("102"));
+    const doc = accepted(one);
+    expect(one.json.status).toBe(1);
+    expect(doc.provenance).toEqual({ required: true, commit: s.b, run: { provider: "github", id: "102", attempt: "1" } });
+    expect(doc.reports[0]!.provenance.status).toBe("match");
+    expect(one.human.stderr).toContain(`Provenance: required; 1 of 1 reports match this commit (${b}) and run (102 attempt 1)\n`);
+
+    // Case 2: B + A, in either order: A is refused with its reasons, B is not named; exit 2, no document.
+    for (const order of [[B, A], [A, B]]) {
+      expect(refusal(strict(s.dir, order, ciRun("102")))).toEqual([header(1, 2), `${A}: provenance mismatch: commit ${a} ≠ HEAD ${b}; run 101 ≠ 102`]);
+    }
+    // Case 3: A alone.
+    expect(refusal(strict(s.dir, [A], ciRun("102")))).toEqual([header(1, 1), `${A}: provenance mismatch: commit ${a} ≠ HEAD ${b}; run 101 ≠ 102`]);
+    // Case 5: B, an artifact of run 102, checked in run 103.
+    expect(refusal(strict(s.dir, [B], ciRun("103")))).toEqual([header(1, 1), `${B}: provenance mismatch: run 102 ≠ 103`]);
+
+    // Case 9: a re-run of the check job (attempt 2) at the same commit: attempt 1 ≤ 2.
+    const nine = strict(s.dir, [B], ciRun("102", "2"));
+    expect(accepted(nine).reports[0]!.provenance.status).toBe("match");
+    expect(nine.json.status).toBe(1);
+
+    // Case 10: local, no run identity: the commit alone decides.
+    const ten = strict(s.dir, [B]);
+    expect(accepted(ten).provenance).toEqual({ required: true, commit: s.b, run: null });
+    expect(ten.json.status).toBe(1);
+    expect(ten.human.stderr).toContain(`Provenance: required; 1 of 1 reports match this commit (${b})\n`);
+
+    // A manifest from a later attempt than this run's is refused.
+    expect((await stampAt(s, s.b, B, ciRun("102", "3"))).exitCode).toBe(0);
+    expect(refusal(strict(s.dir, [B], ciRun("102", "2")))).toEqual([header(1, 1), `${B}: provenance mismatch: attempt 3 > 2`]);
+  }, SLOW);
+
+  it("[INV-08] case 4: a copy of A that stamp refused has no manifest and is refused as missing", async () => {
+    const s = scenario();
+    const copy = `reports/copy.${ext}`;
+    cpSync(join(s.dir, A), join(s.dir, copy));
+    expect((await stampAt(s, s.b, copy, ciRun("102"))).exitCode).toBe(2);
+    expect(refusal(strict(s.dir, [copy], ciRun("102")))).toEqual([header(1, 1), MISSING(copy)]);
+  }, SLOW);
+
+  it("[INV-08] case 6: at A, A and a newer B from another commit: both refused, each with its reasons", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.a, A, ciRun("101"))).exitCode).toBe(0);
+    expect((await stampAt(s, s.b, B, ciRun("102"))).exitCode).toBe(0);
+    s.checkout(s.a);
+    expect(refusal(strict(s.dir, [A, B], ciRun("105")))).toEqual([
+      header(2, 2), `${A}: provenance mismatch: run 101 ≠ 105`, `${B}: provenance mismatch: commit ${s.b.slice(0, 7)} ≠ HEAD ${s.a.slice(0, 7)}; run 102 ≠ 105`,
+    ]);
+  }, SLOW);
+
+  it("[INV-08] case 7: an old report with its start time rewritten and stamped at B passes strict mode too (not tamper-proof, by design)", async () => {
+    const s = scenario();
+    const path = join(s.dir, A);
+    const text = readFileSync(path, "utf8");
+    writeFileSync(path, ext === "json"
+      ? text.replace('"startTime":1797257410522', `"startTime":${Date.parse("2026-12-14T14:11:30.000Z")}`)
+      : text.replace('timestamp="2026-12-14T14:10:10.522Z"', 'timestamp="2026-12-14T14:11:30.000Z"'));
+    expect((await stampAt(s, s.b, A, ciRun("102"))).exitCode).toBe(0);
+    expect((await stampAt(s, s.b, B, ciRun("102"))).exitCode).toBe(0);
+    const seven = strict(s.dir, [B, A], ciRun("102"));
+    expect(seven.json.status).toBe(0);
+    expect(accepted(seven).reports.map((report) => report.provenance.status)).toEqual(["match", "match"]);
+    expect(seven.human.stdout).toContain(`Provenance: required; 2 of 2 reports match this commit (${s.b.slice(0, 7)}) and run (102 attempt 1)\n`);
+  }, SLOW);
+
+  it("[INV-08] case 8: B checked at a later docs-only commit C is refused (a report belongs to one commit)", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, B, ciRun("102"))).exitCode).toBe(0);
+    s.checkout(s.c);
+    expect(refusal(strict(s.dir, [B], ciRun("104")))).toEqual([header(1, 1), `${B}: provenance mismatch: commit ${s.b.slice(0, 7)} ≠ HEAD ${s.c.slice(0, 7)}; run 102 ≠ 104`]);
+  }, SLOW);
+
+  it("[INV-08] a report changed after stamping is refused as a hash mismatch", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, B, ciRun("102"))).exitCode).toBe(0);
+    writeFileSync(join(s.dir, B), readFileSync(join(s.dir, B), "utf8") + "\n");
+    const lines = refusal(strict(s.dir, [B], ciRun("102")));
+    expect(lines[0]).toBe(header(1, 1));
+    expect(lines[1]).toMatch(new RegExp(`^${B.replace(".", "\\.")}: provenance mismatch: report changed after stamping \\(sha256 [0-9a-f]{7} ≠ [0-9a-f]{7}\\)$`));
+  }, SLOW);
+});
+
+describe("strict mode: sets of reports", () => {
+  it("[INV-08] one of two reports refused: only it is named, with its reason; the good report alone passes with exit 0", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.a, "reports/A.json", ciRun("101"))).exitCode).toBe(0);
+    expect((await stampAt(s, s.b, "reports/B.json", ciRun("102"))).exitCode).toBe(0);
+    s.checkout(s.a);
+    const lines = refusal(strict(s.dir, ["reports/A.json", "reports/B.json"], ciRun("101")));
+    expect(lines).toEqual([header(1, 2), `reports/B.json: provenance mismatch: commit ${s.b.slice(0, 7)} ≠ HEAD ${s.a.slice(0, 7)}; run 102 ≠ 101`]);
+    expect(lines.some((line) => line.startsWith("reports/A.json"))).toBe(false);
+    // Without --require-provenance the same pair exits 0 (advisory): the refusal is strict mode's alone.
+    expect(run(s.dir, ["--report", "reports/A.json", "--report", "reports/B.json"], { ...localEnv, ...ciRun("101") }).status).toBe(0);
+    const good = strict(s.dir, ["reports/A.json"], ciRun("101"));
+    expect(good.json.status).toBe(0);
+    expect(accepted(good).ok).toBe(true);
+    expect(good.human.stdout).toContain(`Provenance: required; 1 of 1 reports match this commit (${s.a.slice(0, 7)}) and run (101 attempt 1)\n`);
+  }, SLOW);
+
+  it("[INV-08] a report with zero entries still needs provenance: refused without a manifest, accepted with a matching one", async () => {
+    const s = scenario();
+    writeFileSync(join(s.dir, "reports/empty.json"), '{"testResults":[]}');
+    expect(refusal(strict(s.dir, ["reports/empty.json"], ciRun("102")))).toEqual([header(1, 1), MISSING("reports/empty.json")]);
+    expect((await stampAt(s, s.b, "reports/empty.json", ciRun("102"))).exitCode).toBe(0);
+    const stamped = strict(s.dir, ["reports/empty.json"], ciRun("102"));
+    expect(accepted(stamped).reports[0]!.provenance.status).toBe("match");
+    expect(stamped.json.status).toBe(run(s.dir, ["--report", "reports/empty.json"], { ...localEnv, ...ciRun("102") }).status);
+    expect(stamped.doc!.warnings.map(({ code }) => code)).toContain("report-empty");
+  }, SLOW);
+
+  it("[INV-08] the refusal comes before the registry is checked: an invalid registry with a refused report exits 2, with matching reports 1", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, "reports/B.json", ciRun("102"))).exitCode).toBe(0);
+    writeFileSync(join(s.dir, "invariants.yaml"), "version: 0\nrules: invalid\n");
+    expect(refusal(strict(s.dir, ["reports/A.json"], ciRun("102")))).toEqual([header(1, 1), MISSING("reports/A.json")]);
+    const invalid = strict(s.dir, ["reports/B.json"], ciRun("102"));
+    expect(invalid.json.status).toBe(1);
+    expect(accepted(invalid).ok).toBe(false);
+    expect(invalid.doc!.reports[0]!.provenance.status).toBe("match");
+  }, SLOW);
+});
+
+describe("strict mode and the CI run identity", () => {
+  it("[INV-08] GITHUB_ACTIONS=true without a usable GITHUB_RUN_ID or GITHUB_RUN_ATTEMPT is refused, never a silent commit-only pass", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, "reports/B.json")).exitCode).toBe(0);
+    // Advisory mode keeps phase 2's reading: no run identity, the commit decides, exit as before.
+    expect(run(s.dir, ["--report", "reports/B.json"], { ...localEnv, GITHUB_ACTIONS: "true" }).status).toBe(1);
+    expect(refusal(strict(s.dir, ["reports/B.json"], { GITHUB_ACTIONS: "true" }))).toEqual([
+      "✖ --require-provenance: the CI run to compare with is unknown; nothing was checked",
+      "CI run unknown: GITHUB_ACTIONS is true but GITHUB_RUN_ID is not set; pass --run-id",
+    ]);
+    expect(refusal(strict(s.dir, ["reports/B.json"], { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "102", GITHUB_RUN_ATTEMPT: "abc" }))).toEqual([
+      "✖ --require-provenance: the CI run to compare with is unknown; nothing was checked",
+      "CI run unknown: GITHUB_RUN_ID/GITHUB_RUN_ATTEMPT: run attempt must be a positive whole number",
+    ]);
+    // Every problem in one run: an unknown run and a refused report together.
+    expect(refusal(strict(s.dir, ["reports/B.json", "reports/A.json"], { GITHUB_ACTIONS: "true" }))).toEqual([
+      "✖ --require-provenance: 1 of 2 reports refused and the CI run to compare with is unknown; nothing was checked",
+      "CI run unknown: GITHUB_ACTIONS is true but GITHUB_RUN_ID is not set; pass --run-id",
+      MISSING("reports/A.json"),
+    ]);
+    // --run-id supplies the run instead (as in stamp); B was stamped without one, so it is a run mismatch, not an unknown run.
+    expect(refusal(strict(s.dir, ["reports/B.json"], { GITHUB_ACTIONS: "true" }, ["--run-id", "7"]))).toEqual([header(1, 1), "reports/B.json: provenance mismatch: run none ≠ 7"]);
+  }, SLOW);
+
+  it("[INV-08] --run-id and --run-attempt: match, run mismatch, default attempt 1, precedence over GITHUB_RUN_ID, provider cli", async () => {
+    const s = scenario();
+    const stamped = await stamp(["reports/B.json"], { runId: "ci-555", runAttempt: "3", env: {}, cwd: s.dir, tool: "@invariantly/cli@test" });
+    expect(stamped.exitCode, stamped.stderr.join("\n")).toBe(0);
+    const match = strict(s.dir, ["reports/B.json"], undefined, ["--run-id", "ci-555", "--run-attempt", "3"]);
+    expect(match.json.status).toBe(1);
+    expect(accepted(match).provenance).toEqual({ required: true, commit: s.b, run: { provider: "cli", id: "ci-555", attempt: "3" } });
+    expect(match.doc!.reports[0]!.provenance.status).toBe("match");
+    expect(match.human.stderr).toContain(`Provenance: required; 1 of 1 reports match this commit (${s.b.slice(0, 7)}) and run (ci-555 attempt 3)\n`);
+    // The options win over the environment of a GitHub run.
+    const over = strict(s.dir, ["reports/B.json"], ciRun("102", "1"), ["--run-id", "ci-555", "--run-attempt", "3"]);
+    expect(accepted(over).provenance).toEqual({ required: true, commit: s.b, run: { provider: "cli", id: "ci-555", attempt: "3" } });
+    expect(refusal(strict(s.dir, ["reports/B.json"], ciRun("102", "3")))).toEqual([header(1, 1), "reports/B.json: provenance mismatch: run ci-555 ≠ 102"]);
+    // Run mismatch, and --run-attempt defaults to 1.
+    expect(refusal(strict(s.dir, ["reports/B.json"], undefined, ["--run-id", "ci-556", "--run-attempt", "3"]))).toEqual([header(1, 1), "reports/B.json: provenance mismatch: run ci-555 ≠ ci-556"]);
+    expect(refusal(strict(s.dir, ["reports/B.json"], undefined, ["--run-id", "ci-555"]))).toEqual([header(1, 1), "reports/B.json: provenance mismatch: attempt 3 > 1"]);
+    // Without --require-provenance the options set the expected run too; the result stays advisory.
+    const advisory = run(s.dir, ["--report", "reports/B.json", "--run-id", "ci-556", "--json"]);
+    expect(advisory.status).toBe(1);
+    const doc = JSON.parse(advisory.stdout) as Doc;
+    expect(doc.provenance).toEqual({ required: false, commit: s.b, run: { provider: "cli", id: "ci-556", attempt: "1" } });
+    expect(doc.warnings.find(({ code }) => code === "report-provenance-mismatch")?.message)
+      .toBe("reports/B.json: provenance mismatch: run ci-555 ≠ ci-556; its evidence still counts (use --require-provenance to refuse it)");
+  }, SLOW);
+
+  it("[INV-08] --run-attempt is compared as a number: 9 ≤ 10 matches, 10 > 9 is refused", async () => {
+    const s = scenario();
+    const stampWith = async (attempt: string) =>
+      expect((await stamp(["reports/B.json"], { runId: "77", runAttempt: attempt, env: {}, cwd: s.dir, tool: "@invariantly/cli@test" })).exitCode).toBe(0);
+    await stampWith("9");
+    expect(accepted(strict(s.dir, ["reports/B.json"], undefined, ["--run-id", "77", "--run-attempt", "10"])).reports[0]!.provenance.status).toBe("match");
+    await stampWith("10");
+    expect(refusal(strict(s.dir, ["reports/B.json"], undefined, ["--run-id", "77", "--run-attempt", "9"]))).toEqual([header(1, 1), "reports/B.json: provenance mismatch: attempt 10 > 9"]);
+  }, SLOW);
+});
+
+describe("strict mode locally, without CI", () => {
+  it("[INV-08] a commit-only match passes; a missing sidecar is refused", async () => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, "reports/B.json")).exitCode).toBe(0);
+    const local = strict(s.dir, ["reports/B.json"]);
+    expect(local.json.status).toBe(1);
+    expect(accepted(local).provenance).toEqual({ required: true, commit: s.b, run: null });
+    expect(local.doc!.reports[0]!.provenance).toMatchObject({ status: "match", run: null });
+    expect(refusal(strict(s.dir, ["reports/B.json", "reports/A.json"]))).toEqual([header(1, 2), MISSING("reports/A.json")]);
+  }, SLOW);
+
+  it.each([
+    { name: "no .git at all", damage: (dir: string) => rmSync(join(dir, ".git"), { recursive: true, force: true }), problem: /no git repository found at or above .*/ },
+    { name: "an unreadable .git/HEAD", damage: (dir: string) => writeFileSync(join(dir, ".git/HEAD"), "garbage\n"), problem: /ref HEAD is not readable \(unexpected content\)/ },
+  ])("[INV-08] $name: a stamped report cannot be checked (unchecked) and is refused", async ({ damage, problem }) => {
+    const s = scenario();
+    expect((await stampAt(s, s.b, "reports/B.json")).exitCode).toBe(0);
+    damage(s.dir);
+    const lines = refusal(strict(s.dir, ["reports/B.json"]));
+    expect(lines[0]).toBe(header(1, 1));
+    expect(lines[1]).toMatch(new RegExp(`^reports/B\\.json: provenance not checked: no HEAD commit to compare with \\(${problem.source}\\)$`));
+    expect(lines).toHaveLength(2);
+    // Advisory mode: the same report counts, with the warning and its hint.
+    const advisory = run(s.dir, ["--report", "reports/B.json"]);
+    expect(advisory.status).toBe(1);
+    expect(advisory.stderr).toMatch(/⚠ reports\/B\.json: provenance not checked: .*; its evidence still counts \(use --require-provenance to refuse it\)\n/);
+  }, SLOW);
+});
+
+describe("strict mode: usage", () => {
+  const cli = (cwd: string, args: string[]) => {
+    const result = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8", timeout: 10_000, env: localEnv });
+    if (result.error) throw result.error;
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  };
+
+  it.each([
+    [["--require-provenance"], "--require-provenance requires --report"],
+    [["--require-provenance", "--json"], "--require-provenance requires --report"],
+    [["--run-id", "5"], "--run-id requires --report"],
+    [["--run-attempt", "2"], "--run-attempt requires --report"],
+    [["--run-id", "5", "--require-provenance"], "--require-provenance requires --report"],
+    [["--require-provenance", "--report-root", "x"], "--report-root requires --report"],
+    [["--report", "r.json", "--run-attempt", "2"], "--run-attempt requires --run-id"],
+    [["--report", "r.json", "--require-provenance", "--run-attempt", "2"], "--run-attempt requires --run-id"],
+    [["--report", "r.json", "--run-id", "has space"], "--run-id/--run-attempt: run id must be 1 to 128 printable ASCII characters without spaces"],
+    [["--report", "r.json", "--run-id="], "--run-id/--run-attempt: run id must be 1 to 128 printable ASCII characters without spaces"],
+    [["--report", "r.json", "--run-id", "x".repeat(129)], "--run-id/--run-attempt: run id must be 1 to 128 printable ASCII characters without spaces"],
+    [["--report", "r.json", "--run-id", "5", "--run-attempt", "0"], "--run-id/--run-attempt: run attempt must be a positive whole number"],
+    [["--report", "r.json", "--run-id", "5", "--run-attempt", "abc"], "--run-id/--run-attempt: run attempt must be a positive whole number"],
+    [["--report", "r.json", "--run-id", "5", "--run-attempt=-1", "--require-provenance"], "--run-id/--run-attempt: run attempt must be a positive whole number"],
+  ])("[INV-04] [INV-08] check %j: exit 2, %s, nothing on stdout, before any file is read", (args, message) => {
+    // r.json does not exist: the usage error comes first.
+    const root = project("invariantly-strict-usage-", rules(["INV-101"]), { "a.test.ts": 'it("[INV-101] counts", () => {});' });
+    expect(cli(root, ["check", ...args])).toEqual({ status: 2, stdout: "", stderr: `${message}\n` });
+  });
+
+  it("[INV-04] every other command rejects the new flags exactly as before they existed", () => {
+    const root = project("invariantly-strict-other-", rules(["INV-101"]), {});
+    for (const args of [
+      ["validate", "--require-provenance"], ["validate", "--run-id", "1"], ["validate", "--run-id"], ["doctor", "--run-attempt", "1"],
+      ["stamp", "--require-provenance"], ["--require-provenance"],
+    ]) {
+      const flag = args.find((arg) => arg.startsWith("--"))!;
+      const result = cli(root, args);
+      expect(result.status, args.join(" ")).toBe(2);
+      expect(result.stdout).toBe("");
+      expect(result.stderr.split("\n")[0]).toMatch(new RegExp(`^Unknown option '${flag}'`));
+      // The usage error prints the original help text, which does not list the strict-provenance flags.
+      expect(result.stderr).toContain("Usage:");
+      expect(result.stderr).not.toContain("--require-provenance  ");
+    }
+  });
+
+  it("[INV-04] --help lists --require-provenance, --run-id and --run-attempt and the new exit-2 case, without overclaiming", () => {
+    const help = cli(tmpdir(), ["--help"]);
+    expect(help.status).toBe(0);
+    const flags = help.stdout.slice(help.stdout.indexOf("    --require-provenance"), help.stdout.indexOf("  invariantly doctor"));
+    expect(flags).toContain("--run-id <id>, --run-attempt <n>");
+    expect(flags).toContain("Requires --report.");
+    expect(help.stdout).toContain("with --require-provenance also\n            a report whose provenance is missing, does not match or cannot be checked).");
+    expect(flags).not.toMatch(/verif|attest|tamper/i);
+  });
 });
