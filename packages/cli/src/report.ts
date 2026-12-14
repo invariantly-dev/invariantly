@@ -259,25 +259,33 @@ export interface ExpectedIdentity {
   /** Why `commit` is null. */
   commitProblem?: string;
   run: RunIdentity | null;
+  /**
+   * Why `run` is null although `GITHUB_ACTIONS` is `true` (GITHUB_RUN_ID not set or not usable, and no `--run-id`).
+   * Advisory mode ignores it; `--require-provenance` refuses the run (exit 2).
+   */
+  runProblem?: string;
 }
 
 /**
  * The expected identity for a registry in `registryDir`: HEAD read from `.git` through git.ts (no `git` process)
- * and the run from GITHUB_ACTIONS / GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT. Never throws: provenance is advisory, so a
- * repository that cannot be read leaves `commit` null, and an unusable run identity leaves `run` null.
+ * and the run from `--run-id` / `--run-attempt` (`cli`, validated by the caller with `runIdentity`) or else
+ * GITHUB_ACTIONS / GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT, with the precedence `stamp` uses. Never throws: a
+ * repository that cannot be read leaves `commit` null, and an unusable run identity leaves `run` null and says
+ * why in `runProblem`.
  */
 export async function expectedIdentity(
-  registryDir: string, env: Readonly<Record<string, string | undefined>>,
+  registryDir: string, env: Readonly<Record<string, string | undefined>>, cli: { runId?: string; runAttempt?: string } = {},
 ): Promise<ExpectedIdentity> {
-  const found = runIdentity({ env });
+  const found = runIdentity({ ...cli, env });
   const run = typeof found === "string" ? null : found;
+  const problem = typeof found === "string" ? { runProblem: found } : {};
   try {
     const repo = await openRepo(resolve(registryDir));
     const commit = await resolveRef(repo, "HEAD");
     const seconds = await readCommitTime(repo, commit);
-    return { commit, committedAt: seconds > 0 ? new Date(seconds * 1000).toISOString() : null, run };
+    return { commit, committedAt: seconds > 0 ? new Date(seconds * 1000).toISOString() : null, run, ...problem };
   } catch (error) {
-    return { commit: null, committedAt: null, commitProblem: error instanceof Error ? error.message : String(error), run };
+    return { commit: null, committedAt: null, commitProblem: error instanceof Error ? error.message : String(error), run, ...problem };
   }
 }
 

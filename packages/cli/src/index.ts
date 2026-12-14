@@ -122,6 +122,18 @@ const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD
             (nothing written when any report fails before writing).
 --json documents carry`;
 
+// `check --require-provenance`, `--run-id` and `--run-attempt` are listed in --help only, like --report.
+const HELP_STRICT = `    --require-provenance                 Refuse every report whose provenance manifest (written
+                                         by invariantly stamp) is missing, does not match HEAD and
+                                         the CI run, or cannot be checked: exit 2, naming each
+                                         refused report, no --json document. Requires --report.
+    --run-id <id>, --run-attempt <n>     The CI run to compare manifests with; overrides
+                                         GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT (read when
+                                         GITHUB_ACTIONS=true). Requires --report.`;
+const CHECK_EXIT_2 = `a repository the reader cannot handle).`;
+const HELP_STRICT_EXIT = `a repository the reader cannot handle; with --require-provenance also
+            a report whose provenance is missing, does not match or cannot be checked).`;
+
 /** The arguments of `invariantly stamp`, or undefined when argv is not a well-formed stamp invocation. */
 function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string } | undefined {
   try {
@@ -137,6 +149,21 @@ function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttemp
   }
 }
 
+const OPTIONS = {
+  json: { type: "boolean", default: false },
+  base: { type: "string" },
+  report: { type: "string", multiple: true },
+  "report-root": { type: "string", multiple: true },
+  help: { type: "boolean", short: "h", default: false },
+  version: { type: "boolean", short: "v", default: false },
+} as const;
+/** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
+const CHECK_OPTIONS = {
+  "require-provenance": { type: "boolean" },
+  "run-id": { type: "string" },
+  "run-attempt": { type: "string" },
+} as const;
+
 async function main(argv: string[]): Promise<number> {
   const stampCall = stampArgs(argv);
   if (stampCall) {
@@ -151,18 +178,13 @@ async function main(argv: string[]): Promise<number> {
   }
   let parsed;
   try {
-    parsed = parseArgs({
-      args: argv,
-      allowPositionals: true,
-      options: {
-        json: { type: "boolean", default: false },
-        base: { type: "string" },
-        report: { type: "string", multiple: true },
-        "report-root": { type: "string", multiple: true },
-        help: { type: "boolean", short: "h", default: false },
-        version: { type: "boolean", short: "v", default: false },
-      },
-    });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { ...OPTIONS, ...CHECK_OPTIONS } });
+    // The strict-provenance flags belong to `check` only. Any other command (or none) given one fails exactly
+    // as before they existed, with the same message and help text (golden snapshots).
+    const { values: given, positionals: [command] } = parsed;
+    if (command !== "check" && Object.keys(CHECK_OPTIONS).some((name) => given[name as keyof typeof given] !== undefined)) {
+      parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
+    }
   } catch (error) {
     console.error(`${(error as Error).message}\n\n${HELP}`);
     return 2;
@@ -186,7 +208,8 @@ async function main(argv: string[]): Promise<number> {
                                          exits 1. A bad or unmapped report exits 2.
     --report-root <dir>                  Declare a runner path prefix or relative project root.
                                          Repeat as needed. Requires --report.
-  invariantly doctor`).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT)
+${HELP_STRICT}
+  invariantly doctor`).replace(CHECK_EXIT_2, HELP_STRICT_EXIT).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT)
       .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
@@ -202,6 +225,26 @@ async function main(argv: string[]): Promise<number> {
     if (message) {
       console.error(message);
       return 2;
+    }
+  }
+  // Strict provenance (phase 3). Only `check` gets here with these flags (see the parse above).
+  const requireProvenance = values["require-provenance"] === true;
+  const runFlags = { runId: values["run-id"], runAttempt: values["run-attempt"] };
+  const strictFlag = values["require-provenance"] !== undefined ? "--require-provenance"
+    : runFlags.runId !== undefined ? "--run-id" : runFlags.runAttempt !== undefined ? "--run-attempt" : undefined;
+  if (strictFlag !== undefined) {
+    if (!reportPaths.length) {
+      console.error(`${strictFlag} requires --report`);
+      return 2;
+    }
+    if (runFlags.runId !== undefined || runFlags.runAttempt !== undefined) {
+      // The same validation and precedence as `stamp`: --run-id wins over GITHUB_RUN_ID.
+      const { runIdentity } = await import("./report.js");
+      const found = runIdentity({ ...runFlags, env: {} });
+      if (typeof found === "string") {
+        console.error(found);
+        return 2;
+      }
     }
   }
   if (command === "doctor") {
@@ -277,7 +320,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // Loaded here, not at startup, so `doctor` opens no file outside the package (INV-11).
-  const [{ BaseRefError, compareWithBase }, { checkRegistryText, RULES_NOT_APPROVED, UnmappedReportError }, { GitError }, { validateText }, { draftKind, LINK_DRAFT_NOTE, PROPOSE_DRAFT_NOTE }] = await Promise.all([
+  const [{ BaseRefError, compareWithBase }, { checkRegistryText, ProvenanceRefusedError, RULES_NOT_APPROVED, UnmappedReportError }, { GitError }, { validateText }, { draftKind, LINK_DRAFT_NOTE, PROPOSE_DRAFT_NOTE }] = await Promise.all([
     import("./base.js"),
     import("./check.js"),
     import("./git.js"),
@@ -318,12 +361,14 @@ async function main(argv: string[]): Promise<number> {
           return 2;
         }
       }
-      // Provenance (advisory): each sidecar next to the path as given, never a path named in a report; HEAD of the
-      // registry's repository and the CI run. Nothing here can change the exit code.
+      // Provenance: each sidecar next to the path as given, never a path named in a report; HEAD of the registry's
+      // repository and the CI run. Advisory unless --require-provenance, which refuses (exit 2) any report that
+      // does not match.
       const sidecars: Awaited<ReturnType<typeof readSidecar>>[] = [];
       for (const { report } of read) sidecars.push(await readSidecar(report.path + SIDECAR_SUFFIX));
       const provenance = {
-        expected: await expectedIdentity(dirname(resolve(file)), process.env),
+        required: requireProvenance,
+        expected: await expectedIdentity(dirname(resolve(file)), process.env, runFlags),
         reports: read.map(({ size, sha256, startTime }, index) => ({ sha256, bytes: size, startTime, sidecar: sidecars[index]! })),
       };
       const reports = read.map(({ report }) => report);
@@ -337,7 +382,7 @@ async function main(argv: string[]): Promise<number> {
         : validateText(text, schema, file);
     }
   } catch (error) {
-    if (error instanceof BaseRefError || error instanceof GitError || error instanceof UnmappedReportError) {
+    if (error instanceof BaseRefError || error instanceof GitError || error instanceof UnmappedReportError || error instanceof ProvenanceRefusedError) {
       console.error(error.message);
       return 2;
     }
@@ -434,7 +479,9 @@ function provenanceSummary(result: CheckResult): string | undefined {
   const rest = [
     [tally("mismatch"), "mismatch"], [tally("unchecked"), "not checked"], [tally("missing"), "without manifest"],
   ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
-  return `Provenance: ${tally("match")} of ${total} reports match ${target}${rest.length ? `; ${rest.join("; ")}` : ""}`;
+  // Strict mode prints this line only when nothing was refused, so every report matched.
+  const required = result.provenance.required ? "required; " : "";
+  return `Provenance: ${required}${tally("match")} of ${total} reports match ${target}${rest.length ? `; ${rest.join("; ")}` : ""}`;
 }
 
 function printContractChange({ ref, contractChange, globs }: BaseComparison): void {

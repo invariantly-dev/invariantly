@@ -260,7 +260,7 @@ describe.each(["json", "xml"] as const)("the Measured table in advisory mode (%s
       expect(two.doc.reports.find((report) => report.path === B)!.provenance.status).toBe("match");
       expect(codes(two.doc)).toEqual(["report-provenance-mismatch", "report-older-than-commit"]);
       expect(two.doc.warnings.filter(({ path }) => path === A).map(({ message }) => message)).toEqual(expect.arrayContaining([
-        `${A}: provenance mismatch: commit ${s.a.slice(0, 7)} ≠ HEAD ${s.b.slice(0, 7)}; run 101 ≠ 102; its evidence still counts`,
+        `${A}: provenance mismatch: commit ${s.a.slice(0, 7)} ≠ HEAD ${s.b.slice(0, 7)}; run 101 ≠ 102; its evidence still counts (use --require-provenance to refuse it)`,
         `${A}: report started 2026-12-14T14:10:10.522Z, before the HEAD commit ${s.b.slice(0, 7)} was committed 2026-12-14T14:11:05.000Z; its evidence still counts`,
       ]));
       expect(two.human.status).toBe(0);
@@ -487,7 +487,7 @@ describe("sidecars that cannot be used", () => {
     expect(doc.ok).toBe(true);
     expect(doc.reports[0]!.provenance).toMatchObject({ status: "mismatch", commit: null, run: null, reasons: ["malformed manifest"] });
     expect(doc.warnings.filter(({ code }) => code === "report-provenance-mismatch").map(({ message }) => message)).toEqual([
-      `reports/A.json: provenance mismatch: malformed manifest: reports/A.json.provenance.json ${detail}; its evidence still counts`,
+      `reports/A.json: provenance mismatch: malformed manifest: reports/A.json.provenance.json ${detail}; its evidence still counts (use --require-provenance to refuse it)`,
     ]);
     // The sidecar is inspected without following it; it is opened (read-only) only when it is a regular file within 64 KiB,
     // and nothing under or behind it is opened. (Test discovery may list a directory, as it lists every directory.)
@@ -526,7 +526,7 @@ describe("sidecars that cannot be used", () => {
     expect(unchecked.doc.reports[0]!.provenance).toMatchObject({ status: "unchecked", commit: s.a, reasons: [], olderThanCommit: null });
     expect(codes(unchecked.doc)).toEqual(["report-provenance-unchecked"]);
     expect(unchecked.doc.warnings.find(({ code }) => code === "report-provenance-unchecked")?.message)
-      .toMatch(/^reports\/A\.json: provenance not checked: no HEAD commit to compare with \(no git repository found at or above .*\); its evidence still counts$/);
+      .toMatch(/^reports\/A\.json: provenance not checked: no HEAD commit to compare with \(no git repository found at or above .*\); its evidence still counts \(use --require-provenance to refuse it\)$/);
     expect(unchecked.human.stdout).toContain("Provenance: 0 of 1 reports match (no HEAD commit to compare with); 1 not checked\n");
   }, SLOW);
 });

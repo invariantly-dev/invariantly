@@ -317,10 +317,14 @@ describe("invariantly stamp", () => {
 
   it("[INV-04] leaves every other command's usage errors unchanged and lists stamp in --help only", { timeout: SLOW }, () => {
     const r = repo();
-    const unknown = cli(r, ["check", "--run-id", "1"]);
+    // Phase 3 gave `check` its own --run-id (with --report); every other command still rejects it as before.
+    const unknown = cli(r, ["validate", "--run-id", "1"]);
     expect(unknown.status).toBe(2);
     expect(unknown.stderr).toMatch(/^Unknown option '--run-id'/);
     expect(unknown.stderr).not.toContain("stamp");
+    const check = cli(r, ["check", "--run-id", "1"]);
+    expect(check.status).toBe(2);
+    expect(check.stderr).toBe("--run-id requires --report\n");
     const extra = cli(r, ["validate", "a", "b"]);
     expect(extra.status).toBe(2);
     expect(extra.stderr).not.toContain("stamp");

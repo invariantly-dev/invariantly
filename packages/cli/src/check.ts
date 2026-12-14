@@ -195,6 +195,12 @@ export async function checkRegistryText(
   schema: object,
   options: CheckOptions = {},
 ): Promise<{ result: CheckResult; scan?: TestScan }> {
+  // Strict mode refuses before anything else is checked: a refused input yields no result at all (exit 2).
+  const strict = options.runnerReports?.provenance;
+  if (strict?.required) {
+    const refusals = provenanceRefusals(options.runnerReports!.reports.map((report) => report.path), strict);
+    if (refusals.length) throw new ProvenanceRefusedError(refusals);
+  }
   const warnings: Warning[] = [];
   const warn = (warning: Warning): void => {
     warnings.push(warning);
@@ -856,6 +862,8 @@ export interface ReportSummary {
 
 /** What the CLI read for provenance: the expected identity, and per report (in `reports` order) its facts and sidecar. */
 export interface ProvenanceInput {
+  /** `--require-provenance`: refuse (throw `ProvenanceRefusedError`) unless every report matches. */
+  required?: boolean;
   expected: ExpectedIdentity;
   reports: { sha256: string; bytes: number; startTime: string | null; sidecar: Sidecar }[];
 }
@@ -883,6 +891,55 @@ export interface ReportProvenance {
 
 const short = (id: string): string => id.slice(0, 7);
 
+/** Ends the advisory warnings for a report that strict mode would refuse (spec, *Human output*). */
+const STRICT_HINT = " (use --require-provenance to refuse it)";
+
+/** One report's provenance, and for people the details behind its reasons (empty unless `mismatch`). */
+function assessProvenance(
+  facts: ProvenanceInput["reports"][number], expected: ExpectedIdentity, path: string,
+): { provenance: ReportProvenance; details: string[] } {
+  const { sidecar } = facts;
+  // Q8 as answered (D35): only with an expected commit and a CI run identity.
+  const olderThanCommit = facts.startTime !== null && expected.committedAt !== null && expected.run !== null
+    ? Date.parse(facts.startTime) < Date.parse(expected.committedAt)
+    : null;
+  const reasons: string[] = [];
+  const details: string[] = [];
+  let status: ReportProvenance["status"];
+  if (sidecar.kind === "absent") {
+    status = "missing";
+  } else if (sidecar.kind === "invalid") {
+    status = "mismatch";
+    reasons.push(sidecar.reason);
+    details.push(`${sidecar.reason}: ${path}.provenance.json ${sidecar.detail}`);
+  } else {
+    const { manifest } = sidecar;
+    if (manifest.report.sha256 !== facts.sha256 || manifest.report.bytes !== facts.bytes) {
+      reasons.push("hash");
+      details.push(`report changed after stamping (sha256 ${short(manifest.report.sha256)} ≠ ${short(facts.sha256)})`);
+    }
+    if (expected.commit !== null && manifest.commit !== expected.commit) {
+      reasons.push("commit");
+      details.push(`commit ${short(manifest.commit)} ≠ HEAD ${short(expected.commit)}`);
+    }
+    if (expected.run !== null) {
+      if (manifest.run === null || manifest.run.id !== expected.run.id) {
+        reasons.push("run");
+        details.push(`run ${manifest.run?.id ?? "none"} ≠ ${expected.run.id}`);
+      } else if (Number(manifest.run.attempt) > Number(expected.run.attempt)) {
+        reasons.push("attempt");
+        details.push(`attempt ${manifest.run.attempt} > ${expected.run.attempt}`);
+      }
+    }
+    status = reasons.length ? "mismatch" : expected.commit === null ? "unchecked" : "match";
+  }
+  const manifest = sidecar.kind === "manifest" ? sidecar.manifest : undefined;
+  return {
+    provenance: { status, commit: manifest?.commit ?? null, run: manifest?.run ?? null, reasons, startTime: facts.startTime, olderThanCommit },
+    details,
+  };
+}
+
 /**
  * Compares each report's sidecar with the expected identity, adds `provenance` to each summary, and warns
  * `report-provenance-mismatch`, `report-provenance-unchecked` and (with a CI run identity) `report-older-than-commit`.
@@ -894,62 +951,61 @@ export function compareProvenance(
   summaries.forEach((summary, index) => {
     const facts = input.reports[index];
     if (!facts) return;
-    const { sidecar } = facts;
     const path = summary.path;
-    // Q8 as answered (D35): only with an expected commit and a CI run identity.
-    const olderThanCommit = facts.startTime !== null && expected.committedAt !== null && expected.run !== null
-      ? Date.parse(facts.startTime) < Date.parse(expected.committedAt)
-      : null;
-    const reasons: string[] = [];
-    const details: string[] = [];
-    let status: ReportProvenance["status"];
-    if (sidecar.kind === "absent") {
-      status = "missing";
-    } else if (sidecar.kind === "invalid") {
-      status = "mismatch";
-      reasons.push(sidecar.reason);
-      details.push(`${sidecar.reason}: ${path}.provenance.json ${sidecar.detail}`);
-    } else {
-      const { manifest } = sidecar;
-      if (manifest.report.sha256 !== facts.sha256 || manifest.report.bytes !== facts.bytes) {
-        reasons.push("hash");
-        details.push(`report changed after stamping (sha256 ${short(manifest.report.sha256)} ≠ ${short(facts.sha256)})`);
-      }
-      if (expected.commit !== null && manifest.commit !== expected.commit) {
-        reasons.push("commit");
-        details.push(`commit ${short(manifest.commit)} ≠ HEAD ${short(expected.commit)}`);
-      }
-      if (expected.run !== null) {
-        if (manifest.run === null || manifest.run.id !== expected.run.id) {
-          reasons.push("run");
-          details.push(`run ${manifest.run?.id ?? "none"} ≠ ${expected.run.id}`);
-        } else if (Number(manifest.run.attempt) > Number(expected.run.attempt)) {
-          reasons.push("attempt");
-          details.push(`attempt ${manifest.run.attempt} > ${expected.run.attempt}`);
-        }
-      }
-      status = reasons.length ? "mismatch" : expected.commit === null ? "unchecked" : "match";
-    }
-    const manifest = sidecar.kind === "manifest" ? sidecar.manifest : undefined;
-    summary.provenance = {
-      status, commit: manifest?.commit ?? null, run: manifest?.run ?? null, reasons, startTime: facts.startTime, olderThanCommit,
-    };
-    if (status === "mismatch") {
-      warn({ code: "report-provenance-mismatch", path, message: `${path}: provenance mismatch: ${details.join("; ")}; its evidence still counts` });
-    } else if (status === "unchecked") {
+    const { provenance, details } = assessProvenance(facts, expected, path);
+    summary.provenance = provenance;
+    if (provenance.status === "mismatch") {
+      warn({ code: "report-provenance-mismatch", path, message: `${path}: provenance mismatch: ${details.join("; ")}; its evidence still counts${STRICT_HINT}` });
+    } else if (provenance.status === "unchecked") {
       warn({
         code: "report-provenance-unchecked", path,
-        message: `${path}: provenance not checked: no HEAD commit to compare with (${expected.commitProblem ?? "unknown"}); its evidence still counts`,
+        message: `${path}: provenance not checked: no HEAD commit to compare with (${expected.commitProblem ?? "unknown"}); its evidence still counts${STRICT_HINT}`,
       });
     }
-    if (olderThanCommit) {
+    if (provenance.olderThanCommit) {
       warn({
         code: "report-older-than-commit", path,
         message: `${path}: report started ${facts.startTime}, before the HEAD commit ${short(expected.commit!)} was committed ${expected.committedAt}; its evidence still counts`,
       });
     }
   });
-  return { provenance: { required: false, commit: expected.commit, run: expected.run } };
+  return { provenance: { required: input.required === true, commit: expected.commit, run: expected.run } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Strict mode (phase 3, `--require-provenance`; Q3: exit 2). Every report whose status is not `match` is
+// refused, and so is a CI run (`GITHUB_ACTIONS=true`) whose identity cannot be read: without it a commit-only
+// match would pass silently. All refusals are named in one message; no report is dropped and no fact is
+// computed from the rest.
+// ---------------------------------------------------------------------------------------------
+
+/** Thrown by `checkRegistryText` with `--require-provenance` when provenance cannot be established; the CLI exits 2. */
+export class ProvenanceRefusedError extends Error {
+  constructor(public readonly lines: string[]) {
+    super(lines.join("\n"));
+    this.name = "ProvenanceRefusedError";
+  }
+}
+
+/** The refusal lines of strict mode, in report order, or an empty list when every report matches. */
+export function provenanceRefusals(paths: readonly string[], input: ProvenanceInput): string[] {
+  const { expected } = input;
+  const refused: string[] = [];
+  paths.forEach((path, index) => {
+    const facts = input.reports[index];
+    if (!facts) return;
+    const { provenance, details } = assessProvenance(facts, expected, path);
+    if (provenance.status === "mismatch") refused.push(`${path}: provenance mismatch: ${details.join("; ")}`);
+    else if (provenance.status === "missing") refused.push(`${path}: provenance missing: no manifest at ${path}.provenance.json (run invariantly stamp on it in the job that ran the tests)`);
+    else if (provenance.status === "unchecked") refused.push(`${path}: provenance not checked: no HEAD commit to compare with (${expected.commitProblem ?? "unknown"})`);
+  });
+  const run = expected.runProblem !== undefined ? [`CI run unknown: ${expected.runProblem}`] : [];
+  if (!refused.length && !run.length) return [];
+  const what = [
+    ...(refused.length ? [`${refused.length} of ${paths.length} ${paths.length === 1 ? "report" : "reports"} refused`] : []),
+    ...(run.length ? ["the CI run to compare with is unknown"] : []),
+  ].join(" and ");
+  return [`✖ --require-provenance: ${what}; nothing was checked`, ...run, ...refused];
 }
 
 export class UnmappedReportError extends Error {
