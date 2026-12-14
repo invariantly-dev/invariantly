@@ -2,6 +2,14 @@
 
 > `analyze` and `propose` (since 0.0.5) and `link` (since 0.0.7) use this runner.
 
+## What leaves your machine
+
+`validate` and `check` only read files as text: they never run your tests and make no network or AI call. The GitHub Action makes no AI call and reads no secret, but it downloads the pinned `@invariantly/cli` from npm at run time (and Node, if the runner has none), so it needs access to the npm registry. `doctor` starts only `claude --version`.
+
+The agent commands `analyze`, `propose`, `link` and `init` run the `claude` CLI you installed and signed in to yourself, with read-only tools, and never in CI. invariantly does not sign it in and never reads its credentials. Before the agent starts, each command prints a notice: the agent reads files in your repository and sends their content to the model provider through your own CLI. You are responsible for staying within your own agreement with the provider. `propose` and `link` each write one draft file and nothing else; `init` creates only `invariants.yaml` ([details](commands.md#start-with-no-registry-init)). See also the [threat model](../SECURITY.md).
+
+## How the runner starts `claude`
+
 Agent commands run the `claude` CLI you installed and signed in to yourself. invariantly does not sign it in, does not choose how it authenticates and never reads its credentials. You are responsible for staying within your own agreement with the provider when your CLI runs through invariantly. invariantly passes your environment to the CLI unchanged, so if `ANTHROPIC_API_KEY` is set in your shell, your CLI may use that key and bill API usage to it.
 
 The runner starts only the `claude` that `doctor` finds, in the analysed repository, without a shell, and writes the prompt to its standard input:

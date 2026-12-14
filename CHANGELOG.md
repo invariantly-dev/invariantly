@@ -26,6 +26,7 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ### Changed
 
+- README shortened to a command table and one example; details moved to docs/.
 - `apply`'s message for a links draft with no `invariants.yaml` now reads `no invariants.yaml: run invariantly init, or apply a rules draft first (invariantly propose writes one)`; the exit code (`2`) is unchanged.
 
 ### Fixed

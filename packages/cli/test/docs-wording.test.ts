@@ -229,9 +229,9 @@ describe("no subscription advertising", () => {
     }
   });
 
-  it("[INV-15] the README says agent commands run the CLI you installed and signed in to, and that the provider agreement is yours", () => {
+  it("[INV-15] the README says commands that use AI run the CLI you installed and signed in to, and that the provider agreement is yours", () => {
     const readme = readFileSync(join(repoRoot, "README.md"), "utf8").replace(/\s+/g, " ");
-    expect(readme).toMatch(/agent commands[^.]* run the `claude` CLI you installed and signed in to/i);
+    expect(readme).toMatch(/commands that use AI\W* run the `claude` CLI you installed and signed in to/i);
     expect(readme).toMatch(/you are responsible for staying within your own agreement with the provider/i);
   });
 });

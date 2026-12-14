@@ -2,6 +2,8 @@
 
 Reference for every `invariantly` command in the current release. Run them with `npx @invariantly/cli <command>`, or as `invariantly <command>` once the package is installed. Requires Node.js 22 or newer. For the registry format see [format.md](format.md); for how the agent commands start your `claude` CLI see [agent-runner.md](agent-runner.md); for the GitHub Action see [github-action.md](github-action.md).
 
+New to invariantly? [getting-started.md](getting-started.md) shows how a rule and its test look and walks through the workflow step by step. What a passing `check` proves and what it does not: [green-check.md](green-check.md). What leaves your machine: [agent-runner.md](agent-runner.md#what-leaves-your-machine). Project status, roadmap and the full documentation list: [status.md](status.md).
+
 - [`validate`](#validate-the-registry-validate)
 - [`check`](#check-that-every-rule-has-a-test-check)
 - [`check --report`](#check-execution-from-runner-reports-check---report)
@@ -48,7 +50,7 @@ A test file the scanner cannot read, such as one with an unterminated string or 
 
 **Rules not approved yet.** When at least one rule is not `approved`, the human output adds one line on stdout after the result: `ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)`. A rule without `status` counts as `proposed`, the documented default. The line goes away once every rule is `approved`; it never changes the exit code. With `--json` the same count is a `warnings[]` entry with code `rules-not-approved`, the same message and `path` set to the registry file name (no `line`). It is reported only for a valid registry, and it is not printed as a `⚠` warning on stderr.
 
-A passing `check` means every rule has an active marked or linked test, not that the test would catch a violation of the rule; verifying linked tests against planted violations is planned (see [Roadmap](../README.md#roadmap)).
+A passing `check` means every rule has an active marked or linked test, not that the test would catch a violation of the rule; verifying linked tests against planted violations is planned (see [Roadmap](status.md#roadmap)).
 
 Exit codes: `0` valid registry and every rule linked, `1` invalid registry, a rule without an active test, an unknown marker or a broken registry link, `2` usage or file error. With `--json`, stdout carries one document: `schemaVersion` (`1`), the `validate` fields (`file`, `ok`, `ruleCount`, `problems`) plus `testFileCount`, `untested[]` (`id`, `path`, `skipped`), `unknownMarkers[]`, `links[]` (`id`, `file`, `line`, `test`, `active`, `via` — `marker` or `registry` —, `ref`), `linkProblems[]` (`code`, `id`, `path`, `test`) and `warnings[]` (`code`, `message`, `path`, `line?`). In `--json` mode warnings go into `warnings[]` and not to stderr. `validate --json` carries `schemaVersion` too.
 
