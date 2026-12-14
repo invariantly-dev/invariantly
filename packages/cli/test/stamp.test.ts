@@ -236,11 +236,19 @@ describe("invariantly stamp", () => {
 
   it("[INV-29] replaces an older sidecar, but refuses a sidecar that is not a regular file and a leftover temporary file", { timeout: SLOW }, () => {
     const r = repo({ "a.json": vitestJson(COMMITTED_MS + 1), "b.json": vitestJson(COMMITTED_MS + 2), "a.json.provenance.json": "old" });
-    const first = cli(r, ["stamp", "a.json", "./a.json"]);
+    const first = cli(r, ["stamp", "a.json", "a.json"]);
     expect(first.status, first.stderr).toBe(0);
-    // The same file named twice is stamped once.
+    // The same spelling named twice is stamped once.
     expect(first.stdout.trim().split("\n")).toHaveLength(1);
     expect(JSON.parse(readFileSync(join(r.dir, "a.json.provenance.json"), "utf8")).invariantlyProvenance).toBe(1);
+
+    // A path is opened as given, never normalised: `missing/../a.json` does not reach a.json
+    // (POSIX only: Windows itself resolves `..` before the directory is looked up).
+    if (process.platform !== "win32") {
+      const lexical = cli(r, ["stamp", "missing/../a.json"]);
+      expect(lexical.status).toBe(2);
+      expect(lexical.stderr).toMatch(/^missing\/\.\.\/a\.json: ENOENT/);
+    }
 
     const stamped = readFileSync(join(r.dir, "a.json.provenance.json"), "utf8");
     mkdirSync(join(r.dir, "b.json.provenance.json"));
@@ -286,7 +294,9 @@ describe("invariantly stamp", () => {
       [["stamp", "r.json", "--run-id", "7", "--run-attempt", "0"], {}, /run attempt must be a positive whole number/],
       [["stamp", "r.json"], { GITHUB_ACTIONS: "true" }, /GITHUB_RUN_ID is not set; pass --run-id/],
       [["stamp", "r.json", "--json"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
-      [["stamp", "r.json", "--report", "x"], {}, /^--report and --report-root work only with check$/],
+      [["stamp", "r.json", "--help"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
+      [["stamp", "r.json", "--version"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
+      [["stamp", "r.json", "--report", "x"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
       [["stamp", ...Array.from({ length: 33 }, () => "r.json")], {}, /^stamp takes at most 32 reports$/],
     ];
     for (const [args, env, message] of cases) {

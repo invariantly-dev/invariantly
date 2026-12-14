@@ -168,6 +168,11 @@ async function main(argv: string[]): Promise<number> {
   }
   const { values, positionals } = parsed;
 
+  if (positionals[0] === "stamp") {
+    // A well-formed stamp call was handled before; here a flag stamp does not take was given (also --help, --version).
+    console.error("stamp takes report paths, --run-id and --run-attempt only");
+    return 2;
+  }
   if (values.version) {
     console.log(pkg.version);
     return 0;
@@ -197,11 +202,6 @@ async function main(argv: string[]): Promise<number> {
       console.error(message);
       return 2;
     }
-  }
-  if (command === "stamp") {
-    // A well-formed stamp call was handled before; here a flag stamp does not take was given.
-    console.error("stamp takes report paths, --run-id and --run-attempt only");
-    return 2;
   }
   if (command === "doctor") {
     if (positionals.length > 1 || values.json || values.base !== undefined) {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants, lstat as realLstat, open as realOpen, rename as realRename, unlink as realUnlink } from "node:fs/promises";
-import { resolve } from "node:path";
+import { isAbsolute, sep } from "node:path";
 import { GitError, openRepo, readCommitTime, resolveRef } from "./git.js";
 import { readReportFacts, ReportError, type ReportFacts } from "./report.js";
 
@@ -122,26 +122,27 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
     throw error;
   }
 
-  // Read and check every report; every problem is reported in one run.
-  const unique = new Map<string, string>();
-  for (const path of paths) if (!unique.has(resolve(options.cwd, path))) unique.set(resolve(options.cwd, path), path);
+  // Read and check every report; every problem is reported in one run. Each path is opened as given (relative
+  // to cwd, never normalised, so `link/../r.json` reaches what the OS reaches), and one spelling is read once.
+  const unique = [...new Set(paths)];
   const problems: string[] = [];
-  const read: { path: string; sidecar: string; temp: string; facts: ReportFacts }[] = [];
-  for (const [absolute, path] of unique) {
+  const read: { path: string; sidecar: string; temp: string; sha256: string; bytes: number; startTime: string | null }[] = [];
+  for (const path of unique) {
+    const target = isAbsolute(path) ? path : `${options.cwd}${options.cwd.endsWith(sep) ? "" : sep}${path}`;
     let facts: ReportFacts;
     try {
-      facts = await readReportFacts(absolute);
+      facts = await readReportFacts(target);
     } catch (error) {
       if (!(error instanceof ReportError)) throw error;
-      // The reader names the absolute path; the message names the path as given.
-      problems.push(`${path}: ${error.message.slice(absolute.length + 2).replaceAll(absolute, path)}`);
+      // The reader names the path it opened; the message names the path as given.
+      problems.push(`${path}: ${error.message.slice(target.length + 2).replaceAll(target, path)}`);
       continue;
     }
     if (facts.startTime !== null && Date.parse(facts.startTime) < committed) {
       problems.push(`${path}: report started ${facts.startTime} before HEAD was committed ${new Date(committed).toISOString()}; run the tests again, then stamp`);
       continue;
     }
-    const sidecar = absolute + SIDECAR_SUFFIX;
+    const sidecar = target + SIDECAR_SUFFIX;
     const temp = sidecar + TEMP_SUFFIX;
     const label = path + SIDECAR_SUFFIX;
     // A sidecar may be replaced only when it is a regular file; the temporary file must not exist.
@@ -167,9 +168,10 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
         continue;
       }
     }
-    read.push({ path, sidecar, temp, facts });
+    // Hashed now, so no report's bytes are kept until the write phase.
+    read.push({ path, sidecar, temp, sha256: createHash("sha256").update(facts.bytes).digest("hex"), bytes: facts.bytes.length, startTime: facts.startTime });
   }
-  if (problems.length) return failed([...problems, `nothing written: ${problems.length} of ${unique.size} report(s) could not be stamped`]);
+  if (problems.length) return failed([...problems, `nothing written: ${problems.length} of ${unique.length} report(s) could not be stamped`]);
 
   // Write every temporary file first; one failure removes the ones written and leaves every sidecar as it was.
   const stampedAt = (options.now?.() ?? new Date()).toISOString();
@@ -177,12 +179,12 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
   const discard = async () => {
     for (const temp of created) await fs.unlink(temp).catch(() => {});
   };
-  for (const { path, temp, facts } of read) {
+  for (const { path, temp, sha256, bytes: size, startTime } of read) {
     const manifest: Manifest = {
       invariantlyProvenance: MANIFEST_VERSION,
       commit,
       run,
-      report: { sha256: createHash("sha256").update(facts.bytes).digest("hex"), bytes: facts.bytes.length, startTime: facts.startTime },
+      report: { sha256, bytes: size, startTime },
       stampedAt,
       tool: options.tool,
     };
