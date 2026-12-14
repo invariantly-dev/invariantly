@@ -301,7 +301,8 @@ describe("action render()", () => {
         "### Execution (from 1 report)\n\n" +
           "- `report.json` vitest-json, 5 entries, 4 matched\n\n" +
           "Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.\n" +
-          "1 linked test could not be matched to a report entry.\n\n" +
+          "1 linked test could not be matched to a report entry.\n" +
+          "Provenance: not reported by this CLI version.\n\n" +
           "#### Rules linked but not executed\n\n" +
           "- `INV-02` `test/a.test.ts::suite > [INV-02] never runs` (absent from reports)\n" +
           "- `INV-05` `test/a.test.ts::suite > [INV-05] skipped at run time` (skipped in reports)\n\n" +
@@ -314,7 +315,7 @@ describe("action render()", () => {
       expect(r.summary).toContain("- `report-test-failed` `test/a.test.ts:4`");
       expect(r.log).toContain("Execution (from 1 report)");
       expect(r.log).toContain("Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.");
-      expect(r.log).toContain("1 linked test could not be matched to a report entry.");
+      expect(r.log).toContain("1 linked test could not be matched to a report entry.\nProvenance: not reported by this CLI version.");
       expect(r.log).toContain("  ✖ INV-02: linked but not executed: test/a.test.ts::suite > [INV-02] never runs (absent from reports)");
       expect(r.log).toContain("  ✖ INV-05: linked but not executed: test/a.test.ts::suite > [INV-05] skipped at run time (skipped in reports)");
     });
@@ -403,6 +404,126 @@ describe("action render()", () => {
       expect(r.exit).toBe(1);
       expect(r.summary).toContain("- `INV-02` `test/a.test.ts::suite > [INV-02] never runs` (future-state)");
     });
+
+    describe("provenance (require-provenance input)", () => {
+      const HEAD = "9dbfde515a2aac7d847e3f5c2dc79f6ecd992976";
+      const RUN = { provider: "github", id: "102", attempt: "1" };
+      const status = (s: string, reasons: string[] = []) => ({ status: s, commit: s === "missing" ? null : HEAD, run: s === "missing" ? null : { ...RUN }, reasons, startTime: null, olderThanCommit: null });
+      /** reports-not-executed.json, passing, with provenance fields as a CLI after 0.0.12 prints them. */
+      const doc = (required: boolean, statuses: Array<ReturnType<typeof status>>, change: (d: Record<string, any>) => void = () => {}) =>
+        edit(NOT_EXECUTED, (d) => {
+          d.ok = true;
+          d.notExecuted = [];
+          d.links = d.links.map((l: Record<string, unknown>) => ({ ...l, execution: "passed" }));
+          d.ruleFacts = d.ruleFacts.map((f: Record<string, unknown>) => ({ ...f, executed: "yes" }));
+          d.warnings = [];
+          d.reports = statuses.map((p, i) => ({ ...d.reports[0], path: `r${i + 1}.json`, provenance: p }));
+          d.provenance = { required, commit: HEAD, run: { ...RUN } };
+          change(d);
+        });
+      const strict = (stdout: string, exit: number, stderr = ""): Rendered =>
+        render({ stdout, stderr, exit, base: BASE, version, reports: true, requireProvenance: true });
+      const REFUSAL = [
+        "✖ --require-provenance: 2 of 3 reports refused; nothing was checked",
+        "reports/A.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; run 101 ≠ 102",
+        "reports/<b>.json: provenance missing: no manifest at reports/<b>.json.provenance.json (run invariantly stamp on it in the job that ran the tests)",
+      ].join("\n");
+
+      it("[INV-10] accepted run: one provenance line saying required, how many reports match, the commit and run; each report says match", () => {
+        const r = strict(doc(true, [status("match"), status("match")]), 0);
+        expect(r.exit).toBe(0);
+        expect(r.summary).toContain("- `r1.json` vitest-json, 5 entries, 4 matched; provenance: match\n- `r2.json` vitest-json, 5 entries, 4 matched; provenance: match\n");
+        expect(r.summary).toContain("Executed: 5 of 5 linked rules; 0 not executed; 0 not covered by a report.\nProvenance: required; 2 of 2 reports match commit `9dbfde5` and run `102` attempt `1`.\n");
+        expect(r.summary.match(/^Provenance:/gm)).toHaveLength(1);
+        expect(r.log).toContain("Provenance: required; 2 of 2 reports match commit 9dbfde5 and run 102 attempt 1.");
+      });
+
+      it("[INV-10] advisory run: counts mismatches and reports without a manifest, lists their reasons and notes, keeps the exit code", () => {
+        const stdout = doc(false, [status("match"), status("mismatch", ["commit", "run"]), status("missing")], (d) => {
+          d.warnings = [{ code: "report-provenance-mismatch", path: "r2.json", message: "r2.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; its evidence still counts (use --require-provenance to refuse it)" },
+            { code: "report-older-than-commit", path: "r2.json", message: "r2.json: report started 2026-12-14T14:10:10.522Z, before the HEAD commit 9dbfde5 was committed 2026-12-14T14:11:05.000Z; its evidence still counts" }];
+        });
+        const r = withReports(stdout, 0);
+        expect(r.exit).toBe(0);
+        expect(r.summary).toContain("- `r2.json` vitest-json, 5 entries, 4 matched; provenance: mismatch (commit, run)\n- `r3.json` vitest-json, 5 entries, 4 matched; provenance: no manifest\n");
+        expect(r.summary).toContain("Provenance: not required; 1 of 3 reports match commit `9dbfde5` and run `102` attempt `1`; 1 mismatch; 1 without manifest.");
+        expect(r.summary).toContain("#### Notes\n\n- r2.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; its evidence still counts (set require-provenance: true to refuse it)\n- r2.json: report started");
+        // The collapsed warnings keep the CLI's own text.
+        expect(r.summary).toContain("its evidence still counts (use --require-provenance to refuse it)");
+        expect(r.log).toContain("Provenance: not required; 1 of 3 reports match commit 9dbfde5 and run 102 attempt 1; 1 mismatch; 1 without manifest.");
+      });
+
+      it("[INV-10] advisory run without a HEAD commit or a CI run, with unchecked and unknown statuses shown as-is", () => {
+        const noHead = doc(false, [status("unchecked"), status("future-status"), status("constructor")], (d) => {
+          d.provenance.commit = null;
+          d.provenance.run = null;
+          d.warnings = [{ code: "report-provenance-unchecked", path: "r1.json", message: "r1.json: provenance not checked: no HEAD commit to compare with (not a git repository); its evidence still counts (use --require-provenance to refuse it)" }];
+        });
+        expect(withReports(noHead, 0).summary).toContain("#### Notes\n\n- r1.json: provenance not checked: no HEAD commit to compare with");
+        expect(withReports(noHead, 0).summary).toContain("Provenance: not required; 0 of 3 reports match (no HEAD commit to compare with); 1 not checked; 1 future-status; 1 constructor.");
+        expect(withReports(noHead, 0).summary).toContain("- `r1.json` vitest-json, 5 entries, 4 matched; provenance: not checked\n- `r2.json` vitest-json, 5 entries, 4 matched; provenance: future-status\n");
+        const local = doc(false, [status("match")], (d) => { d.provenance.run = null; });
+        expect(withReports(local, 0).summary).toContain("Provenance: not required; 1 of 1 report matches commit `9dbfde5` (no CI run identity).");
+        const partial = doc(false, [status("match")], (d) => { d.reports.push({ ...d.reports[0], path: "old.json", provenance: undefined }); });
+        expect(withReports(partial, 0).summary).toContain("Provenance: not required; 1 of 2 reports match commit `9dbfde5` and run `102` attempt `1`; 1 not reported.");
+      });
+
+      it("[INV-10] refused run: shows the provenance line and every refused report with its reason from stderr, not 'unexpected CLI output'", () => {
+        const r = strict("", 2, `${REFUSAL}\n`);
+        expect(r.exit).toBe(2);
+        expect(r.summary).toContain(
+          "## ⛔ invariantly check: provenance refused\n\n" +
+            "Provenance: required; 2 of 3 reports refused; nothing was checked.\n\n" +
+            "- `reports/A.json` provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; run 101 ≠ 102\n" +
+            "- `reports/<b>.json` provenance missing: no manifest at reports/&lt;b&gt;.json.provenance.json (run invariantly stamp on it in the job that ran the tests)\n\n" +
+            "Run `invariantly stamp` on each report right after the tests",
+        );
+        expect(r.summary).not.toContain("unexpected CLI output");
+        expect(r.summary).not.toContain("could not run");
+        expect(r.summary).toContain(`@invariantly/cli@${version}`);
+        expect(r.log).toBe(`⛔ invariantly check: provenance refused (exit 2)\nProvenance: required; 2 of 3 reports refused; nothing was checked.\n${REFUSAL.split("\n").slice(1).join("\n")}\nRun \`invariantly stamp\` on each report right after the tests, in the job that ran them, and keep each \`<report>.provenance.json\` next to its report.`);
+      });
+
+      it("[INV-10] refused run: lists a refused CI run as its own line", () => {
+        const r = strict("", 2, "✖ --require-provenance: the CI run to compare with is unknown; nothing was checked\nCI run unknown: GITHUB_ACTIONS is true but GITHUB_RUN_ID is not set; pass --run-id");
+        expect(r.summary).toContain("Provenance: required; the CI run to compare with is unknown; nothing was checked.\n\n- CI run unknown: GITHUB\\_ACTIONS is true but GITHUB\\_RUN\\_ID is not set; pass --run-id\n");
+      });
+
+      it("[INV-10] other exit-2 errors, and a refusal message without the input, stay under 'could not run'", () => {
+        const missing = strict("", 2, "File not found: missing.json");
+        expect(missing.summary).toContain("## ⛔ invariantly check could not run");
+        expect(missing.summary).not.toContain("provenance refused");
+        const without = render({ stdout: "", stderr: REFUSAL, exit: 2, base: BASE, version, reports: true });
+        expect(without.summary).toContain("## ⛔ invariantly check could not run");
+        expect(without.summary).not.toContain("provenance refused");
+      });
+
+      it("[INV-10] exits 2 when the CLI printed a document that does not say provenance was required", () => {
+        for (const stdout of [doc(false, [status("match")]), edit(NOT_EXECUTED, () => {})]) {
+          const r = strict(stdout, JSON.parse(stdout).ok ? 0 : 1);
+          expect(r.exit).toBe(2);
+          expect(r.summary).toContain("unexpected CLI output");
+          expect(r.summary).toContain("provenance.required is not true although require-provenance was set");
+        }
+      });
+
+      const malformedProvenance: Array<[string, (d: Record<string, any>) => void, string]> = [
+        ["provenance an array", (d) => { d.provenance = []; }, "provenance is malformed"],
+        ["provenance.required a string", (d) => { d.provenance.required = "true"; }, "provenance is malformed"],
+        ["provenance.commit a number", (d) => { d.provenance.commit = 7; }, "provenance is malformed"],
+        ["provenance.run without id", (d) => { delete d.provenance.run.id; }, "provenance is malformed"],
+        ["a report provenance without status", (d) => { delete d.reports[0].provenance.status; }, "reports[0].provenance is malformed"],
+        ["a report provenance whose reasons are not strings", (d) => { d.reports[0].provenance.reasons = [1]; }, "reports[0].provenance is malformed"],
+        ["a report provenance that is null", (d) => { d.reports[0].provenance = null; }, "reports[0].provenance is malformed"],
+        ["a report provenance whose reasons are a string", (d) => { d.reports[0].provenance.reasons = "commit"; }, "reports[0].provenance is malformed"],
+      ];
+      it.each(malformedProvenance)("[INV-10] exits 2 with 'unexpected CLI output' for %s", (_name, change, reason) => {
+        const r = withReports(doc(false, [status("match")], change), 0);
+        expect(r.exit).toBe(2);
+        expect(r.summary).toContain("unexpected CLI output");
+        expect(r.summary).toContain(reason);
+      });
+    });
   });
 
   it("makes repository text inert in the summary", () => {
@@ -480,6 +601,11 @@ ln -sfn "$FAKE_CLI" "$prefix/node_modules/@invariantly/cli"
       GITHUB_STEP_SUMMARY: summary,
       INV_FILE: "invariants.yaml",
       INV_EVENT: "pull_request",
+      // Not inherited from a CI run of this suite: each test sets the run identity it needs.
+      GITHUB_ACTIONS: undefined,
+      GITHUB_RUN_ID: undefined,
+      GITHUB_RUN_ATTEMPT: undefined,
+      INV_REQUIRE_PROVENANCE: undefined,
       ...env,
     };
     for (const key of Object.keys(full)) if (full[key] === undefined) delete full[key];
@@ -613,21 +739,25 @@ ln -sfn "$FAKE_CLI" "$prefix/node_modules/@invariantly/cli"
     expect(r.summary).toContain("Contract change not evaluated");
   });
 
-  /** A stub CLI that records its argv (one argument per line, JSON-encoded) and prints a passing report. */
-  const stubCli = () => {
+  /** A stub CLI that records its argv (one argument per line, JSON-encoded) and environment, and prints a passing report. */
+  const stubCli = (extra: Record<string, unknown> = {}) => {
     const fake = mkdtempSync(join(tmpdir(), "invariantly-cli-"));
     mkdirSync(join(fake, "dist"));
+    const doc = { schemaVersion: 1, file: "invariants.yaml", ok: true, ruleCount: 0, problems: [], untested: [],
+      unknownMarkers: [], links: [], linkProblems: [], reports: [], notExecuted: [], ruleFacts: [], warnings: [], ...extra };
     writeFileSync(
       join(fake, "dist", "index.js"),
       `import { writeFileSync } from "node:fs";
 writeFileSync(process.env.FAKE_ARGV, process.argv.slice(2).map((a) => JSON.stringify(a)).join("\\n"));
-console.log(JSON.stringify({ schemaVersion: 1, file: "invariants.yaml", ok: true, ruleCount: 0, problems: [], untested: [],
-  unknownMarkers: [], links: [], linkProblems: [], reports: [], notExecuted: [], ruleFacts: [], warnings: [] }));
+writeFileSync(process.env.FAKE_ARGV + ".env.json", JSON.stringify(process.env));
+console.log(${JSON.stringify(JSON.stringify(doc))});
 `,
     );
     writeFileSync(join(fake, "package.json"), '{"type":"module"}');
     return { fake, argv: join(fake, "argv.txt") };
   };
+  const argvOf = (argv: string) => readFileSync(argv, "utf8").split("\n").map((line) => JSON.parse(line) as string);
+  const REQUIRED = { provenance: { required: true, commit: null, run: null } };
 
   it("[INV-10] passes each reports and report-roots line to the CLI as one literal --report= / --report-root= argument", () => {
     const { fake, argv } = stubCli();
@@ -673,6 +803,102 @@ console.log(JSON.stringify({ schemaVersion: 1, file: "invariants.yaml", ok: true
     expect(r.summary).toContain("--report-root requires --report");
   });
 
+  describe("require-provenance input", () => {
+    it("[INV-10] \"true\" adds --require-provenance after the report arguments", () => {
+      const { fake, argv } = stubCli(REQUIRED);
+      const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: "r.json", INV_REQUIRE_PROVENANCE: "true" });
+      expect(r.status, r.stdout).toBe(0);
+      expect(argvOf(argv)).toEqual(["check", "invariants.yaml", "--json", "--report=r.json", "--require-provenance"]);
+      expect(r.summary).toContain("Provenance: required; 0 of 0 reports match (no HEAD commit to compare with).");
+    });
+
+    it.each([["false"], [""], [undefined]])("[INV-10] %j adds no flag", (value) => {
+      const { fake, argv } = stubCli();
+      const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: "r.json", INV_REQUIRE_PROVENANCE: value });
+      expect(r.status, r.stdout).toBe(0);
+      expect(argvOf(argv)).toEqual(["check", "invariants.yaml", "--json", "--report=r.json"]);
+    });
+
+    it("[INV-10] \"false\" without reports is fine", () => {
+      const { fake, argv } = stubCli();
+      const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REQUIRE_PROVENANCE: "false" });
+      expect(r.status, r.stdout).toBe(0);
+      expect(argvOf(argv)).toEqual(["check", "invariants.yaml", "--json"]);
+    });
+
+    it.each([["yes"], ["True"], [" true"], ["1"], ["--require-provenance"]])("[INV-10] refuses %j with a diagnostic, before installing", (value) => {
+      const r = runAction(workspace(), { INV_EVENT: "push", INV_REPORTS: "r.json", INV_REQUIRE_PROVENANCE: value });
+      expect(r.status).toBe(2);
+      expect(r.summary).toContain("invalid require-provenance input");
+      expect(r.summary).toContain(`require-provenance must be "true" or "false": ${value}`);
+      expect(r.npmArgs).toEqual([""]);
+    });
+
+    it.each([[undefined], [" \n \n"]])("[INV-10] refuses \"true\" without reports (reports %j), before installing", (reports) => {
+      const r = runAction(workspace(), { INV_EVENT: "push", INV_REPORTS: reports, INV_REPORT_ROOTS: "packages/a", INV_REQUIRE_PROVENANCE: "true" });
+      expect(r.status).toBe(2);
+      expect(r.summary).toContain("require-provenance requires reports");
+      expect(r.npmArgs).toEqual([""]);
+    });
+
+    it("[INV-10] passes GITHUB_ACTIONS, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT to the CLI, and no credential-looking variable", () => {
+      const { fake, argv } = stubCli(REQUIRED);
+      const secrets = { NODE_AUTH_TOKEN: "x1", GITHUB_TOKEN: "x2", NPM_CONFIG__AUTH: "x3", MY_SECRET: "x4", ACTIONS_ID_TOKEN_REQUEST_URL: "x5", ACTIONS_RUNTIME_TOKEN: "x6", DB_PASSWORD: "x7", GCP_PRIVATE_KEY: "x8", AWS_CREDENTIALS: "x9", AUTH_HEADER: "x10" };
+      const r = runAction(workspace(), {
+        INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: "r.json", INV_REQUIRE_PROVENANCE: "true",
+        GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "3", ...secrets,
+      });
+      expect(r.status, r.stdout).toBe(0);
+      const cliEnv = JSON.parse(readFileSync(`${argv}.env.json`, "utf8")) as Record<string, string>;
+      expect(cliEnv).toMatchObject({ GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "3" });
+      for (const name of Object.keys(secrets)) {
+        expect(cliEnv[name], name).toBeUndefined();
+        expect(r.npmEnv).not.toContain(`${name}=`);
+      }
+      expect(Object.keys(cliEnv).filter((name) => /TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY|_AUTH|AUTH_/i.test(name))).toEqual([]);
+    });
+
+    describe("with the real CLI and a stamped report", () => {
+      /** A workspace whose report ran.json executed [INV-01], stamped as run 4242 attempt 1 of GitHub Actions. */
+      const stamped = () => {
+        const ws = workspace();
+        const title = "[INV-01] a";
+        writeFileSync(join(ws, "ran.json"), JSON.stringify({ testResults: [{ name: join(ws, "a.test.ts"), assertionResults: [{ ancestorTitles: [], title, fullName: title, status: "passed" }] }] }));
+        const s = spawnSync(process.execPath, [join(cliDir, "dist", "index.js"), "stamp", "ran.json"], {
+          cwd: ws, encoding: "utf8", env: { ...process.env, ...gitEnv, GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" },
+        });
+        expect(s.status, s.stderr).toBe(0);
+        return { ws, head: git(ws, "rev-parse", "--short=7", "HEAD") };
+      };
+      const ci = (id: string, attempt: string) => ({ INV_EVENT: "push", INV_REPORTS: "ran.json", GITHUB_ACTIONS: "true", GITHUB_RUN_ID: id, GITHUB_RUN_ATTEMPT: attempt });
+
+      it("[INV-10] accepts the report in the same run (a later attempt too) and says so in one line", () => {
+        const { ws, head } = stamped();
+        const r = runAction(ws, { ...ci("4242", "2"), INV_REQUIRE_PROVENANCE: "true" });
+        expect(r.status, r.stdout).toBe(0);
+        expect(r.summary).toContain("- `ran.json` vitest-json, 2 entries, 2 matched; provenance: match\n");
+        expect(r.summary).toContain(`Provenance: required; 1 of 1 report matches commit \`${head}\` and run \`4242\` attempt \`2\`.`);
+      });
+
+      it("[INV-10] refuses the report of another run with exit 2 and names it and the reason", () => {
+        const { ws } = stamped();
+        const r = runAction(ws, { ...ci("4243", "1"), INV_REQUIRE_PROVENANCE: "true" });
+        expect(r.status, r.stdout).toBe(2);
+        expect(r.summary).toContain("## ⛔ invariantly check: provenance refused\n\nProvenance: required; 1 of 1 report refused; nothing was checked.\n\n- `ran.json` provenance mismatch: run 4242 ≠ 4243");
+        expect(r.summary).not.toContain("unexpected CLI output");
+      });
+
+      it("[INV-10] without require-provenance counts the same report with a note and keeps exit 0", () => {
+        const { ws, head } = stamped();
+        const r = runAction(ws, { ...ci("4243", "1"), INV_REQUIRE_PROVENANCE: "false" });
+        expect(r.status, r.stdout).toBe(0);
+        expect(r.summary).toContain("- `ran.json` vitest-json, 2 entries, 2 matched; provenance: mismatch (run)\n");
+        expect(r.summary).toContain(`Provenance: not required; 0 of 1 report matches commit \`${head}\` and run \`4243\` attempt \`1\`; 1 mismatch.`);
+        expect(r.summary).toContain("#### Notes\n\n- ran.json: provenance mismatch: run 4242 ≠ 4243");
+      });
+    });
+  });
+
   it("[INV-10] checks execution against a real report and fails the job for a linked rule not executed", () => {
     const ws = workspace();
     writeFileSync(join(ws, "a.test.ts"), 'it("[INV-01] a", () => {});\nit("other", () => {});\n');
@@ -681,7 +907,11 @@ console.log(JSON.stringify({ schemaVersion: 1, file: "invariants.yaml", ok: true
     writeFileSync(join(ws, "other.json"), report("other"));
     const pass = runAction(ws, { INV_EVENT: "push", INV_REPORTS: "ran.json" });
     expect(pass.status, pass.stdout).toBe(0);
-    expect(pass.summary).toContain("### Execution (from 1 report)\n\n- `ran.json` vitest-json, 2 entries, 2 matched\n\nExecuted: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.");
+    const head = git(ws, "rev-parse", "--short=7", "HEAD");
+    expect(pass.summary).toContain(
+      "### Execution (from 1 report)\n\n- `ran.json` vitest-json, 2 entries, 2 matched; provenance: no manifest\n\n" +
+        `Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.\nProvenance: not required; 0 of 1 report matches commit \`${head}\` (no CI run identity); 1 without manifest.`,
+    );
     const fail = runAction(ws, { INV_EVENT: "push", INV_REPORTS: "other.json" });
     expect(fail.status, fail.stdout).toBe(1);
     expect(fail.summary).toContain("## ❌ invariantly check: 1 problem(s)");
@@ -777,9 +1007,10 @@ describe("action.yml static audit", () => {
     expect(targets).toEqual(['["npm"', '"npm"', "node"]);
   });
 
-  it("is a composite action whose inputs are file, reports and report-roots", () => {
+  it("is a composite action whose inputs are file, reports, report-roots and require-provenance", () => {
     expect(action.runs.using).toBe("composite");
-    expect(Object.keys(action.inputs)).toEqual(["file", "reports", "report-roots"]);
+    expect(Object.keys(action.inputs)).toEqual(["file", "reports", "report-roots", "require-provenance"]);
+    expect(action.inputs["require-provenance"].default).toBe("false");
     expect(action.inputs.file.default).toBe("invariants.yaml");
     expect(action.inputs.reports.default).toBe("");
     expect(action.inputs["report-roots"].default).toBe("");
@@ -797,6 +1028,7 @@ describe("action.yml static audit", () => {
       INV_BASE: "${{ github.event.pull_request.base.sha }}",
       INV_REPORTS: "${{ inputs.reports }}",
       INV_REPORT_ROOTS: "${{ inputs.report-roots }}",
+      INV_REQUIRE_PROVENANCE: "${{ inputs.require-provenance }}",
     });
   });
 
@@ -813,6 +1045,21 @@ describe("action.yml static audit", () => {
     }
     expect(source).toContain("env.INV_REPORTS");
     expect(source).toContain("env.INV_REPORT_ROOTS");
+  });
+
+  it("[INV-10] passes the require-provenance input to run.mjs only through env", () => {
+    expect(text.match(/inputs\.require-provenance\b/g)).toHaveLength(1);
+    for (const step of action.runs.steps) {
+      const { env, ...rest } = step;
+      expect(JSON.stringify(rest)).not.toMatch(/require-provenance/);
+      if (env !== undefined) {
+        const holders = Object.entries(env).filter(([, value]) => value.includes("require-provenance")).map(([name]) => name);
+        expect(holders).toEqual(step.run?.includes("action/run.mjs") ? ["INV_REQUIRE_PROVENANCE"] : []);
+      }
+    }
+    expect(source).toContain("env.INV_REQUIRE_PROVENANCE");
+    // run.mjs reads the value from its environment, never from an expression.
+    expect(source).not.toMatch(/inputs\./);
   });
 
   it("[INV-10] gives setup-node no token", () => {

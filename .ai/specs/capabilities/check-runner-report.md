@@ -37,15 +37,15 @@ The system SHALL, when given reports, report per rule whether at least one linke
 Source: .ai/specs/2026-12-12-check-runner-report.md
 
 ## Requirement: Exit codes of `check`
-The system SHALL exit `0` only when the registry is valid, every rule has an active linked test, every marker names a rule, every registry link names exactly one test, **and, when reports are given, no linked rule is not executed**; `1` when any fails; `2` for usage or file errors, including report errors.
+The system SHALL exit `0` only when the registry is valid, every rule has an active linked test, every marker names a rule, every registry link names exactly one test, **and, when reports are given, no linked rule is not executed**; `1` when any fails; `2` for usage or file errors, including report errors, and, with `--require-provenance`, a report whose provenance is missing, does not match, or cannot be checked.
 
 ### Scenario: No report
 - WHEN `check` runs without `--report`
 - THEN stdout, stderr and the exit code are identical to the previous release on the same tree
 
-Frozen by: `packages/cli/test/cli.test.ts` (existing `[INV-08]` cases) plus the golden-output characterization tests of phase 1, step 1.
+Frozen by: `packages/cli/test/cli.test.ts` (existing `[INV-08]` cases) plus the golden-output characterization tests of phase 1, step 1; the strict column in `packages/cli/test/check-provenance.test.ts` (`[INV-08]`).
 
-Source: .ai/specs/2026-12-12-check-runner-report.md
+Source: .ai/specs/2026-12-12-check-runner-report.md; .ai/specs/2026-12-14-report-provenance.md
 
 ## Requirement: Coverage of a rule
 The system SHALL count a rule as covered when an active test is linked to it.
@@ -53,3 +53,51 @@ The system SHALL count a rule as covered when an active test is linked to it.
 Frozen by: `packages/cli/test/check.test.ts` (existing `[INV-07]` cases).
 
 Source: .ai/specs/2026-12-12-check-runner-report.md
+
+## Requirement: Report provenance (advisory)
+The system SHALL, with `--report`, read for each report the sidecar `<path>.provenance.json` when it exists, compare it with the HEAD commit and the expected run, and report the result per report; without `--require-provenance` the result never changes the exit code.
+
+### Scenario: Stale report next to the current one (the 0.0.12 reproduction)
+- WHEN the reports are `run-B.json` (stamped at HEAD in this run) and `run-A.json` (stamped at the previous commit)
+- AND `check` runs in a CI run (`GITHUB_ACTIONS=true` or `--run-id`)
+- THEN both count, `run-A.json` gets `report-provenance-mismatch` (`commit`, `run`) and `report-older-than-commit`, the summary says `1 of 2 reports match`, and the exit code is as in 0.0.12
+
+### Scenario: Local run, report written before the last commit
+- WHEN no `GITHUB_ACTIONS=true` and no `--run-id`, and the only report has no sidecar and started before the HEAD commit
+- THEN it counts, no `report-older-than-commit` warning is given, its `olderThanCommit` is `null`, and the exit code is as in 0.0.12
+
+### Scenario: Older report in a CI run
+- WHEN `GITHUB_ACTIONS=true` and a report without a sidecar started before the HEAD commit
+- THEN it counts with warning `report-older-than-commit`; strict mode refuses it as `missing`
+
+### Scenario: No manifest
+- WHEN a report has no sidecar
+- THEN its status is `missing`, it counts, and no per-report warning is printed; the summary says provenance was not checked for it
+
+Source: .ai/specs/2026-12-14-report-provenance.md
+
+## Requirement: Required provenance
+The system SHALL, with `--require-provenance`, refuse with exit `2` every report whose provenance status is not `match`, name each with its reasons in one run, and print no `--json` document.
+
+### Scenario: Mixed set
+- WHEN `--require-provenance` and one of two reports belongs to another commit
+- THEN exit `2`, the message names that report and `commit <x> ≠ HEAD <y>`; no rule is reported as executed
+
+### Scenario: Re-run of failed jobs
+- WHEN the manifest says run `102`, attempt `1`, and `check` runs in run `102`, attempt `2`, at the same commit
+- THEN the report matches
+
+### Scenario: Flag without reports
+- WHEN `--require-provenance` without `--report`
+- THEN exit `2` (usage error)
+
+Source: .ai/specs/2026-12-14-report-provenance.md
+
+## Requirement: Stamping a report
+The system SHALL, for `invariantly stamp <report>…`, write one sidecar per report, binding its SHA-256 to HEAD and the run, refuse a report whose own start time is earlier than the HEAD commit time, and write nothing else.
+
+### Scenario: Stale file left on a persistent workspace
+- WHEN the report at the stamped path was written before HEAD was committed
+- THEN exit `2` and no sidecar is written
+
+Source: .ai/specs/2026-12-14-report-provenance.md

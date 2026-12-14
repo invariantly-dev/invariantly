@@ -15,14 +15,16 @@ const FETCH_HINT = "Fetch full history: set `fetch-depth: 0` on the `actions/che
 /**
  * Turns one CLI run into a job summary (Markdown), a short log and the Action's exit code.
  * Pure: reads nothing, writes nothing.
- * `reports` tells whether the `reports` input named at least one report.
- * @param {{ stdout: string, stderr: string, exit: number | null, base?: string, version: string, reports?: boolean }} run
+ * `reports` tells whether the `reports` input named at least one report; `requireProvenance` whether
+ * the CLI was started with `--require-provenance`.
+ * @param {{ stdout: string, stderr: string, exit: number | null, base?: string, version: string, reports?: boolean, requireProvenance?: boolean }} run
  * @returns {{ summary: string, log: string, exit: number }}
  */
-export function render({ stdout, stderr, exit, base, version, reports = false }) {
+export function render({ stdout, stderr, exit, base, version, reports = false, requireProvenance = false }) {
   const footer = `\n---\n<sub>${esc(PACKAGE)}@${esc(version)}</sub>\n`;
   if (exit === 2) {
     const message = (stderr ?? "").trim() || "(no message)";
+    if (requireProvenance && message.startsWith(REFUSED)) return refused(message, footer);
     const hint = /^base ref not found/.test(message) || message.includes("merge base not found");
     return {
       summary: `## ⛔ invariantly check could not run\n\n${fence(message)}\n${hint ? `\n${FETCH_HINT}\n` : ""}${footer}`,
@@ -39,7 +41,7 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
   } catch {
     return unexpected(stdout.trim() === "" ? "empty output" : "output is not JSON", stderr, version);
   }
-  const fault = invalidReport(report, exit, base !== undefined, reports);
+  const fault = invalidReport(report, exit, base !== undefined, reports, requireProvenance);
   if (fault) return unexpected(fault, stderr, version);
 
   const lines = [];
@@ -136,9 +138,63 @@ export function render({ stdout, stderr, exit, base, version, reports = false })
 
 /** The warning code shown as one visible line under the heading instead of in the collapsed list. */
 const NOTICE_CODE = "rules-not-approved";
-/** Warning codes about linked tests' results, also shown as notes in the Execution section. */
-const NOTE_CODES = new Set(["report-test-failed", "report-test-conflict"]);
+/** Warning codes about linked tests' results and reports' provenance, also shown as notes in the Execution section. */
+const NOTE_CODES = new Set([
+  "report-test-failed", "report-test-conflict",
+  "report-provenance-mismatch", "report-provenance-unchecked", "report-older-than-commit",
+]);
 const STATES = { absent: "absent from reports", skipped: "skipped in reports" };
+/** How a report's provenance status reads in the summary; an unknown status (open enum) is shown as-is. */
+const PROVENANCE = { match: "match", mismatch: "mismatch", missing: "no manifest", unchecked: "not checked" };
+/** The same statuses counted in the Provenance line, worded as the CLI's own summary line. */
+const TALLY = { mismatch: "mismatch", missing: "without manifest", unchecked: "not checked" };
+/** A status's wording, or the status itself when it is unknown (an open enum; never an inherited property). */
+const word = (map, status) => (Object.hasOwn(map, status) ? map[status] : status);
+const CLI_HINT = "(use --require-provenance to refuse it)";
+const ACTION_HINT = "(set require-provenance: true to refuse it)";
+/** The first line of the CLI's message when `--require-provenance` refuses (exit 2). */
+const REFUSED = "✖ --require-provenance: ";
+const STAMP_HINT = "Run `invariantly stamp` on each report right after the tests, in the job that ran them, and keep each `<report>.provenance.json` next to its report.";
+
+/** A strict-provenance refusal (exit 2): the provenance line and every refused report with its reason, from stderr. */
+function refused(message, footer) {
+  const [first, ...rest] = message.split(/\r?\n/);
+  const line = `Provenance: required; ${first.slice(REFUSED.length).trim()}.`;
+  const items = [];
+  for (const entry of rest.map((l) => l.trim()).filter(Boolean)) {
+    const m = entry.match(/^(.+?): provenance (mismatch|missing|not checked): (.*)$/);
+    items.push(m ? `- ${code(m[1])} provenance ${m[2]}: ${esc(m[3])}` : `- ${esc(entry)}`);
+  }
+  const summary = [
+    "## ⛔ invariantly check: provenance refused", "", esc(line), "",
+    ...(items.length > 0 ? [...items, ""] : []),
+    STAMP_HINT,
+  ].join("\n");
+  return {
+    summary: `${summary}\n${footer}`,
+    log: [`⛔ invariantly check: provenance refused (exit 2)`, line, ...rest.map(oneLine), STAMP_HINT].join("\n"),
+    exit: 2,
+  };
+}
+
+/** The Provenance line: required or not, how many reports match, and the commit and run compared. */
+function provenanceLine(report, md) {
+  const p = report.provenance;
+  if (p === undefined) return "Provenance: not reported by this CLI version.";
+  const fmt = md ? code : oneLine;
+  const tally = new Map();
+  for (const r of report.reports) {
+    const status = r.provenance?.status ?? "not reported";
+    tally.set(status, (tally.get(status) ?? 0) + 1);
+  }
+  const match = tally.get("match") ?? 0;
+  tally.delete("match");
+  const target = p.commit === null
+    ? "(no HEAD commit to compare with)"
+    : `commit ${fmt(p.commit.slice(0, 7))}${p.run ? ` and run ${fmt(p.run.id)} attempt ${fmt(p.run.attempt)}` : " (no CI run identity)"}`;
+  const rest = [...tally].map(([status, n]) => `; ${n} ${md ? esc(word(TALLY, status)) : oneLine(word(TALLY, status))}`).join("");
+  return `Provenance: ${p.required ? "required" : "not required"}; ${match} of ${report.reports.length} ${report.reports.length === 1 ? "report matches" : "reports match"} ${target}${rest}.`;
+}
 
 /** The Execution section: computed only from reports[], ruleFacts[], notExecuted[], links[] and warnings[]. */
 function execution(report, lines, log) {
@@ -148,7 +204,10 @@ function execution(report, lines, log) {
   lines.push("", `### ${heading}`, "");
   log.push(heading);
   for (const r of report.reports) {
-    lines.push(`- ${code(r.path)} ${esc(r.format)}, ${count(r.entries)} entries, ${count(r.matched)} matched`);
+    // Present only with CLIs that compare provenance; then the report's status (and a mismatch's reasons).
+    const status = r.provenance === undefined ? ""
+      : `; provenance: ${esc(word(PROVENANCE, r.provenance.status))}${r.provenance.reasons.length > 0 ? ` (${r.provenance.reasons.map(esc).join(", ")})` : ""}`;
+    lines.push(`- ${code(r.path)} ${esc(r.format)}, ${count(r.entries)} entries, ${count(r.matched)} matched${status}`);
   }
   const linked = report.ruleFacts.filter((rule) => rule.linked).length;
   const executed = report.ruleFacts.filter((rule) => rule.executed === "yes").length;
@@ -166,6 +225,8 @@ function execution(report, lines, log) {
     lines.push(line);
     log.push(line);
   }
+  lines.push(provenanceLine(report, true));
+  log.push(provenanceLine(report, false));
   if (notExecuted > 0) {
     lines.push("", "#### Rules linked but not executed", "");
     for (const { id } of report.notExecuted) {
@@ -184,7 +245,8 @@ function execution(report, lines, log) {
   const notes = report.warnings.filter((w) => NOTE_CODES.has(w.code));
   if (notes.length > 0) {
     lines.push("", "#### Notes", "");
-    for (const w of notes) lines.push(`- ${esc(w.message)}`);
+    // The CLI's hint names its flag; in the Action the same switch is the require-provenance input.
+    for (const w of notes) lines.push(`- ${esc(w.message.replace(CLI_HINT, ACTION_HINT))}`);
   }
 }
 
@@ -205,7 +267,7 @@ function unexpected(reason, stderr, version) {
 }
 
 /** Returns why the report cannot be rendered, or "" when it can. Unknown fields are ignored. */
-export function invalidReport(report, exit, withBase, withReports = false) {
+export function invalidReport(report, exit, withBase, withReports = false, requireProvenance = false) {
   if (!isObject(report)) return "the report is not a JSON object";
   if (report.schemaVersion !== 1) return `unsupported schemaVersion ${JSON.stringify(report.schemaVersion)}`;
   if (typeof report.ok !== "boolean") return "ok is not a boolean";
@@ -237,6 +299,8 @@ export function invalidReport(report, exit, withBase, withReports = false) {
     const fault = invalidExecution(report);
     if (fault) return fault;
   }
+  // A CLI started with --require-provenance that still printed a document must say it was required.
+  if (requireProvenance && report.provenance?.required !== true) return "provenance.required is not true although require-provenance was set";
   if (withBase) {
     const change = report.contractChange;
     if (!isObject(change)) return "contractChange is missing";
@@ -277,6 +341,18 @@ function invalidExecution(report) {
     );
     if (index >= 0) return `links[${index}] is malformed`;
   }
+  // Provenance fields (CLIs after 0.0.12): validated only when present, so older documents still render.
+  const run = (r) => r === null || (isObject(r) && typeof r.provider === "string" && typeof r.id === "string" && typeof r.attempt === "string");
+  const commit = (c) => c === null || typeof c === "string";
+  if (report.provenance !== undefined) {
+    const p = report.provenance;
+    if (!isObject(p) || typeof p.required !== "boolean" || !commit(p.commit) || !run(p.run)) return "provenance is malformed";
+  }
+  const index = report.reports.findIndex(
+    (r) => r.provenance !== undefined && (!isObject(r.provenance) || typeof r.provenance.status !== "string" ||
+      !Array.isArray(r.provenance.reasons) || !r.provenance.reasons.every((x) => typeof x === "string")),
+  );
+  if (index >= 0) return `reports[${index}].provenance is malformed`;
   return "";
 }
 
@@ -324,6 +400,17 @@ export function main(env = process.env, { node = process.execPath } = {}) {
   const file = env.INV_FILE || "invariants.yaml";
   if (file.startsWith("-")) return finish(diagnostic("invalid file input", `file must not start with "-": ${file}`, version), env);
 
+  // require-provenance: exactly "true" turns strict mode on; "false" and empty leave it off; anything else is refused.
+  const reports = lines(env.INV_REPORTS).length > 0;
+  const strict = env.INV_REQUIRE_PROVENANCE ?? "";
+  if (strict !== "true" && strict !== "false" && strict !== "") {
+    return finish(diagnostic("invalid require-provenance input", `require-provenance must be "true" or "false": ${strict}`, version), env);
+  }
+  const requireProvenance = strict === "true";
+  if (requireProvenance && !reports) {
+    return finish(diagnostic("require-provenance requires reports", "Set the reports input to the test-runner reports whose provenance manifests should be required.", version), env);
+  }
+
   const event = env.INV_EVENT || env.GITHUB_EVENT_NAME || "";
   if (event === "pull_request_target") {
     return finish(diagnostic("pull_request_target is not supported", "Run the Action on pull_request: pull_request_target checks out the base branch, not the pull request.", version), env);
@@ -352,13 +439,14 @@ export function main(env = process.env, { node = process.execPath } = {}) {
   const bin = join(prefix, "node_modules", "@invariantly", "cli", "dist", "index.js");
   // The `=` form keeps each line one argument, also when it starts with "-"; no shell is involved.
   const reportArgs = [...lines(env.INV_REPORTS).map((p) => `--report=${p}`), ...lines(env.INV_REPORT_ROOTS).map((d) => `--report-root=${d}`)];
-  const reports = lines(env.INV_REPORTS).length > 0;
-  const args = [bin, "check", file, "--json", ...(base === undefined ? [] : ["--base", base]), ...reportArgs];
+  // GITHUB_ACTIONS, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT reach the CLI through `child` (no credential-looking
+  // name), so it compares each report's manifest with this workflow run.
+  const args = [bin, "check", file, "--json", ...(base === undefined ? [] : ["--base", base]), ...reportArgs, ...(requireProvenance ? ["--require-provenance"] : [])];
   const cli = spawnSync(node, args, { encoding: "utf8", env: child, maxBuffer: 64 * 1024 * 1024 });
   if (cli.error) return finish(diagnostic("could not run the CLI", cli.error.message, version), env);
   if (cli.signal) return finish(diagnostic(`the CLI was terminated by ${cli.signal}`, (cli.stderr ?? "").trim(), version), env);
 
-  return finish(render({ stdout: cli.stdout ?? "", stderr: cli.stderr ?? "", exit: cli.status, base, version, reports }), env);
+  return finish(render({ stdout: cli.stdout ?? "", stderr: cli.stderr ?? "", exit: cli.status, base, version, reports, requireProvenance }), env);
 }
 
 /** A multi-line input: one entry per line, surrounding spaces trimmed, blank lines dropped. No glob expansion. */

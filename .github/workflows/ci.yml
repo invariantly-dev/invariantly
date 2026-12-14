@@ -27,10 +27,21 @@ jobs:
       # Dogfooding `check --report`: vitest also writes a JSON report outside the work tree, per run.
       - name: Test (and write a vitest JSON report to $RUNNER_TEMP)
         run: pnpm --filter @invariantly/cli test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest-report.json"
+      # Dogfooding provenance: right after the tests, in the job that ran them, bind the report to this commit
+      # and this run (GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT) with the CLI built by the test step. Also when tests
+      # failed, so the check below still reads a stamped report. The first two lines only log the times that
+      # stamp's stale-file guard compares (HEAD's committer time and the report's start time), before stamp runs.
+      - name: Stamp the vitest report (provenance manifest)
+        if: ${{ !cancelled() }}
+        run: |
+          echo "HEAD $(git rev-parse HEAD) committed $(git log -1 --format=%cI HEAD)" || true
+          node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log(`report started ${new Date(r.startTime).toISOString()}`)' "$RUNNER_TEMP/vitest-report.json" || true
+          node packages/cli/dist/index.js stamp "$RUNNER_TEMP/vitest-report.json"
+          cat "$RUNNER_TEMP/vitest-report.json.provenance.json"
       - name: Validate invariantly's own registry
         run: pnpm run validate
-      - name: Check every rule has an active test that ran
-        run: pnpm run check --report "$RUNNER_TEMP/vitest-report.json"
+      - name: Check every rule has an active test that ran, from a report of this commit and run
+        run: pnpm run check --report "$RUNNER_TEMP/vitest-report.json" --require-provenance
       # Dogfooding: this repository's own Action, from the PR's checkout. No token, no secret, no AI.
       # It installs its own pinned CLI, so it also runs (and writes its job summary) when an
       # earlier step failed, e.g. `pnpm run check` after a PR drops a rule's only test.
@@ -40,6 +51,9 @@ jobs:
         with:
           # The report from the test step of this run and this commit (same-run reports only).
           reports: ${{ runner.temp }}/vitest-report.json
+          # require-provenance stays off here: this step installs the CLI version in packages/cli/package.json
+          # from npm (0.0.12), which has no --require-provenance and ignores the .provenance.json sidecar.
+          # `require-provenance: true` is switched on in the release PR that bumps that version.
 
   # `invariantly apply` must work on native Windows (.ai/specs/2026-12-13-init.md, AC-A9), and so must
   # the README example (`check`) and `invariantly stamp` (.ai/specs/2026-12-14-report-provenance.md). Only these tests run here: the rest of the suite (fake `claude`,

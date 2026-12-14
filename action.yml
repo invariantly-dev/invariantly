@@ -20,6 +20,10 @@ inputs:
     description: Path prefixes the reports were written under (for example /__w/repo/repo) or project roots relative to the workspace, one directory per line. Blank lines and surrounding spaces are ignored; no glob expansion. Requires reports.
     required: false
     default: ""
+  require-provenance:
+    description: '"true" refuses (exit 2) every report without a provenance manifest from `invariantly stamp` that matches this commit and this workflow run; "false" (the default) or empty only reports provenance. Any other value is an error. Requires reports.'
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -53,4 +57,5 @@ runs:
         INV_BASE: ${{ github.event.pull_request.base.sha }}
         INV_REPORTS: ${{ inputs.reports }}
         INV_REPORT_ROOTS: ${{ inputs.report-roots }}
+        INV_REQUIRE_PROVENANCE: ${{ inputs.require-provenance }}
       run: node "$GITHUB_ACTION_PATH/action/run.mjs"
