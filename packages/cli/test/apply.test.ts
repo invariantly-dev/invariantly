@@ -208,7 +208,7 @@ describe("invariantly apply: what it takes and writes", () => {
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     expect(run.stdout).toBe([
-      "✔ invariants.yaml: added 0 rules and 2 links",
+      "✔ invariants.yaml: added 2 links",
       "  + INV-02  tests: tests/test_refunds.py::test_refund_is_capped",
       "            reason: Asserts the refund is capped at the amount paid.",
       "  + INV-01  tests: test/orders.test.ts::orders > refuses an unpaid order",
@@ -237,7 +237,7 @@ describe("invariantly apply: what it takes and writes", () => {
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     expect(run.stdout).toBe([
-      "✔ invariants.yaml: added 2 rules and 0 links",
+      "✔ invariants.yaml: added 2 rules",
       "  + INV-03  to-confirm  The audit log cannot be changed.",
       "  + INV-04  approved    A cancelled order is never shipped.",
       `Deleted ${RULES}`,
@@ -352,7 +352,7 @@ contract_paths:`,
     const r = repo({ [RULES]: RULES_DRAFT }, { registry: false });
     const run = cli(r, [], { trace: true });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout.split("\n")[0]).toBe("✔ invariants.yaml created: added 2 rules and 0 links");
+    expect(run.stdout.split("\n")[0]).toBe("✔ invariants.yaml created: added 2 rules");
     expect(readFileSync(r.registry, "utf8")).toBe(`version: 0
 rules:
   - id: INV-03
@@ -419,7 +419,7 @@ rules:
     // From a subdirectory: the draft is relative to the current directory, the registry is at the root.
     const second = cli(r, ["../links-reviewed.txt"], { cwd: join(r.dir, "review") });
     expect(second.status, second.stderr).toBe(0);
-    expect(second.stdout.split("\n")[0]).toBe(`✔ ${join("..", "invariants.yaml")}: added 0 rules and 2 links`);
+    expect(second.stdout.split("\n")[0]).toBe(`✔ ${join("..", "invariants.yaml")}: added 2 links`);
     expect(existsSync(join(r.dir, "links-reviewed.txt"))).toBe(false);
   }, SLOW);
 
@@ -866,7 +866,7 @@ describe("invariantly apply: the write (trace tests)", () => {
     });
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toEqual([`⚠ kept ${LINKS}: it changed after apply read it; review it and delete it yourself`]);
-    expect(result.stdout[0]).toBe("✔ invariants.yaml: added 0 rules and 2 links");
+    expect(result.stdout[0]).toBe("✔ invariants.yaml: added 2 links");
     expect(result.stdout).not.toContain(`Deleted ${LINKS}`);
     expect(unlinked).toEqual([]);
     expect(existsSync(draft)).toBe(true);
