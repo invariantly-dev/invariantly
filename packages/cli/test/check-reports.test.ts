@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkFile, reportText, indexJsTests, indexPytestTests, findTests, findPytestTests, matchRunnerReports, TestIndex } from "../src/check.js";
 import { readReport, type RunnerReport } from "../src/report.js";
+import { quietRepo } from "./quiet-git.js";
 
 const fixtures = fileURLToPath(new URL("./fixtures/reports/", import.meta.url));
 
@@ -663,4 +664,64 @@ describe("report text in warnings (external review of 0.0.11)", () => {
       message: `r.json: 1 unmatched report entries: "${file}" :: ${JSON.stringify(title.slice(0, 120) + "…" + title.slice(-40))}`,
     }]);
   });
+});
+
+// ---------------------------------------------------------------------------------------------
+// `check --report --require-execution` (.ai/specs/2026-12-15-check-report-require-execution.md).
+
+/** The environment without the three variables `check` and `stamp` may read, so a run inside GitHub Actions gives the same output. */
+const { GITHUB_ACTIONS: _ga, GITHUB_RUN_ID: _gr, GITHUB_RUN_ATTEMPT: _gn, ...localEnv } = process.env;
+
+/** A committed git project: `INV-01` linked to a vitest test, `INV-02` and `INV-03` to pytest tests; one vitest report, stamped. */
+function partialProject(): string {
+  const root = mkdtempSync(join(tmpdir(), "invariantly-require-execution-"));
+  directories.push(root);
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], {
+      cwd: root, encoding: "utf8", env: { ...localEnv, GIT_AUTHOR_DATE: "2026-12-15T09:00:00Z", GIT_COMMITTER_DATE: "2026-12-15T09:00:00Z" },
+    });
+    expect(r.status, r.stderr).toBe(0);
+  };
+  git("init", "-q");
+  quietRepo(git);
+  writeFileSync(join(root, "invariants.yaml"), "version: 0\nrules:\n" + ["INV-01", "INV-02", "INV-03"].map((id) =>
+    `  - id: ${id}\n    statement: A price is never negative.\n    source: Example\n    rationale: Prevents refunds by mistake.\n`).join(""));
+  mkdirSync(join(root, "test"));
+  mkdirSync(join(root, "tests"));
+  writeFileSync(join(root, "test/price.test.ts"), 'import { it } from "vitest";\nit("[INV-01] adds the tax", () => {});\n');
+  writeFileSync(join(root, "tests/test_price.py"), [
+    "import pytest", "",
+    '@pytest.mark.invariant("INV-02")', "def test_discount_limit():", "    pass", "",
+    '@pytest.mark.invariant("INV-03")', "def test_total_non_negative():", "    pass", "",
+  ].join("\n"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "initial");
+  writeFileSync(join(root, "vitest.json"), JSON.stringify({ testResults: [{ name: "test/price.test.ts", assertionResults: [
+    { ancestorTitles: [], title: "[INV-01] adds the tax", status: "passed" },
+  ] }] }));
+  const stamped = spawnSync(process.execPath, [bin, "stamp", "vitest.json"], { cwd: root, encoding: "utf8", timeout: 10_000, env: localEnv });
+  expect(stamped.status, stamped.stderr).toBe(0);
+  return root;
+}
+
+function checkIn(root: string, ...args: string[]) {
+  return spawnSync(process.execPath, [bin, "check", ...args], { cwd: root, encoding: "utf8", timeout: 10_000, env: localEnv });
+}
+
+describe("check --report with a partial report set", () => {
+  it("[INV-08] a partial report set leaves not-covered rules at exit 0, also with --require-provenance", () => {
+    const root = partialProject();
+    for (const strict of [[], ["--require-provenance"]]) {
+      const human = checkIn(root, "--report", "vitest.json", ...strict);
+      expect(human.status, human.stderr).toBe(0);
+      expect(human.stdout).toMatch(/^Executed: 1 of 3 linked rules; 0 not executed; 2 not covered by a report \(1 reports, /m);
+      expect(human.stderr).toBe("");
+      const json = checkIn(root, "--report", "vitest.json", "--json", ...strict);
+      expect(json.status).toBe(0);
+      const doc = JSON.parse(json.stdout);
+      expect(doc.ok).toBe(true);
+      expect(doc.ruleFacts.map((rule: { executed: string }) => rule.executed)).toEqual(["yes", "unknown", "unknown"]);
+      expect(doc.provenance.required).toBe(strict.length > 0);
+    }
+  }, 60_000);
 });
