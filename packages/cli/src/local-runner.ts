@@ -1,0 +1,582 @@
+import { createHash } from "node:crypto";
+import { readFile, realpath } from "node:fs/promises";
+import { CANDIDATES_SCHEMA, isAgentOutput, isLinksOutput, LINKS_SCHEMA, type Candidate, type ProposedLink } from "./candidates.js";
+import { API_KEY_VARIABLE, createClient, parseEndpoint, readApiKey, type HttpOutcome, type LocalClient, type LocalEndpoint } from "./local-http.js";
+import { cutBytes, realToolFs, runTool, TOOL_DEFINITIONS, type ToolFs } from "./local-tools.js";
+import type { AgentJob, OutputKind } from "./runner.js";
+
+// The `local` runner (.ai/specs/2026-12-15-local-runner.md): invariantly itself talks to an
+// OpenAI-compatible `/v1/chat/completions` server the user named, runs a small agent loop in its
+// own process with its own three read-only tools (local-tools.ts), asks for the final answer in a
+// separate request with `response_format` `json_schema` and no tools, and validates it exactly as
+// the `claude` runner does. Chosen only by `--runner local`; never a fallback in either direction.
+// Not exported from the package. Experimental: no model has passed invariantly's measurement yet.
+// Promises: INV-30 (network boundary, through local-http.ts), INV-31 (confined tools, through
+// local-tools.ts), INV-32 (limits and context), INV-11 (one credential variable), INV-12 (no
+// connection in CI), INV-13 (read-only tools, output is data), INV-14 (one job at a time, each
+// request at most once), INV-15 (names, recommends or ranks no model or server), INV-16 (exit
+// codes; prints only its own messages, never server or model text, a tool result or the key).
+// File-system use: `realpath` of the work-tree root and the tools' read-only calls. Nothing else.
+
+export const LOCAL_SYSTEM_NAME = "local-system-v1";
+export const DEFAULT_SYSTEM_URL = new URL("./prompts/local-system-v1.md", import.meta.url);
+export const SYSTEM_MAX_BYTES = 2_048;
+const FINAL_MARKER = "\n<!-- final-turn -->\n";
+
+export const DEFAULT_TIMEOUT_MINUTES = 60;
+export const MAX_TIMEOUT_MINUTES = 480;
+export const DEFAULT_CONTEXT = 32_768;
+export const MIN_CONTEXT = 16_384;
+export const MAX_CONTEXT = 1_048_576;
+export const MAX_TURNS = 24;
+export const MAX_CALLS_PER_REPLY = 4;
+/** Calls beyond this in one reply are not answered or sent back at all. */
+const MAX_CALLS_ECHOED = 8;
+export const MAX_ARGUMENT_BYTES = 1_024;
+export const MAX_REFUSED = 10;
+export const R_EXPLORE = 2_048;
+/** The most one assistant message can add: 4 calls × (1 KiB arguments + 256 bytes framing). */
+export const ASSISTANT_MAX_BYTES = 5_120;
+export const BUDGET_CAP = 1024 * 1024;
+export const MIN_BUDGET = 8 * 1024;
+export const BYTES_PER_TOKEN = 2.5;
+const MAX_MODEL_CHARS = 200;
+const CONTEXT_PATTERN = /context|too long|exceed|n_ctx|maximum context length/i;
+const CONTROL = /[\x00-\x1f\x7f-\x9f]/;
+
+export const LOCAL_FAILURE_KINDS = [
+  "ci",
+  "bad-options",
+  "unsupported-platform",
+  "unreachable",
+  "redirect",
+  "refused-auth",
+  "server-error",
+  "invalid-response",
+  "context-exhausted",
+  "timeout",
+  "denied-tool",
+  "invalid-output",
+  "empty",
+] as const;
+export type LocalFailureKind = (typeof LOCAL_FAILURE_KINDS)[number];
+
+/** Every field is invariantly's own data; none of it is server or model text, and none is the key. */
+export interface LocalFailure {
+  runner: "local";
+  kind: LocalFailureKind;
+  ci?: string;
+  /** `bad-options`: what was wrong, in invariantly's words. */
+  reason?: string;
+  /** The endpoint as given (printed only after cleaning). */
+  endpoint?: string;
+  /** `server-error` / `redirect` / `refused-auth`: the HTTP status. */
+  status?: number;
+  /** `refused-auth`: whether a key was sent. */
+  keySent?: boolean;
+  /** `unreachable`: Node's `E…` code only. */
+  code?: string;
+  timeoutMs?: number;
+  /** `invalid-output` / `invalid-response`: which check failed. */
+  detail?: "too-large" | "not-json" | "schema" | "truncated" | "shape";
+  /** `context-exhausted`: why, and the tokens known for the last request. */
+  cause?: "refused" | "length" | "estimate" | "reported";
+  tokens?: number;
+  context?: number;
+  /** `bad-options`: the smallest `--context` that would work. */
+  minContext?: number;
+  output?: "links";
+  job?: number;
+}
+
+export type LocalRunResult = { ok: true; candidates: Candidate[]; warnings: string[] } | { ok: false; failure: LocalFailure };
+export type LocalLinksRunResult = { ok: true; links: ProposedLink[]; warnings: string[] } | { ok: false; failure: LocalFailure };
+
+/** The raw flags, as the command received them. */
+export interface LocalSelection {
+  endpoint: unknown;
+  model: unknown;
+  /** Minutes, 1–480; default 60. A string from the command line or a number. */
+  timeout?: unknown;
+  /** Tokens, 16384–1048576; default 32768. */
+  context?: unknown;
+}
+
+export interface ValidatedLocal {
+  endpoint: LocalEndpoint;
+  model: string;
+  timeoutMs: number;
+  context: number;
+  /** Never printed, logged, written or returned in a result. */
+  key: string | undefined;
+}
+
+export interface SystemPrompt {
+  /** The system message. */
+  system: string;
+  /** The final turn's text, followed by the schema. */
+  finalPrefix: string;
+  /** `local-system-v1+<first 12 hex digits of the file's SHA-256>`. */
+  version: string;
+}
+
+/** Reads `prompts/local-system-v1.md`: the system message, then the final-turn text after the marker. */
+export async function loadSystemPrompt(url: URL = DEFAULT_SYSTEM_URL): Promise<SystemPrompt> {
+  const bytes = await readFile(url);
+  const text = bytes.toString("utf8");
+  const at = text.indexOf(FINAL_MARKER);
+  if (at < 0) throw new Error("local-system prompt has no final-turn marker");
+  const system = text.slice(0, at);
+  if (Buffer.byteLength(system, "utf8") > SYSTEM_MAX_BYTES) throw new Error("local-system prompt is over 2 KiB");
+  return {
+    system,
+    finalPrefix: text.slice(at + FINAL_MARKER.length).trimEnd(),
+    version: `${LOCAL_SYSTEM_NAME}+${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}`,
+  };
+}
+
+/** `CI` set to anything but empty, `false` or `0` (case-insensitive); the same rule as doctor.ts. */
+const isCi = (value: string | undefined) => value !== undefined && value !== "" && !["false", "0"].includes(value.toLowerCase());
+
+const badOptions = (reason: string, extra: Partial<LocalFailure> = {}): { ok: false; failure: LocalFailure } => ({
+  ok: false,
+  failure: { runner: "local", kind: "bad-options", reason, ...extra },
+});
+
+function integerOption(value: unknown, fallback: number, min: number, max: number): number | undefined {
+  if (value === undefined) return fallback;
+  const n = typeof value === "number" ? value : typeof value === "string" && /^\d{1,8}$/.test(value) ? Number(value) : NaN;
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : undefined;
+}
+
+/**
+ * Step 1 and 2 of the loop: CI first, then the platform, the endpoint policy, the model name,
+ * `--timeout`, `--context` and the INVARIANTLY_LOCAL_API_KEY check. Reads `CI` and that variable
+ * only. Nothing is contacted.
+ */
+export function validateLocalOptions(
+  selection: LocalSelection,
+  env: Record<string, string | undefined>,
+  platform: string = process.platform,
+): { ok: true; options: ValidatedLocal } | { ok: false; failure: LocalFailure } {
+  if (isCi(env.CI)) return { ok: false, failure: { runner: "local", kind: "ci", ci: env.CI } };
+  if (platform === "win32") return { ok: false, failure: { runner: "local", kind: "unsupported-platform" } };
+  const parsed = parseEndpoint(selection.endpoint);
+  if (!parsed.ok) return badOptions(parsed.reason);
+  const model = selection.model;
+  if (typeof model !== "string" || model === "" || Array.from(model).length > MAX_MODEL_CHARS || CONTROL.test(model)) {
+    return badOptions("--model needs a name of 1 to 200 characters without control characters");
+  }
+  const minutes = integerOption(selection.timeout, DEFAULT_TIMEOUT_MINUTES, 1, MAX_TIMEOUT_MINUTES);
+  if (minutes === undefined) return badOptions(`--timeout must be a whole number of minutes from 1 to ${MAX_TIMEOUT_MINUTES}`);
+  const context = integerOption(selection.context, DEFAULT_CONTEXT, MIN_CONTEXT, MAX_CONTEXT);
+  if (context === undefined) return badOptions(`--context must be a whole number of tokens from ${MIN_CONTEXT} to ${MAX_CONTEXT}`);
+  const key = readApiKey(env);
+  if (!key.ok) return badOptions(`${API_KEY_VARIABLE} contains a control character or a line break, or a character that cannot be sent in a header`);
+  return { ok: true, options: { endpoint: parsed.endpoint, model, timeoutMs: minutes * 60_000, context, key: key.key } };
+}
+
+const bytesOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
+const TOOLS_BYTES = bytesOf(TOOL_DEFINITIONS);
+
+/** The final turn's reply reserve: max(8,192, ⌊context ÷ 4⌋) tokens. */
+export const finalReserve = (context: number) => Math.max(8_192, Math.floor(context / 4));
+
+/** `B = min(1 MiB, 2.5 × (C − R_final) − F − A)`, in bytes. */
+export const readBudget = (context: number, fixedBytes: number) =>
+  Math.min(BUDGET_CAP, Math.floor(BYTES_PER_TOKEN * (context - finalReserve(context))) - fixedBytes - ASSISTANT_MAX_BYTES);
+
+/** The smallest `--context` whose read budget is at least 8 KiB for this fixed part. */
+export function smallestContext(fixedBytes: number): number | undefined {
+  if (readBudget(MAX_CONTEXT, fixedBytes) < MIN_BUDGET) return undefined;
+  let low = MIN_CONTEXT;
+  let high = MAX_CONTEXT;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (readBudget(mid, fixedBytes) >= MIN_BUDGET) high = mid;
+    else low = mid + 1;
+  }
+  return low;
+}
+
+type Message = Record<string, unknown>;
+
+/** One job's fixed messages, schema and budget; computed before any connection. */
+export interface JobPlan {
+  base: Message[];
+  final: Message;
+  schemaName: OutputKind;
+  schema: object;
+  /** `F`: bytes of the final request's messages with nothing explored. */
+  fixedBytes: number;
+  /** `B`: the read budget in bytes. */
+  budget: number;
+}
+
+export function planJob(job: AgentJob, output: OutputKind, system: SystemPrompt, context: number): { ok: true; plan: JobPlan } | { ok: false; failure: LocalFailure } {
+  const schema = output === "links" ? LINKS_SCHEMA : CANDIDATES_SCHEMA;
+  const base: Message[] = [
+    { role: "system", content: system.system },
+    { role: "user", content: job.prompt },
+  ];
+  const final: Message = { role: "user", content: `${system.finalPrefix}\n${JSON.stringify(schema)}` };
+  const fixedBytes = bytesOf([...base, final]);
+  const budget = readBudget(context, fixedBytes);
+  if (budget < MIN_BUDGET) {
+    const min = smallestContext(fixedBytes);
+    return badOptions(
+      min === undefined ? "the job does not fit any supported --context" : `--context ${context} leaves less than 8 KiB to read; use --context ${min} or more`,
+      min === undefined ? {} : { minContext: min },
+    );
+  }
+  return { ok: true, plan: { base, final, schemaName: output, schema, fixedBytes, budget } };
+}
+
+/** What the notice shows; no field is the key or its length. */
+export interface LocalNoticeFacts {
+  endpoint: string;
+  model: string;
+  keySent: boolean;
+  context: number;
+  budgetBytes: number;
+  timeoutMs: number;
+}
+
+export interface LocalRunOptions {
+  /** The work-tree root; the tools are confined to it. */
+  cwd: string;
+  selection: LocalSelection;
+  system: SystemPrompt;
+}
+
+export interface LocalRunnerDeps {
+  /** Only `CI` and INVARIANTLY_LOCAL_API_KEY are read from it. */
+  env: Record<string, string | undefined>;
+  platform?: string;
+  fs?: ToolFs;
+  /** Unit seam: the HTTP client. The default is local-http.ts's, the only network code. */
+  client?: (endpoint: LocalEndpoint, key: string | undefined) => LocalClient;
+  /** Called once, after every check passed and before the first request: the notice. */
+  onReady?: (facts: LocalNoticeFacts) => void;
+  /** Unit seam: replaces the derived read budget, to exercise the guard before sending (check 3). */
+  budgetOverride?: number;
+}
+
+export function runLocalAgents(jobs: readonly (AgentJob & { output?: "candidates" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult>;
+export function runLocalAgents(jobs: readonly (AgentJob & { output: "links" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalLinksRunResult>;
+/** The same contract as `runAgents`: one job at a time, each once, the first failure stops the rest. */
+export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult | LocalLinksRunResult> {
+  const fail = (failure: LocalFailure) => ({ ok: false as const, failure });
+  const validated = validateLocalOptions(options.selection, deps.env, deps.platform ?? process.platform);
+  if (!validated.ok) return fail(validated.failure);
+  const local = validated.options;
+  if (!Array.isArray(jobs) || jobs.length === 0 || !jobs.every((job) => job !== null && typeof job === "object" && typeof job.prompt === "string")) {
+    return fail({ runner: "local", kind: "bad-options", reason: "at least one job with a prompt is needed" });
+  }
+  const kinds = new Set(jobs.map((job) => job.output ?? "candidates"));
+  if (kinds.size !== 1 || ![...kinds].every((k) => k === "candidates" || k === "links")) {
+    return fail({ runner: "local", kind: "bad-options", reason: "every job of one run needs the same output, candidates or links" });
+  }
+  const output = [...kinds][0] as OutputKind;
+  const plans: JobPlan[] = [];
+  for (const job of jobs) {
+    const planned = planJob(job, output, options.system, local.context);
+    if (!planned.ok) return fail(output === "links" ? { ...planned.failure, output: "links" } : planned.failure);
+    plans.push(deps.budgetOverride === undefined ? planned.plan : { ...planned.plan, budget: deps.budgetOverride });
+  }
+  let root: string;
+  try {
+    root = await realpath(options.cwd);
+  } catch {
+    return fail({ runner: "local", kind: "bad-options", reason: "the work tree cannot be read" });
+  }
+
+  deps.onReady?.({
+    endpoint: local.endpoint.display,
+    model: local.model,
+    keySent: local.key !== undefined,
+    context: local.context,
+    budgetBytes: plans[0]!.budget,
+    timeoutMs: local.timeoutMs,
+  });
+
+  const client = (deps.client ?? createClient)(local.endpoint, local.key);
+  const results: Array<Candidate[] | ProposedLink[]> = [];
+  const warnings: string[] = [];
+  try {
+    for (const [index, plan] of plans.entries()) {
+      const outcome = await runJob(plan, local, root, client, deps.fs ?? realToolFs());
+      if (!outcome.ok) {
+        const failure: LocalFailure = { ...outcome.failure, endpoint: local.endpoint.display, job: index };
+        return fail(output === "links" ? { ...failure, output: "links" } : failure);
+      }
+      results.push(outcome.items);
+      if (outcome.refused > 0) warnings.push(`refused-tool-calls: job ${index + 1}: the model made ${outcome.refused} refused tool call(s); each got an error result and the run continued`);
+    }
+  } finally {
+    client.close();
+  }
+  if (output === "links") return { ok: true, links: (results as ProposedLink[][]).flat(), warnings };
+  const candidates = (results as Candidate[][]).flat();
+  if (candidates.length === 0) return fail({ runner: "local", kind: "empty", endpoint: local.endpoint.display });
+  return { ok: true, candidates, warnings };
+}
+
+type JobOutcome = { ok: true; items: Candidate[] | ProposedLink[]; refused: number } | { ok: false; failure: LocalFailure };
+type Reply = { message: Record<string, unknown>; finishReason: unknown; promptTokens: number | undefined };
+type Classified = { ok: true; reply: Reply } | { ok: false; failure: LocalFailure };
+
+const BUDGET_NOTE = "\n[read budget used up: exploration ends; the final answer is requested next]";
+const TURNS_NOTE = "\n[turn limit reached: exploration ends; the final answer is requested next]";
+const EXTRA_CALL = "error: at most 4 tool calls per reply; this call was not run";
+const OVERSIZED = "error: refused (invalid arguments)";
+
+/** Turns a server's answer into a reply or a failure; server text is read only to classify a context refusal. */
+function classify(outcome: HttpOutcome, phase: "explore" | "final", local: ValidatedLocal, lastTokens: number | undefined): Classified {
+  const fail = (failure: Omit<LocalFailure, "runner">): Classified => ({ ok: false, failure: { runner: "local", ...failure } });
+  switch (outcome.kind) {
+    case "aborted":
+      return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
+    case "unreachable":
+      return fail({ kind: "unreachable", code: outcome.code });
+    case "too-large":
+      return phase === "final" ? fail({ kind: "invalid-output", detail: "too-large" }) : fail({ kind: "invalid-response", detail: "too-large" });
+    case "response":
+      break;
+  }
+  const { status, body } = outcome;
+  if (status >= 300 && status < 400) return fail({ kind: "redirect", status });
+  if (status === 401 || status === 403) return fail({ kind: "refused-auth", status, keySent: local.key !== undefined });
+  if (status >= 400 && status < 500 && CONTEXT_PATTERN.test(body.subarray(0, 65_536).toString("utf8"))) {
+    return fail({ kind: "context-exhausted", cause: "refused", tokens: lastTokens, context: local.context });
+  }
+  if (status < 200 || status >= 300) return fail({ kind: "server-error", status });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body.toString("utf8"));
+  } catch {
+    return fail({ kind: "invalid-response", detail: "not-json" });
+  }
+  const choice = (parsed as { choices?: unknown })?.choices;
+  const first = Array.isArray(choice) ? (choice[0] as Record<string, unknown> | undefined) : undefined;
+  const message = first?.message;
+  if (message === null || typeof message !== "object" || Array.isArray(message)) return fail({ kind: "invalid-response", detail: "shape" });
+  const usage = (parsed as { usage?: { prompt_tokens?: unknown } }).usage;
+  const promptTokens = typeof usage?.prompt_tokens === "number" && Number.isFinite(usage.prompt_tokens) ? usage.prompt_tokens : undefined;
+  if (promptTokens !== undefined && promptTokens > local.context) return fail({ kind: "context-exhausted", cause: "reported", tokens: promptTokens, context: local.context });
+  return { ok: true, reply: { message: message as Record<string, unknown>, finishReason: first?.finish_reason, promptTokens } };
+}
+
+/** One job: exploration turns with tools, then the final turn without them. */
+async function runJob(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs): Promise<JobOutcome> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), local.timeoutMs);
+  try {
+    return await converse(plan, local, root, client, fs, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function converse(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, signal: AbortSignal): Promise<JobOutcome> {
+  const fail = (failure: Omit<LocalFailure, "runner">): JobOutcome => ({ ok: false, failure: { runner: "local", ...failure } });
+  const messages: Message[] = [...plan.base];
+  const baseBytes = bytesOf(plan.base);
+  const explored = () => bytesOf(messages) - baseBytes; // `E`
+  const exploreLimit = local.context - R_EXPLORE;
+  const finalLimit = local.context - finalReserve(local.context);
+  let refused = 0;
+  let lastTokens: number | undefined;
+
+  for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    // Check 3, before sending: the request's messages and tools ÷ 2.5 within the context minus the reserve.
+    const estimate = Math.ceil((bytesOf(messages) + TOOLS_BYTES) / BYTES_PER_TOKEN);
+    if (estimate > exploreLimit) return fail({ kind: "context-exhausted", cause: "estimate", tokens: estimate, context: local.context });
+    if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
+    const outcome = await client.post(
+      "chat/completions",
+      { model: local.model, messages, tools: TOOL_DEFINITIONS, tool_choice: "auto", parallel_tool_calls: false, stream: false },
+      signal,
+    );
+    const classified = classify(outcome, "explore", local, lastTokens);
+    if (!classified.ok) return { ok: false, failure: classified.failure };
+    const { reply } = classified;
+    lastTokens = reply.promptTokens ?? lastTokens;
+    if (reply.finishReason === "length") return fail({ kind: "context-exhausted", cause: "length", tokens: lastTokens, context: local.context });
+    const calls = Array.isArray(reply.message.tool_calls) ? (reply.message.tool_calls as unknown[]) : [];
+    if (calls.length === 0) break; // ready to answer; this reply's text is not kept
+
+    // The assistant message carries only the tool calls: the reply's text and reasoning are not sent back.
+    const echoed = calls.slice(0, MAX_CALLS_ECHOED).map((call, i) => echoCall(call, turn, i));
+    messages.push({ role: "assistant", tool_calls: echoed.map((e) => e.echo) });
+    let budgetUsed = false;
+    const toolMessages: Message[] = [];
+    for (const [i, entry] of echoed.entries()) {
+      let content: string;
+      if (i >= MAX_CALLS_PER_REPLY) content = EXTRA_CALL;
+      else if (entry.oversized) {
+        content = OVERSIZED;
+        refused += 1;
+      } else {
+        const result = await runTool(root, entry.name, entry.args, fs);
+        if (result.refused) refused += 1;
+        content = result.text;
+      }
+      if (refused >= MAX_REFUSED) return fail({ kind: "denied-tool" });
+      // Cut to the bytes left of the read budget; the cut is not a refusal.
+      const message: Message = { role: "tool", tool_call_id: (entry.echo as { id: string }).id, content: "" };
+      const left = plan.budget - explored() - bytesOf([...toolMessages, message]) + 2 - 1;
+      if (budgetUsed || bytesOf(content) - 2 > left) {
+        budgetUsed = true;
+        content = fitJson(content, left - bytesOf(BUDGET_NOTE) + 2, BUDGET_NOTE);
+      }
+      message.content = content;
+      toolMessages.push(message);
+    }
+    if (!budgetUsed && turn === MAX_TURNS && toolMessages.length > 0) {
+      const last = toolMessages[toolMessages.length - 1]!;
+      const room = plan.budget - explored() - bytesOf(toolMessages) + 2 - 1;
+      if (bytesOf(TURNS_NOTE) - 2 <= room) last.content = `${last.content as string}${TURNS_NOTE}`;
+    }
+    messages.push(...toolMessages);
+    if (budgetUsed || explored() >= plan.budget) break;
+  }
+
+  // The final turn: the whole conversation, the final user message with the schema, no tools.
+  const finalMessages = [...messages, plan.final];
+  const estimate = Math.ceil(bytesOf(finalMessages) / BYTES_PER_TOKEN);
+  if (estimate > finalLimit) return fail({ kind: "context-exhausted", cause: "estimate", tokens: estimate, context: local.context });
+  if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
+  const outcome = await client.post(
+    "chat/completions",
+    {
+      model: local.model,
+      messages: finalMessages,
+      stream: false,
+      response_format: { type: "json_schema", json_schema: { name: plan.schemaName, strict: true, schema: plan.schema } },
+    },
+    signal,
+  );
+  const classified = classify(outcome, "final", local, lastTokens);
+  if (!classified.ok) return { ok: false, failure: classified.failure };
+  const { reply } = classified;
+  if (reply.finishReason === "length") return fail({ kind: "invalid-output", detail: "truncated" });
+  const content = reply.message.content;
+  if (typeof content !== "string") return fail({ kind: "invalid-output", detail: "not-json" });
+  let value: unknown;
+  try {
+    value = JSON.parse(content.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, ""));
+  } catch {
+    return fail({ kind: "invalid-output", detail: "not-json" });
+  }
+  if (plan.schemaName === "links") {
+    if (!isLinksOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
+    return { ok: true, items: value.links, refused };
+  }
+  if (!isAgentOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
+  return { ok: true, items: value.candidates, refused };
+}
+
+/** A tool call as sent back: only id, type and function name and arguments, each bounded. */
+function echoCall(call: unknown, turn: number, index: number): { echo: Message; name: unknown; args: unknown; oversized: boolean } {
+  const raw = call !== null && typeof call === "object" ? (call as Record<string, unknown>) : {};
+  const fn = raw.function !== null && typeof raw.function === "object" ? (raw.function as Record<string, unknown>) : {};
+  const id = typeof raw.id === "string" && /^[\w.:-]{1,64}$/.test(raw.id) ? raw.id : `call_${turn}_${index + 1}`;
+  const name = typeof fn.name === "string" && /^[\w.-]{1,64}$/.test(fn.name) ? fn.name : "invalid";
+  // Some servers send the arguments as an object; they are compared and sent back as JSON text.
+  const args = typeof fn.arguments === "string" ? fn.arguments : fn.arguments !== undefined && fn.arguments !== null && typeof fn.arguments === "object" ? JSON.stringify(fn.arguments) : "";
+  const oversized = Buffer.byteLength(args, "utf8") > MAX_ARGUMENT_BYTES;
+  return {
+    echo: { id, type: "function", function: { name, arguments: oversized || index >= MAX_CALLS_PER_REPLY ? "{}" : args } },
+    name: name === "invalid" ? undefined : name,
+    args,
+    oversized,
+  };
+}
+
+/** `text` cut so that its JSON form (without quotes) fits in `bytes`, followed by `note`. */
+function fitJson(text: string, bytes: number, note: string): string {
+  if (bytes <= 0) return note.trimStart();
+  let cut = cutBytes(text, bytes);
+  while (cut !== "" && bytesOf(cut) - 2 > bytes) cut = cutBytes(cut, Math.max(0, bytes - (bytesOf(cut) - 2 - bytes) - 1));
+  return `${cut}${note}`;
+}
+
+/** `0` success, `1` when the model ran but its output is unusable or it kept making refused calls, `2` everything else. */
+export function localExitCodeFor(failure: LocalFailure): 1 | 2 {
+  return failure.kind === "invalid-output" || failure.kind === "empty" || failure.kind === "denied-tool" ? 1 : 2;
+}
+
+const CLEAN = /[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩]/g;
+const clean = (value: string | undefined, max = 300) => {
+  const chars = Array.from((value ?? "").replace(CLEAN, ""));
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("");
+};
+
+const formatMinutes = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000} min` : ms % 1_000 === 0 ? `${ms / 1_000} s` : `${ms} ms`);
+
+/** Human lines for stderr, written by invariantly; never server text, model text, a tool result or the key. */
+export function describeLocalFailure(failure: LocalFailure): string[] {
+  const at = clean(failure.endpoint) || "the endpoint";
+  const nothing = "  Nothing was retried, and no other runner was started.";
+  switch (failure.kind) {
+    case "ci":
+      return [`✖ local runner: not available in CI (CI=${clean(failure.ci, 100)})`, "  Agent commands run only on your machine. In CI, use `invariantly check`, which makes no AI call."];
+    case "unsupported-platform":
+      return ["✖ local runner: not supported on Windows in this release", "  Use macOS, Linux or WSL."];
+    case "bad-options":
+      return [`✖ local runner: invalid options — ${clean(failure.reason)}`];
+    case "unreachable":
+      return [`✖ local runner: nothing answers at ${at} (${clean(failure.code, 40) || "unreachable"})`, "  Start your model server, or check --endpoint.", nothing];
+    case "redirect":
+      return [`✖ local runner: the server at ${at} answered with a redirect (HTTP ${failure.status}); redirects are never followed`, nothing];
+    case "refused-auth":
+      return failure.keySent
+        ? [`✖ local runner: the server at ${at} refused the key from ${API_KEY_VARIABLE}`, nothing]
+        : [`✖ local runner: the server at ${at} wants an API key; set ${API_KEY_VARIABLE}`, nothing];
+    case "server-error":
+      return [
+        `✖ local runner: the server at ${at} answered HTTP ${failure.status}`,
+        failure.status === 404
+          ? "  Check --model and --endpoint; the base URL usually ends in /v1. Nothing was retried."
+          : "  Check --model and the server's own log. Nothing was retried.",
+      ];
+    case "invalid-response":
+      return [
+        `✖ local runner: the server at ${at} did not return a usable chat-completion response (${failure.detail === "too-large" ? "more than 4 MiB" : failure.detail === "not-json" ? "not valid JSON" : "unexpected shape"})`,
+        "  Nothing from the run was used.",
+      ];
+    case "context-exhausted": {
+      const tokens = failure.tokens === undefined ? "no token count was reported" : `${failure.cause === "estimate" ? "estimated" : "the server reported"} ${failure.tokens} tokens for the last request`;
+      const why =
+        failure.cause === "length"
+          ? "the answer was cut off: the context is full or the server limits the length of a reply"
+          : failure.cause === "refused"
+            ? "the server refused the request for its length"
+            : "the request does not fit the context window";
+      return [
+        `✖ local runner: the context window is exhausted — ${why} (${tokens}; --context ${failure.context})`,
+        "  Give the server a larger context and pass the same value as --context, or analyse a smaller repository. Nothing from the run was used.",
+      ];
+    }
+    case "timeout":
+      return [`✖ local runner: no result within ${formatMinutes(failure.timeoutMs ?? DEFAULT_TIMEOUT_MINUTES * 60_000)}; the request was stopped.`, nothing];
+    case "denied-tool":
+      return [
+        `✖ local runner: the model made ${MAX_REFUSED} refused tool calls (paths outside the work tree, under .git, through a symbolic link, binary files or invalid calls)`,
+        "  The run was stopped. Nothing from it was used or written.",
+      ];
+    case "invalid-output": {
+      const why = {
+        "too-large": "more than 4 MiB",
+        "not-json": "not valid JSON",
+        schema: failure.output === "links" ? "does not match the link format" : "does not match the candidate format",
+        truncated: "the answer was cut off: the context is full or the server limits the length of a reply",
+        shape: "unexpected shape",
+      }[failure.detail ?? "schema"];
+      return [`✖ local runner: the model's answer could not be used (${why})`, "  Nothing from it was used or written."];
+    }
+    case "empty":
+      return ["✖ local runner: the model returned no candidate rules", "  Nothing was written."];
+  }
+}

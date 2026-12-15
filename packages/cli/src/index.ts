@@ -131,6 +131,27 @@ const HELP_STRICT = `    --require-provenance                 Refuse every repor
                                          GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT (read when
                                          GITHUB_ACTIONS=true). Requires --report.`;
 const CHECK_EXIT_2 = `a repository the reader cannot handle).`;
+// `analyze --runner local` is listed in --help only, so every usage error keeps its output byte for byte.
+const ANALYZE_ENTRY_END = `                                         through that CLI. Writes nothing; does not run in CI
+`;
+const HELP_LOCAL = `    --runner local --endpoint <url> --model <name> [--timeout <min>] [--context <tokens>]
+                                         Experimental: instead of \`claude\`, run invariantly's own
+                                         loop with its own read-only tools against an
+                                         OpenAI-compatible model server you name. Loopback
+                                         endpoints only (127.0.0.1, [::1], localhost); sends
+                                         INVARIANTLY_LOCAL_API_KEY as a bearer key when set;
+                                         --timeout 1-480 (default 60), --context 16384-1048576
+                                         (default 32768). No model has passed invariantly's
+                                         measurement yet
+`;
+const ANALYZE_EXIT_2 = `CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose`;
+const HELP_LOCAL_EXIT = `CLI missing, failing or not signed in, timeout, or Windows; with --runner local
+            1 also after 10 refused tool calls, and 2 also an invalid option, a server that
+            cannot be reached, redirects, refuses the key or answers an error, or a context
+            window too small. Failures print nothing to stdout.
+  propose`;
 const HELP_STRICT_EXIT = `a repository the reader cannot handle; with --require-provenance also
             a report whose provenance is missing, does not match or cannot be checked).`;
 
@@ -157,6 +178,15 @@ const OPTIONS = {
   help: { type: "boolean", short: "h", default: false },
   version: { type: "boolean", short: "v", default: false },
 } as const;
+/** `analyze` only: the experimental `local` runner (.ai/specs/2026-12-15-local-runner.md, phase 1). */
+const ANALYZE_OPTIONS = {
+  runner: { type: "string" },
+  endpoint: { type: "string" },
+  model: { type: "string" },
+  timeout: { type: "string" },
+  context: { type: "string" },
+} as const;
+const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
 const CHECK_OPTIONS = {
   "require-provenance": { type: "boolean" },
@@ -180,16 +210,17 @@ async function main(argv: string[]): Promise<number> {
   try {
     // The strict-provenance flags belong to `check` only: every other command (or none) is parsed exactly as
     // before they existed, so its usage errors keep their message and help text (golden snapshots).
-    const all = { ...OPTIONS, ...CHECK_OPTIONS };
-    const forCheck = parseArgs({ args: argv, allowPositionals: true, strict: false, options: all }).positionals[0] === "check";
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: forCheck ? all : OPTIONS });
+    // Likewise the local-runner flags belong to `analyze` only.
+    const all = { ...OPTIONS, ...CHECK_OPTIONS, ...ANALYZE_OPTIONS };
+    const first = parseArgs({ args: argv, allowPositionals: true, strict: false, options: all }).positionals[0];
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS } : OPTIONS });
   } catch (error) {
     console.error(`${(error as Error).message}\n\n${HELP}`);
     return 2;
   }
-  // Without `check`, the three strict-provenance keys are simply absent.
+  // Without `check`, the three strict-provenance keys are simply absent; without `analyze`, the local-runner keys.
   const { values, positionals } = parsed as typeof parsed & {
-    values: { "require-provenance"?: boolean; "run-id"?: string; "run-attempt"?: string };
+    values: { "require-provenance"?: boolean; "run-id"?: string; "run-attempt"?: string } & { [K in keyof typeof ANALYZE_OPTIONS]?: string };
   };
 
   if (positionals[0] === "stamp") {
@@ -210,7 +241,8 @@ async function main(argv: string[]): Promise<number> {
     --report-root <dir>                  Declare a runner path prefix or relative project root.
                                          Repeat as needed. Requires --report.
 ${HELP_STRICT}
-  invariantly doctor`).replace(CHECK_EXIT_2, HELP_STRICT_EXIT).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT)
+  invariantly doctor`).replace(CHECK_EXIT_2, HELP_STRICT_EXIT)
+      .replace(ANALYZE_ENTRY_END, `${ANALYZE_ENTRY_END}${HELP_LOCAL}`).replace(ANALYZE_EXIT_2, HELP_LOCAL_EXIT).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT)
       .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
@@ -265,9 +297,24 @@ ${HELP_STRICT}
       console.error(`analyze takes at most one directory and --json\n\n${HELP}`);
       return 2;
     }
+    // --runner local is explicit and complete, or absent; a local-runner flag never runs the `claude` runner (INV-30).
+    const runner = values.runner ?? "claude";
+    if (runner !== "claude" && runner !== "local") {
+      console.error("--runner must be claude or local");
+      return 2;
+    }
+    if (runner === "claude" && LOCAL_ONLY_FLAGS.some((flag) => values[flag] !== undefined)) {
+      console.error("--endpoint, --model, --timeout and --context work only with --runner local");
+      return 2;
+    }
+    if (runner === "local" && (values.endpoint === undefined || values.model === undefined)) {
+      console.error("--runner local requires --endpoint <url> and --model <name>");
+      return 2;
+    }
+    const local = runner === "local" ? { endpoint: values.endpoint, model: values.model, timeout: values.timeout, context: values.context } : undefined;
     // Loaded only for `analyze`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { analyze } = await import("./analyze.js");
-    const { exitCode, stdout } = await analyze(positionals[1] ?? ".", { json: values.json }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await analyze(positionals[1] ?? ".", local === undefined ? { json: values.json } : { json: values.json, local }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }
