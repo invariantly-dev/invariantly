@@ -30,7 +30,7 @@ A consistency check that a runner report belongs to the commit and CI run being 
 - [`check --report`](commands.md#report-provenance-advisory) compares each report with that manifest. By default a mismatch is only a warning and the report still counts.
 - [`check --report … --require-provenance`](commands.md#require-provenance---require-provenance) refuses every report that does not match and exits `2`.
 - The GitHub Action's [`require-provenance`](github-action.md#require-report-provenance) input does the same in CI.
-- Since 0.0.15, [`check --report … --require-execution`](commands.md#require-execution---require-execution) exits `1` for every linked rule none of whose tests a supplied report shows as executed (no report of its test family was passed, or no entry can be matched to its tests). It is a rule-level check: it does not tell whether every test job sent its report. The matching Action input is planned.
+- Since 0.0.15, [`check --report … --require-execution`](commands.md#require-execution---require-execution) exits `1` for every linked rule none of whose tests a supplied report shows as executed (no report of its test family was passed, or no entry can be matched to its tests). It is a rule-level check: it does not tell whether every test job sent its report. The GitHub Action's matching input [`require-execution`](github-action.md#require-execution) (default `"false"`) passes the flag; it ships in Action references later than `v0.0.15`.
 
 Still planned, not shipped:
 

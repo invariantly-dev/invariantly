@@ -2,6 +2,12 @@
 
 All notable changes to `@invariantly/cli` are recorded here.
 
+## Unreleased
+
+### Added
+
+- **GitHub Action input `require-execution`** (.ai/specs/2026-12-15-check-report-require-execution.md, phase 2; owner decision D37). `"true"` passes `--require-execution` to `check`, so the job fails (exit `1`) for every linked rule none of whose linked tests a supplied report shows as executed. Default `"false"`; `"false"` or empty leaves it off; any other value, and `"true"` without `reports`, fails the job with exit `2` before anything is installed. Independent of `require-provenance`; with both, a refused report still fails with exit `2` before anything is checked. The input reaches the script only through `env:` (`INV_REQUIRE_EXECUTION`). The summary's *Execution* section lists *Rules not covered by a report* with reason and tests, as failures with the input and as notes without it, and adds `Execution: required; …` after the `Executed:` line. A rule-level check: it does not tell whether every test job sent its report. The Action still runs `@invariantly/cli` 0.0.15. INV-10 re-worded. See [docs/github-action.md](docs/github-action.md#require-execution).
+
 ## 0.0.15 — 2026-12-15
 
 **`check --report … --require-execution` fails on every linked rule that no supplied report shows as executed; `check --report --json` gains `notCovered[]` and `executionRequired`.** A rule-level check: it does not tell whether every test job of the run sent its report.

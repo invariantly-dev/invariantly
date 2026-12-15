@@ -405,6 +405,82 @@ describe("action render()", () => {
       expect(r.summary).toContain("- `INV-02` `test/a.test.ts::suite > [INV-02] never runs` (future-state)");
     });
 
+    describe("required execution (require-execution input)", () => {
+      /** reports-not-executed.json as a CLI from 0.0.15 prints it: INV-04 unmatchable, INV-06 only in a pytest file, INV-07 a future reason. */
+      const covered = (required: boolean) =>
+        edit(NOT_EXECUTED, (d) => {
+          d.ruleCount = 7;
+          d.links.push({ id: "INV-06", file: "tests/test_b.py", line: 4, test: "test_b", active: true, via: "marker", ref: "tests/test_b.py::test_b", execution: "out-of-scope" });
+          d.ruleFacts.push({ id: "INV-06", path: "/rules/5", linked: true, executed: "unknown" }, { id: "INV-07", path: "/rules/6", linked: true, executed: "unknown" });
+          d.notCovered = [
+            { id: "INV-04", path: "/rules/3", reasons: ["unmatchable"] },
+            { id: "INV-06", path: "/rules/5", reasons: ["no-report-for-family"] },
+            { id: "INV-07", path: "/rules/6", reasons: ["future-reason"] },
+          ];
+          d.executionRequired = required;
+        });
+      const LIST = "- `INV-04` no report entry can be matched to its tests: `test/a.test.ts::suite > [INV-04] case %i`\n" +
+        "- `INV-06` no supplied report has python tests: `tests/test_b.py::test_b`\n- `INV-07` future-reason\n";
+
+      it("[INV-10] without the input lists not-covered rules as notes and keeps the problem count and exit code", () => {
+        const r = withReports(covered(false), 1);
+        expect(r.exit).toBe(1);
+        expect(r.summary).toContain("## ❌ invariantly check: 2 problem(s)");
+        expect(r.summary).toContain(`#### Rules not covered by a report: notes (set require-execution: true to fail on them)\n\n${LIST}`);
+        expect(r.summary).not.toContain("Execution: required");
+        expect(r.log).not.toContain("not covered by a report:");
+        // The notes follow the rules not executed.
+        expect(r.summary.indexOf("#### Rules linked but not executed")).toBeLessThan(r.summary.indexOf("#### Rules not covered by a report"));
+      });
+
+      it("[INV-10] with the input counts them as problems, adds the Execution line after the Executed line and logs each rule", () => {
+        const r = render({ stdout: covered(true), stderr: "", exit: 1, base: BASE, version, reports: true, requireExecution: true });
+        expect(r.exit).toBe(1);
+        expect(r.summary).toContain("## ❌ invariantly check: 5 problem(s)");
+        expect(r.summary).toContain("not covered by a report.\nExecution: required; 3 linked rules not covered by a report.\n");
+        expect(r.summary).toContain(`#### Rules not covered by a report\n\n${LIST}`);
+        expect(r.log).toContain("  ✖ INV-06: linked but not covered by a report: no supplied report has python tests: tests/test_b.py::test_b");
+        expect(r.log).toContain("Execution: required; 3 linked rules not covered by a report.");
+      });
+
+      it("[INV-10] passes with the input when every linked rule is covered", () => {
+        const stdout = edit(NOT_EXECUTED, (d) => {
+          d.ok = true;
+          d.notExecuted = [];
+          d.ruleFacts = d.ruleFacts.map((f: Record<string, unknown>) => ({ ...f, executed: "yes" }));
+          d.notCovered = [];
+          d.executionRequired = true;
+        });
+        const r = render({ stdout, stderr: "", exit: 0, base: BASE, version, reports: true, requireExecution: true });
+        expect(r.exit).toBe(0);
+        expect(r.summary).toContain("Execution: required; every linked rule covered by a report.");
+        expect(r.summary).not.toContain("#### Rules not covered by a report");
+      });
+
+      it.each([
+        ["executionRequired absent although the input was set", NOT_EXECUTED, true, "executionRequired is not true although require-execution was set"],
+        ["a non-boolean executionRequired", "yes", false, "executionRequired is not a boolean"],
+        ["notCovered not an array", "object", false, "notCovered is not an array"],
+        ["a notCovered entry without reasons", "entry", false, "notCovered[0] is malformed"],
+      ])("[INV-10] treats %s as unexpected CLI output", (_name, kind, requireExecution, message) => {
+        const stdout = edit(NOT_EXECUTED, (d) => {
+          if (kind === "yes") d.executionRequired = "yes";
+          if (kind === "object") d.notCovered = {};
+          if (kind === "entry") d.notCovered = [{ id: "INV-04", path: "/rules/3" }];
+        });
+        const r = render({ stdout, stderr: "", exit: 1, base: BASE, version, reports: true, requireExecution: requireExecution as boolean });
+        expect(r.exit).toBe(2);
+        expect(r.summary).toContain("unexpected CLI output");
+        expect(r.summary).toContain(message as string);
+      });
+
+      it("[INV-10] renders a document of a CLI before 0.0.15 (no notCovered, no executionRequired) as before", () => {
+        const r = withReports(fixture(NOT_EXECUTED), 1);
+        expect(r.summary).not.toContain("not covered by a report:");
+        expect(r.summary).not.toContain("Execution: required");
+      });
+    });
+
     describe("provenance (require-provenance input)", () => {
       const HEAD = "9dbfde515a2aac7d847e3f5c2dc79f6ecd992976";
       const RUN = { provider: "github", id: "102", attempt: "1" };
@@ -606,6 +682,7 @@ ln -sfn "$FAKE_CLI" "$prefix/node_modules/@invariantly/cli"
       GITHUB_RUN_ID: undefined,
       GITHUB_RUN_ATTEMPT: undefined,
       INV_REQUIRE_PROVENANCE: undefined,
+      INV_REQUIRE_EXECUTION: undefined,
       ...env,
     };
     for (const key of Object.keys(full)) if (full[key] === undefined) delete full[key];
@@ -906,6 +983,111 @@ console.log(${JSON.stringify(JSON.stringify(doc))});
     });
   });
 
+  describe("require-execution input", () => {
+    const EXECUTION = { executionRequired: true, notCovered: [] };
+
+    it("[INV-10] \"true\" adds --require-execution after the report arguments, also after --require-provenance", () => {
+      const { fake, argv } = stubCli(EXECUTION);
+      const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: "r.json", INV_REQUIRE_EXECUTION: "true" });
+      expect(r.status, r.stdout).toBe(0);
+      expect(argvOf(argv)).toEqual(["check", "invariants.yaml", "--json", "--report=r.json", "--require-execution"]);
+      expect(r.summary).toContain("Execution: required; every linked rule covered by a report.");
+      const both = stubCli({ ...EXECUTION, ...REQUIRED });
+      const r2 = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: both.fake, FAKE_ARGV: both.argv, INV_REPORTS: "r.json", INV_REQUIRE_PROVENANCE: "true", INV_REQUIRE_EXECUTION: "true" });
+      expect(r2.status, r2.stdout).toBe(0);
+      expect(argvOf(both.argv)).toEqual(["check", "invariants.yaml", "--json", "--report=r.json", "--require-provenance", "--require-execution"]);
+    }, 30_000);
+
+    it.each([["false"], [""], [undefined]])("[INV-10] %j adds no flag, also without reports", (value) => {
+      const { fake, argv } = stubCli();
+      const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: "r.json", INV_REQUIRE_EXECUTION: value });
+      expect(r.status, r.stdout).toBe(0);
+      expect(argvOf(argv)).toEqual(["check", "invariants.yaml", "--json", "--report=r.json"]);
+      expect(r.summary).not.toContain("Execution: required");
+      const bare = stubCli();
+      const none = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: bare.fake, FAKE_ARGV: bare.argv, INV_REQUIRE_EXECUTION: value });
+      expect(none.status, none.stdout).toBe(0);
+      expect(argvOf(bare.argv)).toEqual(["check", "invariants.yaml", "--json"]);
+    }, 30_000);
+
+    it.each([["yes"], ["True"], [" true"], ["1"], ["--require-execution"]])("[INV-10] refuses %j with a diagnostic, before installing", (value) => {
+      const r = runAction(workspace(), { INV_EVENT: "push", INV_REPORTS: "r.json", INV_REQUIRE_EXECUTION: value });
+      expect(r.status).toBe(2);
+      expect(r.summary).toContain("invalid require-execution input");
+      expect(r.summary).toContain(`require-execution must be "true" or "false": ${value}`);
+      expect(r.npmArgs).toEqual([""]);
+    });
+
+    it.each([[undefined], [" \n \n"]])("[INV-10] refuses \"true\" without reports (reports %j), before installing", (reports) => {
+      const r = runAction(workspace(), { INV_EVENT: "push", INV_REPORTS: reports, INV_REPORT_ROOTS: "packages/a", INV_REQUIRE_EXECUTION: "true" });
+      expect(r.status).toBe(2);
+      expect(r.summary).toContain("require-execution requires reports");
+      expect(r.npmArgs).toEqual([""]);
+    });
+
+    it("[INV-10] treats a document without executionRequired: true as unexpected CLI output (exit 2)", () => {
+      const { fake, argv } = stubCli();
+      const r = runAction(workspace(), { INV_EVENT: "push", FAKE_CLI: fake, FAKE_ARGV: argv, INV_REPORTS: "r.json", INV_REQUIRE_EXECUTION: "true" });
+      expect(r.status).toBe(2);
+      expect(r.summary).toContain("unexpected CLI output");
+      expect(r.summary).toContain("executionRequired is not true although require-execution was set");
+    });
+  });
+
+  describe("a partial report set (only the vitest report of a run that also has pytest tests)", () => {
+    /** INV-01 linked to a vitest test, INV-02 to a pytest test; ran.json reports only the vitest test, stamped as run 4242 attempt 1. */
+    const partial = () => {
+      const ws = workspace();
+      writeFileSync(join(ws, "invariants.yaml"), "version: 0\nrules:\n" + ["INV-01", "INV-02"].map((id) => `  - id: ${id}\n    statement: A.\n    source: S\n    rationale: R\n`).join(""));
+      mkdirSync(join(ws, "tests"));
+      writeFileSync(join(ws, "tests", "test_b.py"), 'import pytest\n\n@pytest.mark.invariant("INV-02")\ndef test_b():\n    pass\n');
+      git(ws, "add", "-A");
+      git(ws, "commit", "-qm", "pytest");
+      const title = "[INV-01] a";
+      writeFileSync(join(ws, "ran.json"), JSON.stringify({ testResults: [{ name: join(ws, "a.test.ts"), assertionResults: [{ ancestorTitles: [], title, fullName: title, status: "passed" }] }] }));
+      const s = spawnSync(process.execPath, [join(cliDir, "dist", "index.js"), "stamp", "ran.json"], {
+        cwd: ws, encoding: "utf8", env: { ...process.env, ...gitEnv, GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" },
+      });
+      expect(s.status, s.stderr).toBe(0);
+      return ws;
+    };
+    const ci = { INV_EVENT: "push", INV_REPORTS: "ran.json", GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" };
+
+    it("[INV-10] keeps the job passing and counts the rule as not covered by a report, also with require-provenance", () => {
+      const ws = partial();
+      for (const strict of ["false", "true"]) {
+        const r = runAction(ws, { ...ci, INV_REQUIRE_PROVENANCE: strict });
+        expect(r.status, r.stdout).toBe(0);
+        expect(r.summary).toContain("## ✅ invariantly check: every rule has an active test");
+        expect(r.summary).toContain("Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report.\n");
+        // Without require-execution the not-covered rule is a note, and no Execution line is added.
+        expect(r.summary).toContain("#### Rules not covered by a report: notes (set require-execution: true to fail on them)\n\n- `INV-02` no supplied report has python tests: `tests/test_b.py::test_b`\n");
+        expect(r.summary).not.toContain("Execution: required");
+        expect(r.stdout).not.toContain("not covered by a report: no supplied");
+      }
+    }, 30_000);
+
+    it("[INV-10] with require-execution: true fails the job (exit 1) and lists the rule with its reason and test, also with require-provenance", () => {
+      const ws = partial();
+      for (const strict of ["false", "true"]) {
+        const r = runAction(ws, { ...ci, INV_REQUIRE_PROVENANCE: strict, INV_REQUIRE_EXECUTION: "true" });
+        expect(r.status, r.stdout).toBe(1);
+        expect(r.summary).toContain("## ❌ invariantly check: 1 problem(s)");
+        expect(r.summary).toContain("Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report.\nExecution: required; 1 linked rule not covered by a report.\n");
+        expect(r.summary).toContain("#### Rules not covered by a report\n\n- `INV-02` no supplied report has python tests: `tests/test_b.py::test_b`\n");
+        expect(r.stdout).toContain("✖ INV-02: linked but not covered by a report: no supplied report has python tests: tests/test_b.py::test_b");
+      }
+    }, 30_000);
+
+    it("[INV-10] with both inputs, a refused report wins: exit 2, nothing was checked", () => {
+      const ws = partial();
+      const r = runAction(ws, { ...ci, GITHUB_RUN_ID: "4243", INV_REQUIRE_PROVENANCE: "true", INV_REQUIRE_EXECUTION: "true" });
+      expect(r.status, r.stdout).toBe(2);
+      expect(r.summary).toContain("## ⛔ invariantly check: provenance refused\n\nProvenance: required; 1 of 1 report refused; nothing was checked.");
+      expect(r.summary).not.toContain("not covered by a report");
+    }, 30_000);
+  });
+
   it("[INV-10] checks execution against a real report and fails the job for a linked rule not executed", () => {
     const ws = workspace();
     writeFileSync(join(ws, "a.test.ts"), 'it("[INV-01] a", () => {});\nit("other", () => {});\n');
@@ -1014,10 +1196,11 @@ describe("action.yml static audit", () => {
     expect(targets).toEqual(['["npm"', '"npm"', "node"]);
   });
 
-  it("is a composite action whose inputs are file, reports, report-roots and require-provenance", () => {
+  it("is a composite action whose inputs are file, reports, report-roots, require-provenance and require-execution", () => {
     expect(action.runs.using).toBe("composite");
-    expect(Object.keys(action.inputs)).toEqual(["file", "reports", "report-roots", "require-provenance"]);
+    expect(Object.keys(action.inputs)).toEqual(["file", "reports", "report-roots", "require-provenance", "require-execution"]);
     expect(action.inputs["require-provenance"].default).toBe("false");
+    expect(action.inputs["require-execution"].default).toBe("false");
     expect(action.inputs.file.default).toBe("invariants.yaml");
     expect(action.inputs.reports.default).toBe("");
     expect(action.inputs["report-roots"].default).toBe("");
@@ -1036,6 +1219,7 @@ describe("action.yml static audit", () => {
       INV_REPORTS: "${{ inputs.reports }}",
       INV_REPORT_ROOTS: "${{ inputs.report-roots }}",
       INV_REQUIRE_PROVENANCE: "${{ inputs.require-provenance }}",
+      INV_REQUIRE_EXECUTION: "${{ inputs.require-execution }}",
     });
   });
 
@@ -1066,6 +1250,20 @@ describe("action.yml static audit", () => {
     }
     expect(source).toContain("env.INV_REQUIRE_PROVENANCE");
     // run.mjs reads the value from its environment, never from an expression.
+    expect(source).not.toMatch(/inputs\./);
+  });
+
+  it("[INV-10] passes the require-execution input to run.mjs only through env", () => {
+    expect(text.match(/inputs\.require-execution\b/g)).toHaveLength(1);
+    for (const step of action.runs.steps) {
+      const { env, ...rest } = step;
+      expect(JSON.stringify(rest)).not.toMatch(/require-execution/);
+      if (env !== undefined) {
+        const holders = Object.entries(env).filter(([, value]) => value.includes("require-execution")).map(([name]) => name);
+        expect(holders).toEqual(step.run?.includes("action/run.mjs") ? ["INV_REQUIRE_EXECUTION"] : []);
+      }
+    }
+    expect(source).toContain("env.INV_REQUIRE_EXECUTION");
     expect(source).not.toMatch(/inputs\./);
   });
 

@@ -55,6 +55,9 @@ jobs:
           # --require-provenance). The stamp step above binds the report to this commit and run; a report without a
           # matching provenance manifest fails this step with exit 2.
           require-provenance: "true"
+          # Dogfooding require-execution (CLI 0.0.15 or later): every linked rule must have a linked test that this
+          # report shows as executed; a rule without one fails this step with exit 1.
+          require-execution: "true"
 
   # `invariantly apply` must work on native Windows (.ai/specs/2026-12-13-init.md, AC-A9), and so must
   # the README example (`check`) and `invariantly stamp` (.ai/specs/2026-12-14-report-provenance.md). Only these tests run here: the rest of the suite (fake `claude`,

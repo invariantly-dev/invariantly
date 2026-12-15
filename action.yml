@@ -24,6 +24,10 @@ inputs:
     description: '"true" refuses (exit 2) every report without a provenance manifest from `invariantly stamp` that matches this commit and this workflow run; "false" (the default) or empty only reports provenance. Any other value is an error. Requires reports.'
     required: false
     default: "false"
+  require-execution:
+    description: '"true" fails the job (exit 1) for every linked rule none of whose tests a supplied report shows as executed, for example because the report of a test job was not passed; "false" (the default) or empty lists such rules only as notes. A rule-level check: it does not tell whether every test job sent its report. Any other value is an error. Requires reports.'
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -58,4 +62,5 @@ runs:
         INV_REPORTS: ${{ inputs.reports }}
         INV_REPORT_ROOTS: ${{ inputs.report-roots }}
         INV_REQUIRE_PROVENANCE: ${{ inputs.require-provenance }}
+        INV_REQUIRE_EXECUTION: ${{ inputs.require-execution }}
       run: node "$GITHUB_ACTION_PATH/action/run.mjs"

@@ -15,12 +15,12 @@ const FETCH_HINT = "Fetch full history: set `fetch-depth: 0` on the `actions/che
 /**
  * Turns one CLI run into a job summary (Markdown), a short log and the Action's exit code.
  * Pure: reads nothing, writes nothing.
- * `reports` tells whether the `reports` input named at least one report; `requireProvenance` whether
- * the CLI was started with `--require-provenance`.
- * @param {{ stdout: string, stderr: string, exit: number | null, base?: string, version: string, reports?: boolean, requireProvenance?: boolean }} run
+ * `reports` tells whether the `reports` input named at least one report; `requireProvenance` and
+ * `requireExecution` whether the CLI was started with `--require-provenance` and `--require-execution`.
+ * @param {{ stdout: string, stderr: string, exit: number | null, base?: string, version: string, reports?: boolean, requireProvenance?: boolean, requireExecution?: boolean }} run
  * @returns {{ summary: string, log: string, exit: number }}
  */
-export function render({ stdout, stderr, exit, base, version, reports = false, requireProvenance = false }) {
+export function render({ stdout, stderr, exit, base, version, reports = false, requireProvenance = false, requireExecution = false }) {
   const footer = `\n---\n<sub>${esc(PACKAGE)}@${esc(version)}</sub>\n`;
   if (exit === 2) {
     const message = (stderr ?? "").trim() || "(no message)";
@@ -41,7 +41,7 @@ export function render({ stdout, stderr, exit, base, version, reports = false, r
   } catch {
     return unexpected(stdout.trim() === "" ? "empty output" : "output is not JSON", stderr, version);
   }
-  const fault = invalidReport(report, exit, base !== undefined, reports, requireProvenance);
+  const fault = invalidReport(report, exit, base !== undefined, reports, requireProvenance, requireExecution);
   if (fault) return unexpected(fault, stderr, version);
 
   const lines = [];
@@ -59,7 +59,9 @@ export function render({ stdout, stderr, exit, base, version, reports = false, r
     const linkProblems = report.linkProblems ?? [];
     // notExecuted is present only with reports; it counts as a problem, as in the CLI.
     const notExecuted = report.notExecuted ?? [];
-    const count = report.problems.length + report.untested.length + report.unknownMarkers.length + linkProblems.length + notExecuted.length;
+    // notCovered counts as a problem only when the CLI says execution was required (--require-execution).
+    const notCovered = report.executionRequired === true ? report.notCovered ?? [] : [];
+    const count = report.problems.length + report.untested.length + report.unknownMarkers.length + linkProblems.length + notExecuted.length + notCovered.length;
     lines.push(`## ❌ invariantly check: ${count} problem(s)`, "", rules);
     log.push(`❌ ${report.file}: ${count} problem(s)`);
     if (report.problems.length > 0) {
@@ -150,6 +152,9 @@ const PROVENANCE = { match: "match", mismatch: "mismatch", missing: "no manifest
 const TALLY = { mismatch: "mismatch", missing: "without manifest", unchecked: "not checked" };
 /** A status's wording, or the status itself when it is unknown (an open enum; never an inherited property). */
 const word = (map, status) => (Object.hasOwn(map, status) ? map[status] : status);
+/** How a not-covered rule's reason reads in the summary; `no-report-for-family` is worded per test family instead. */
+const UNMATCHABLE = "no report entry can be matched to its tests";
+const EXECUTION_HINT = "(set require-execution: true to fail on them)";
 const CLI_HINT = "(use --require-provenance to refuse it)";
 const ACTION_HINT = "(set require-provenance: true to refuse it)";
 /** The first line of the CLI's message when `--require-provenance` refuses (exit 2). */
@@ -220,6 +225,13 @@ function execution(report, lines, log) {
   const executedLine = `Executed: ${count(executed)} of ${count(linked)} linked rules; ${count(notExecuted)} not executed; ${count(linked - executed - notExecuted)} not covered by a report.`;
   lines.push("", executedLine);
   log.push(executedLine);
+  // Present only when the CLI was started with --require-execution (a CLI from 0.0.15 on).
+  if (report.executionRequired === true) {
+    const missing = (report.notCovered ?? []).length;
+    const required = `Execution: required; ${missing > 0 ? `${count(missing)} linked ${missing === 1 ? "rule" : "rules"} not covered by a report` : "every linked rule covered by a report"}.`;
+    lines.push(required);
+    log.push(required);
+  }
   // Computed from links[] alone, so it works with CLIs that emit no unmatchable warning (0.0.8).
   const links = report.links ?? [];
   const unmatchable = links.filter((link) => link.execution === "unmatchable").length;
@@ -247,12 +259,58 @@ function execution(report, lines, log) {
       log.push(`  ✖ ${oneLine(id)}: linked but not executed: ${list.map((t) => `${oneLine(t.ref)} (${oneLine(t.state)})`).join(", ")}`);
     }
   }
+  // Present with every `check --report` of a CLI from 0.0.15 on: failing with require-execution, notes without it.
+  const notCovered = report.notCovered ?? [];
+  if (notCovered.length > 0) {
+    const required = report.executionRequired === true;
+    lines.push("", required ? "#### Rules not covered by a report" : `#### Rules not covered by a report: notes ${EXECUTION_HINT}`, "");
+    for (const rule of notCovered) {
+      const parts = notCoveredParts(report, rule);
+      lines.push(`- ${code(rule.id)} ${parts.map(({ reason, tests }) => `${esc(reason)}${tests.length > 0 ? `: ${tests.map(code).join(", ")}` : ""}`).join("; ")}`.trimEnd());
+      if (required) {
+        log.push(`  ✖ ${oneLine(rule.id)}: linked but not covered by a report: ${parts.map(({ reason, tests }) => `${oneLine(reason)}${tests.length > 0 ? `: ${tests.map(oneLine).join(", ")}` : ""}`).join("; ")}`);
+      }
+    }
+  }
   const notes = report.warnings.filter((w) => NOTE_CODES.has(w.code));
   if (notes.length > 0) {
     lines.push("", "#### Notes", "");
     // The CLI's hint names its flag; in the Action the same switch is the require-provenance input.
     for (const w of notes) lines.push(`- ${esc(w.message.replace(CLI_HINT, ACTION_HINT))}`);
   }
+}
+
+/**
+ * Why a not-covered rule has no execution evidence, with its tests, computed from notCovered[], links[] and
+ * reports[].families: one part per test family without a supplied report, then one for tests in a reported family
+ * that no report entry can be matched to. An unknown reason (an open enum) is shown as-is, without tests.
+ */
+function notCoveredParts(report, rule) {
+  const reported = new Set(report.reports.flatMap((r) => r.families));
+  const links = (report.links ?? []).filter((link) => link.id === rule.id && link.execution !== undefined);
+  const refs = (list) => [...new Set(list.map((link) => link.ref ?? `${link.file}:${link.line}`))];
+  const parts = [];
+  for (const reason of rule.reasons) {
+    if (reason === "no-report-for-family") {
+      const byFamily = new Map();
+      for (const link of links) {
+        const family = link.file.endsWith(".py") ? "python" : "javascript";
+        if (reported.has(family)) continue;
+        if (!byFamily.has(family)) byFamily.set(family, []);
+        byFamily.get(family).push(link);
+      }
+      if (byFamily.size === 0) parts.push({ reason: "no supplied report has tests of its family", tests: [] });
+      for (const [family, list] of [...byFamily].sort(([a], [b]) => (a < b ? -1 : 1))) {
+        parts.push({ reason: `no supplied report has ${family} tests`, tests: refs(list) });
+      }
+    } else if (reason === "unmatchable") {
+      const list = links.filter((link) => link.execution === "unmatchable" && reported.has(link.file.endsWith(".py") ? "python" : "javascript"));
+      parts.push({ reason: UNMATCHABLE, tests: refs(list) });
+    } else {
+      parts.push({ reason, tests: [] });
+    }
+  }
+  return parts;
 }
 
 /** A diagnostic for a failure outside the CLI: always exit 2. */
@@ -272,7 +330,7 @@ function unexpected(reason, stderr, version) {
 }
 
 /** Returns why the report cannot be rendered, or "" when it can. Unknown fields are ignored. */
-export function invalidReport(report, exit, withBase, withReports = false, requireProvenance = false) {
+export function invalidReport(report, exit, withBase, withReports = false, requireProvenance = false, requireExecution = false) {
   if (!isObject(report)) return "the report is not a JSON object";
   if (report.schemaVersion !== 1) return `unsupported schemaVersion ${JSON.stringify(report.schemaVersion)}`;
   if (typeof report.ok !== "boolean") return "ok is not a boolean";
@@ -306,6 +364,8 @@ export function invalidReport(report, exit, withBase, withReports = false, requi
   }
   // A CLI started with --require-provenance that still printed a document must say it was required.
   if (requireProvenance && report.provenance?.required !== true) return "provenance.required is not true although require-provenance was set";
+  // Likewise for --require-execution (a CLI before 0.0.15 rejects the flag with exit 2 instead).
+  if (requireExecution && report.executionRequired !== true) return "executionRequired is not true although require-execution was set";
   if (withBase) {
     const change = report.contractChange;
     if (!isObject(change)) return "contractChange is missing";
@@ -358,6 +418,15 @@ function invalidExecution(report) {
       !Array.isArray(r.provenance.reasons) || !r.provenance.reasons.every((x) => typeof x === "string")),
   );
   if (index >= 0) return `reports[${index}].provenance is malformed`;
+  // Required-execution fields (CLIs from 0.0.15 on): validated only when present, so older documents still render.
+  if (report.executionRequired !== undefined && typeof report.executionRequired !== "boolean") return "executionRequired is not a boolean";
+  if (report.notCovered !== undefined) {
+    if (!Array.isArray(report.notCovered)) return "notCovered is not an array";
+    const at = report.notCovered.findIndex(
+      (r) => !isObject(r) || typeof r.id !== "string" || typeof r.path !== "string" || !Array.isArray(r.reasons) || !r.reasons.every((x) => typeof x === "string"),
+    );
+    if (at >= 0) return `notCovered[${at}] is malformed`;
+  }
   return "";
 }
 
@@ -412,8 +481,17 @@ export function main(env = process.env, { node = process.execPath } = {}) {
     return finish(diagnostic("invalid require-provenance input", `require-provenance must be "true" or "false": ${strict}`, version), env);
   }
   const requireProvenance = strict === "true";
+  // require-execution: the same values, refused the same way.
+  const complete = env.INV_REQUIRE_EXECUTION ?? "";
+  if (complete !== "true" && complete !== "false" && complete !== "") {
+    return finish(diagnostic("invalid require-execution input", `require-execution must be "true" or "false": ${complete}`, version), env);
+  }
+  const requireExecution = complete === "true";
   if (requireProvenance && !reports) {
     return finish(diagnostic("require-provenance requires reports", "Set the reports input to the test-runner reports whose provenance manifests should be required.", version), env);
+  }
+  if (requireExecution && !reports) {
+    return finish(diagnostic("require-execution requires reports", "Set the reports input to every test-runner report of the run; require-execution fails on linked rules none of whose tests they show as executed.", version), env);
   }
 
   const event = env.INV_EVENT || env.GITHUB_EVENT_NAME || "";
@@ -446,12 +524,12 @@ export function main(env = process.env, { node = process.execPath } = {}) {
   const reportArgs = [...lines(env.INV_REPORTS).map((p) => `--report=${p}`), ...lines(env.INV_REPORT_ROOTS).map((d) => `--report-root=${d}`)];
   // GITHUB_ACTIONS, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT reach the CLI through `child` (no credential-looking
   // name), so it compares each report's manifest with this workflow run.
-  const args = [bin, "check", file, "--json", ...(base === undefined ? [] : ["--base", base]), ...reportArgs, ...(requireProvenance ? ["--require-provenance"] : [])];
+  const args = [bin, "check", file, "--json", ...(base === undefined ? [] : ["--base", base]), ...reportArgs, ...(requireProvenance ? ["--require-provenance"] : []), ...(requireExecution ? ["--require-execution"] : [])];
   const cli = spawnSync(node, args, { encoding: "utf8", env: child, maxBuffer: 64 * 1024 * 1024 });
   if (cli.error) return finish(diagnostic("could not run the CLI", cli.error.message, version), env);
   if (cli.signal) return finish(diagnostic(`the CLI was terminated by ${cli.signal}`, (cli.stderr ?? "").trim(), version), env);
 
-  return finish(render({ stdout: cli.stdout ?? "", stderr: cli.stderr ?? "", exit: cli.status, base, version, reports, requireProvenance }), env);
+  return finish(render({ stdout: cli.stdout ?? "", stderr: cli.stderr ?? "", exit: cli.status, base, version, reports, requireProvenance, requireExecution }), env);
 }
 
 /** A multi-line input: one entry per line, surrounding spaces trimmed, blank lines dropped. No glob expansion. */
