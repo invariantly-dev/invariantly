@@ -19,7 +19,7 @@ import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner 
 // package's own prompt file, and `lstat` of the segments of in-repository sources. Nothing else.
 // With `--runner local` (experimental; .ai/specs/2026-12-15-local-runner.md, phase 1) the job runs
 // through local-runner.ts instead of the `claude` runner, loaded only then: it also reads the
-// package's `local-system-v1` prompt, and the local runner's own read-only tools read files of the
+// package's `local-system-v2` prompt, and the local runner's own read-only tools read files of the
 // work tree (INV-31). Never a fallback from one runner to the other (INV-30).
 
 export const PROMPT_NAME = "candidates-v3";

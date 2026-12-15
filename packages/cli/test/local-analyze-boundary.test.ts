@@ -317,7 +317,7 @@ describe("analyze --runner local: a run", () => {
     ]);
     expect(r.stderr).toContain("⚠ refused-tool-calls: job 1: the model made 2 refused tool call(s)");
     expect(r.stdout).toContain(CANDIDATE.statement);
-    expect(r.stdout).toMatch(/prompt candidates-v3\+[0-9a-f]{12}\+local-system-v1\+[0-9a-f]{12}\./);
+    expect(r.stdout).toMatch(/prompt candidates-v3\+[0-9a-f]{12}\+local-system-v2\+[0-9a-f]{12}\./);
     expect(writes(r.fs)).toEqual([]);
     expect(r.fs.filter((e) => e.kind === "spawn")).toEqual([]);
     const opened = r.fs.filter((e) => e.kind === "open" && inside(t.repo, e.path)).map((e) => e.path);
@@ -326,7 +326,10 @@ describe("analyze --runner local: a run", () => {
     expect(r.fs.some((e) => inside(t.outside, e.path))).toBe(false);
     // The model saw the file it asked for, as data; the refused calls returned no content.
     const second = server.requests[1]!.body.messages.filter((m: { role: string }) => m.role === "tool").map((m: { content: string }) => m.content);
-    expect(second).toEqual(["1: # guide\n2: Refunds never exceed the charge.", "error: refused (symbolic link)", "error: refused (under .git)"]);
+    // Each result ends with invariantly's own budget line, numbers only (local-system-v2).
+    const line = /\n\[read budget: \d+ of \d+ KiB left; 23 of 24 turns left\]$/;
+    for (const content of second) expect(content).toMatch(line);
+    expect(second.map((c: string) => c.replace(line, ""))).toEqual(["1: # guide\n2: Refunds never exceed the charge.", "error: refused (symbolic link)", "error: refused (under .git)"]);
     expect(claudeStarts(t.root)).toEqual([]);
   });
 
@@ -359,6 +362,29 @@ describe("analyze --runner local: a run", () => {
       expect(many.stdout).not.toMatch(/turn \d|elapsed|final answer requested/);
     }
   });
+
+  it("[INV-32] local-system-v2: the last reply's text goes only to the server, in the final request; the budget lines and that text never reach stdout or stderr, in both final-answer modes", async () => {
+    const t = setup();
+    for (const mode of ["schema", "plain"]) {
+      for (const json of [[], ["--json"]]) {
+        const server = await fake((request, i) =>
+          isFinal(request)
+            ? finalAnswer()
+            : i === 0
+              ? toolCalls([{ name: "read_file", args: { path: "docs/guide.md" } }], { content: "SECRET-earlier-text", reasoning: "SECRET-reasoning" })
+              : text("SECRET-last-notes", { reasoning: "SECRET-reasoning" }),
+        );
+        const r = await run(t, [...local(server.url), "--final-answer", mode, ...json]);
+        expect(r.status, r.stderr).toBe(0);
+        expect(r.stdout + r.stderr).not.toMatch(/SECRET|read budget:|turns left/);
+        const final = server.requests.at(-1)!.body.messages;
+        expect(final.at(-2)).toEqual({ role: "assistant", content: "SECRET-last-notes" });
+        expect(JSON.stringify(server.requests.slice(0, -1).map((q) => q.body))).not.toContain("SECRET");
+        expect(JSON.stringify(final)).not.toMatch(/SECRET-earlier-text|SECRET-reasoning/);
+        if (json.length > 0) expect(JSON.parse(r.stdout).promptVersion).toMatch(/^candidates-v3\+[0-9a-f]{12}\+local-system-v2\+[0-9a-f]{12}$/);
+      }
+    }
+  }, 30_000);
 
   it("[INV-32] a final answer only in reasoning_content (content empty) gives the same stdout as one in content, with one fixed progress line; an unusable one never reaches stdout or stderr", async () => {
     const t = setup();
@@ -450,7 +476,7 @@ describe("analyze --runner local: a run", () => {
     expect(r.status).toBe(0);
     const doc = JSON.parse(r.stdout);
     expect(Object.keys(doc)).toEqual(["schemaVersion", "promptVersion", "candidates", "warnings"]);
-    expect(doc.promptVersion).toMatch(/^candidates-v3\+[0-9a-f]{12}\+local-system-v1\+[0-9a-f]{12}$/);
+    expect(doc.promptVersion).toMatch(/^candidates-v3\+[0-9a-f]{12}\+local-system-v2\+[0-9a-f]{12}$/);
     expect(doc.candidates).toEqual([CANDIDATE]);
     const bad = await fake((request) => (isFinal(request) ? text(JSON.stringify({ candidates: [{ statement: "only" }] })) : text("ready")));
     const b = await run(t, [...local(bad.url), "--json"]);

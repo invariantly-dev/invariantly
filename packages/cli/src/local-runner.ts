@@ -18,8 +18,8 @@ import type { AgentJob, OutputKind } from "./runner.js";
 // codes; prints only its own messages, never server or model text, a tool result or the key).
 // File-system use: `realpath` of the work-tree root and the tools' read-only calls. Nothing else.
 
-export const LOCAL_SYSTEM_NAME = "local-system-v1";
-export const DEFAULT_SYSTEM_URL = new URL("./prompts/local-system-v1.md", import.meta.url);
+export const LOCAL_SYSTEM_NAME = "local-system-v2";
+export const DEFAULT_SYSTEM_URL = new URL("./prompts/local-system-v2.md", import.meta.url);
 export const SYSTEM_MAX_BYTES = 2_048;
 const FINAL_MARKER = "\n<!-- final-turn -->\n";
 
@@ -40,6 +40,12 @@ export const ASSISTANT_MAX_BYTES = 5_120;
 export const BUDGET_CAP = 1024 * 1024;
 export const MIN_BUDGET = 8 * 1024;
 export const BYTES_PER_TOKEN = 2.5;
+/**
+ * The most of the last exploration reply's text that is sent back in the final request, in bytes as
+ * sent (JSON-escaped). Over it, the text is dropped whole. At most `A` minus framing, so it always fits
+ * the room the read budget already leaves for one assistant message (spec, *Limits and the context window*).
+ */
+export const LAST_TEXT_MAX_BYTES = 4_096;
 const MAX_MODEL_CHARS = 200;
 const CONTEXT_PATTERN = /context|too long|exceed|n_ctx|maximum context length/i;
 const CONTROL = /[\x00-\x1f\x7f-\x9f]/;
@@ -126,11 +132,11 @@ export interface SystemPrompt {
   system: string;
   /** The final turn's text, followed by the schema. */
   finalPrefix: string;
-  /** `local-system-v1+<first 12 hex digits of the file's SHA-256>`. */
+  /** `local-system-v2+<first 12 hex digits of the file's SHA-256>`. */
   version: string;
 }
 
-/** Reads `prompts/local-system-v1.md`: the system message, then the final-turn text after the marker. */
+/** Reads `prompts/local-system-v2.md`: the system message, then the final-turn text after the marker. */
 export async function loadSystemPrompt(url: URL = DEFAULT_SYSTEM_URL): Promise<SystemPrompt> {
   const bytes = await readFile(url);
   const text = bytes.toString("utf8");
@@ -383,6 +389,24 @@ type JobOutcome = { ok: true; items: Candidate[] | ProposedLink[]; refused: numb
 type Reply = { message: Record<string, unknown>; finishReason: unknown; promptTokens: number | undefined };
 type Classified = { ok: true; reply: Reply } | { ok: false; failure: LocalFailure };
 
+/**
+ * The line invariantly appends to every tool result: what is left of the read budget and of the turns,
+ * numbers only. `leftBytes` is clamped at 0; KiB are rounded down.
+ */
+export const budgetLine = (leftBytes: number, budgetBytes: number, turnsLeft: number) =>
+  `\n[read budget: ${Math.floor(Math.max(0, leftBytes) / 1024)} of ${Math.floor(budgetBytes / 1024)} KiB left; ${turnsLeft} of ${MAX_TURNS} turns left]`;
+
+/** The leading `<think>…</think>` block some servers put before a reply's text. */
+const stripThink = (text: string) => text.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, "");
+
+/** The reply's text to send back in the final request: a non-empty `content` after the <think> strip, within the cap; never another field. */
+function replyText(message: Record<string, unknown>): string | undefined {
+  if (typeof message.content !== "string") return undefined;
+  const text = stripThink(message.content);
+  if (text.trim() === "" || bytesOf(text) - 2 > LAST_TEXT_MAX_BYTES) return undefined;
+  return text;
+}
+
 const BUDGET_NOTE = "\n[read budget used up: exploration ends; the final answer is requested next]";
 const TURNS_NOTE = "\n[turn limit reached: exploration ends; the final answer is requested next]";
 const EXTRA_CALL = "error: at most 4 tool calls per reply; this call was not run";
@@ -454,6 +478,11 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   const finalLimit = local.context - finalReserve(local.context);
   let refused = 0;
   let lastTokens: number | undefined;
+  // The longest budget line this job can write; each tool message reserves this much for its own.
+  const lineMax = bytesOf(budgetLine(plan.budget, plan.budget, MAX_TURNS)) - 2;
+  // The last exploration reply's text, sent back only in the final request: `index` is its assistant
+  // message (a reply with tool calls), or undefined for a reply without tool calls (a new message).
+  let lastText: { text: string; index: number | undefined } | undefined;
 
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     where.turn = turn;
@@ -483,15 +512,20 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
         ...(reply.promptTokens !== undefined ? { promptTokens: reply.promptTokens } : {}),
         elapsedMs: now() - started,
       });
+    // Only `content`, never `reasoning_content` or another field; kept only if this reply turns out to be the last.
+    const text = replyText(reply.message);
     if (calls.length === 0) {
       progress(0, 0);
-      break; // ready to answer; this reply's text is not kept
+      lastText = text === undefined ? undefined : { text, index: undefined };
+      break; // ready to answer
     }
     const refusedBefore = refused;
 
-    // The assistant message carries only the tool calls: the reply's text and reasoning are not sent back.
+    // In exploration requests the assistant message carries only the tool calls: the reply's text and
+    // reasoning are not sent back (the last reply's text goes only into the final request, below).
     const echoed = calls.slice(0, MAX_CALLS_ECHOED).map((call, i) => echoCall(call, turn, i));
     messages.push({ role: "assistant", tool_calls: echoed.map((e) => e.echo) });
+    const assistantIndex = messages.length - 1;
     let budgetUsed = false;
     const toolMessages: Message[] = [];
     for (const [i, entry] of echoed.entries()) {
@@ -511,9 +545,10 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
       }
       // Cut to the bytes left of the read budget; the cut is not a refusal.
       const message: Message = { role: "tool", tool_call_id: (entry.echo as { id: string }).id, content: "" };
-      // The framing of this reply's later tool messages is reserved too, so they still fit after the cut.
+      // The framing of this reply's later tool messages is reserved too, so they still fit after the cut,
+      // and so is the budget line of every tool message of this reply (appended below, at most lineMax each).
       const later = echoed.slice(i + 1).reduce((sum, e) => sum + bytesOf({ role: "tool", tool_call_id: (e.echo as { id: string }).id, content: "" }) + 1, 0);
-      const left = plan.budget - explored() - bytesOf([...toolMessages, message]) + 2 - 1 - later;
+      const left = plan.budget - explored() - bytesOf([...toolMessages, message]) + 2 - 1 - later - echoed.length * lineMax;
       if (budgetUsed) content = "";
       else if (bytesOf(content) - 2 > left) {
         budgetUsed = true;
@@ -524,23 +559,39 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     }
     if (!budgetUsed && turn === MAX_TURNS && toolMessages.length > 0) {
       const last = toolMessages[toolMessages.length - 1]!;
-      const room = plan.budget - explored() - bytesOf(toolMessages) + 2 - 1;
+      const room = plan.budget - explored() - bytesOf(toolMessages) + 2 - 1 - toolMessages.length * lineMax;
       if (bytesOf(TURNS_NOTE) - 2 <= room) last.content = `${last.content as string}${TURNS_NOTE}`;
     }
-    messages.push(...toolMessages);
+    // Every tool result ends with what is left. Its numbers are taken with its own line counted at its
+    // longest, so it never states more than is left; the notes above stay before it.
+    for (const message of toolMessages) {
+      messages.push(message);
+      message.content = `${message.content as string}${budgetLine(plan.budget - explored() - lineMax, plan.budget, MAX_TURNS - turn)}`;
+    }
     if (explored() > plan.budget) {
       // Even cut to nothing, this turn does not fit the read budget: it is dropped whole, so `E ≤ B`
       // holds after every turn and the final request passes check 3 (spec, *Read budget, derived*).
       messages.splice(messages.length - toolMessages.length - 1);
+      lastText = undefined; // its assistant message is gone, so its text is not sent either
       progress(calls.length, refused - refusedBefore);
       break;
     }
+    lastText = text === undefined ? undefined : { text, index: assistantIndex };
     progress(calls.length, refused - refusedBefore);
     if (budgetUsed || explored() >= plan.budget) break;
   }
 
-  // The final turn: the whole conversation, the final user message with the schema, no tools.
-  const finalMessages = [...messages, plan.final];
+  // The final turn: the whole conversation, the final user message with the schema, no tools. The last
+  // exploration reply's text goes back as that reply's assistant message content, only when the
+  // request still fits with it; otherwise the request is sent without it, as before.
+  let finalMessages = [...messages, plan.final];
+  if (lastText !== undefined) {
+    const withText = [...messages];
+    if (lastText.index === undefined) withText.push({ role: "assistant", content: lastText.text });
+    else withText[lastText.index] = { role: "assistant", content: lastText.text, tool_calls: messages[lastText.index]!.tool_calls };
+    withText.push(plan.final);
+    if (Math.ceil(bytesOf(withText) / BYTES_PER_TOKEN) <= finalLimit) finalMessages = withText;
+  }
   const estimate = Math.ceil(bytesOf(finalMessages) / BYTES_PER_TOKEN);
   if (estimate > finalLimit) return fail({ kind: "context-exhausted", cause: "estimate", tokens: estimate, context: local.context });
   if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
@@ -569,7 +620,7 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   // leading <think> block is stripped, and the server put a non-empty `reasoning_content` beside it,
   // that field is read instead, with exactly the same steps. A non-empty `content` is always the answer,
   // even when it is not JSON; the two fields are never merged.
-  const strip = (text: string) => text.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, "");
+  const strip = stripThink;
   const content = reply.message.content;
   const reasoning = reply.message.reasoning_content;
   let answer: string;

@@ -1,12 +1,15 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CANDIDATES_SCHEMA, LINKS_SCHEMA } from "../dist/candidates.js";
 import { createClient, parseEndpoint, readApiKey } from "../dist/local-http.js";
 import {
+  BUDGET_CAP,
+  budgetLine,
   BYTES_PER_TOKEN,
   describeLocalFailure,
+  LAST_TEXT_MAX_BYTES,
   describeProgress,
   formatElapsed,
   finalReserve,
@@ -71,11 +74,15 @@ const failureOf = (r: Awaited<ReturnType<typeof run>>) => {
   return (r.result as { failure: LocalFailure }).failure;
 };
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
+/** The budget line invariantly appends to every tool result, numbers only. */
+const LINE = /\n\[read budget: (\d+) of (\d+) KiB left; (\d+) of 24 turns left\]$/;
+/** A tool result without its budget line. */
+const unlined = (content: string) => content.replace(LINE, "");
 /** check 3's estimate of a recorded request: its messages and tools ÷ 2.5. */
 const estimate = (request: Recorded) => (bytes(request.body.messages) + (request.body.tools ? bytes(request.body.tools) : 0)) / BYTES_PER_TOKEN;
 
 describe("local runner: the loop", () => {
-  it("[INV-13] runs read-only tools for the model, sends back only the tool calls, then asks for the final answer without tools and with the schema", async () => {
+  it("[INV-13] runs read-only tools for the model, sends back only the tool calls during exploration, then asks for the final answer without tools and with the schema", async () => {
     const server = await fake((request, i) =>
       isFinal(request) ? finalAnswer() : i === 0 ? toolCalls([{ name: "read_file", args: { path: "README.md" } }, { name: "list_files", args: {} }], { content: "thinking aloud", reasoning: "SECRET-reasoning" }) : text("ready"),
     );
@@ -100,14 +107,18 @@ describe("local runner: the loop", () => {
     expect(JSON.stringify(second!.body)).not.toMatch(/thinking aloud|SECRET-reasoning/);
     const tool = second!.body.messages[3];
     expect(tool).toMatchObject({ role: "tool", tool_call_id: assistant.tool_calls[0].id });
-    expect(tool.content).toBe("1: # demo\n2: Refunds never exceed the charge.");
+    expect(unlined(tool.content)).toBe("1: # demo\n2: Refunds never exceed the charge.");
+    expect(tool.content).toMatch(LINE);
     // The final request: no tools, response_format with CANDIDATES_SCHEMA byte for byte, the schema also as text.
     expect(final!.body.tools).toBeUndefined();
     expect(final!.body.tool_choice).toBeUndefined();
     expect(JSON.stringify(final!.body.response_format)).toBe(JSON.stringify({ type: "json_schema", json_schema: { name: "candidates", strict: true, schema: CANDIDATES_SCHEMA } }));
     expect(final!.body.messages.at(-1)).toEqual({ role: "user", content: `${system.finalPrefix}\n${JSON.stringify(CANDIDATES_SCHEMA)}` });
-    expect(final!.body.messages.at(-2).content).not.toBe("ready"); // the no-tool reply's text is not kept
-    expect(final!.body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user", "assistant", "tool", "tool", "user"]);
+    // local-system-v2: the last exploration reply's text (here the reply without tool calls) is sent back in the final request only.
+    expect(final!.body.messages.at(-2)).toEqual({ role: "assistant", content: "ready" });
+    expect(final!.body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user", "assistant", "tool", "tool", "assistant", "user"]);
+    expect(Object.keys(final!.body.messages[2]).sort()).toEqual(["role", "tool_calls"]); // an earlier reply: tool calls only
+    expect(JSON.stringify(final!.body)).not.toMatch(/thinking aloud|SECRET-reasoning/);
     for (const request of server.requests) {
       expect(request.body).not.toHaveProperty("max_tokens");
       expect(request.body).not.toHaveProperty("max_completion_tokens");
@@ -143,12 +154,12 @@ describe("local runner: the loop", () => {
     const r = await run(server);
     expect(r.result).toMatchObject({ ok: true, warnings: ["refused-tool-calls: job 1: the model made 3 refused tool call(s); each got an error result and the run continued"] });
     const second = server.requests[1]!.body.messages;
-    const results = second.filter((m: { role: string }) => m.role === "tool").map((m: { content: string }) => m.content);
+    const results = second.filter((m: { role: string }) => m.role === "tool").map((m: { content: string }) => unlined(m.content));
     expect(results.slice(4)).toEqual(["error: at most 4 tool calls per reply; this call was not run", "error: at most 4 tool calls per reply; this call was not run"]);
     const third = server.requests[2]!.body.messages;
     const echoed = third.filter((m: { role: string }) => m.role === "assistant").at(-1).tool_calls;
     expect(echoed[1].function.arguments).toBe("{}"); // the oversized arguments are not sent back
-    expect(third.filter((m: { role: string }) => m.role === "tool").slice(-3).map((m: { content: string }) => m.content)).toEqual([
+    expect(third.filter((m: { role: string }) => m.role === "tool").slice(-3).map((m: { content: string }) => unlined(m.content))).toEqual([
       "error: refused (invalid arguments)",
       "error: refused (invalid arguments)",
       "error: refused (unknown tool)",
@@ -671,8 +682,8 @@ describe("local runner: options and messages", () => {
     ];
     for (const line of texts) expect(line).not.toMatch(products);
     expect(Buffer.byteLength(system.system)).toBeLessThanOrEqual(SYSTEM_MAX_BYTES);
-    expect(system.version).toMatch(/^local-system-v1\+[0-9a-f]{12}$/);
-    expect(readFileSync(new URL("../prompts/local-system-v1.md", import.meta.url), "utf8")).toContain("<!-- final-turn -->");
+    expect(system.version).toMatch(/^local-system-v2\+[0-9a-f]{12}$/);
+    expect(readFileSync(new URL("../prompts/local-system-v2.md", import.meta.url), "utf8")).toContain("<!-- final-turn -->");
   });
 });
 
@@ -845,5 +856,224 @@ describe("local runner: --final-answer", () => {
     for (const unchanged of ["```json\n{}", "x\n```\n{}\n```", "```\n{}\n```\ny", "```json\n```x\n```", "{}", "```", "```json```"]) {
       expect(unwrapFence(unchanged)).toBe(unchanged);
     }
+  });
+});
+
+describe("local runner: hand-over to the final answer (local-system-v2)", () => {
+  type Msg = { role: string; content?: string; tool_calls?: unknown[] };
+  const roles = (messages: Msg[]) => messages.map((m) => m.role);
+  const SCHEMA_TEXT = JSON.stringify(CANDIDATES_SCHEMA);
+
+  it("[INV-32] the budget line is numbers only, rounds KiB down and never shows less than 0", () => {
+    expect(budgetLine(18 * 1024 + 1_000, 51 * 1024 + 900, 9)).toBe("\n[read budget: 18 of 51 KiB left; 9 of 24 turns left]");
+    expect(budgetLine(-5, 50_856, 0)).toBe("\n[read budget: 0 of 49 KiB left; 0 of 24 turns left]");
+    // The longest line any job can write: at most 62 bytes as sent, so 8 per reply stay under 512 bytes.
+    expect(bytes(budgetLine(BUDGET_CAP, BUDGET_CAP, MAX_TURNS)) - 2).toBeLessThanOrEqual(62);
+  });
+
+  it("[INV-32] every tool result of every turn ends with the budget line, with the bytes and turns left after it, counted at its longest", async () => {
+    const server = await fake((request, i) => {
+      if (isFinal(request)) return finalAnswer();
+      if (i === 0) return toolCalls([0, 1, 2, 3, 4, 5].map(() => ({ name: "list_files", args: {} })));
+      if (i === 1) return toolCalls([{ name: "read_file", args: { path: "big0.txt" } }, { name: "read_file", args: { path: ".git/config" } }]);
+      if (i === 2) return toolCalls([{ name: "read_file", args: { path: "big1.txt", max_lines: 50 } }, { name: "search", args: { query: "Refunds" } }]);
+      return text("ready");
+    });
+    const r = await run(server);
+    expect(r.result.ok).toBe(true);
+    const budget = r.notices[0]!.budgetBytes;
+    const lineMax = bytes(budgetLine(budget, budget, MAX_TURNS)) - 2;
+    const final = server.requests.at(-1)!.body.messages as Msg[];
+    const base = bytes(final.slice(0, 2));
+    let turn = 0;
+    let checked = 0;
+    for (const [index, message] of final.entries()) {
+      if (message.role === "assistant" && message.tool_calls) turn += 1;
+      if (message.role !== "tool") continue;
+      const match = LINE.exec(message.content!);
+      expect(match, message.content!.slice(-120)).not.toBeNull();
+      // E with this result (without its line) and every earlier one, plus this line at its longest.
+      const before = [...final.slice(0, index), { ...message, content: unlined(message.content!) }];
+      const left = Math.max(0, budget - (bytes(before) - base) - lineMax);
+      expect(Number(match![1])).toBe(Math.floor(left / 1024));
+      expect(Number(match![2])).toBe(Math.floor(budget / 1024));
+      expect(Number(match![3])).toBe(MAX_TURNS - turn);
+      checked += 1;
+    }
+    // 6 results (2 of them "at most 4" errors), a read and a refused read, a read and a search.
+    expect(checked).toBe(10);
+    // The lines are part of what was explored, and E stays within B.
+    expect(bytes(final.slice(0, -2)) - base).toBeLessThanOrEqual(budget);
+    // An exploration request carries the lines of the turns before it, unchanged.
+    const second = server.requests[1]!.body.messages as Msg[];
+    expect(second.filter((m) => m.role === "tool").map((m) => m.content)).toEqual(final.filter((m) => m.role === "tool").slice(0, 6).map((m) => m.content));
+  });
+
+  it("[INV-32] the budget line comes after the read-budget note and the turn-limit note, which stay as they were", async () => {
+    const cap = await fake((request) => (isFinal(request) ? finalAnswer() : toolCalls([{ name: "search", args: { query: "zz-nothing" } }])));
+    await run(cap);
+    const last = cap.requests.at(-1)!.body.messages.at(-2) as Msg;
+    expect(last.content).toMatch(/\n\[turn limit reached: exploration ends; the final answer is requested next\]\n\[read budget: \d+ of \d+ KiB left; 0 of 24 turns left\]$/);
+    const used = await fake((request, i) => (isFinal(request) ? finalAnswer() : toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt`, start_line: 1 + i * 10 } })))));
+    await run(used, { context: "16384" });
+    const tools = (used.requests.at(-1)!.body.messages as Msg[]).filter((m) => m.role === "tool");
+    expect(tools.some((m) => /\n\[read budget used up: exploration ends; the final answer is requested next\]\n\[read budget: 0 of \d+ KiB left; \d+ of 24 turns left\]$/.test(m.content!))).toBe(true);
+    for (const m of tools) expect(m.content).toMatch(LINE);
+  });
+
+  for (const context of [16_384, 32_768, 131_072]) {
+    it(`[INV-32] with the budget lines and the last reply's text, a job that uses its whole read budget stays within the limits (--context ${context})`, async () => {
+      const notes = "N".repeat(LAST_TEXT_MAX_BYTES);
+      const server = await fake((request, i) =>
+        isFinal(request) ? finalAnswer() : toolCalls([0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ name: "read_file", args: { path: `big${(n + i) % 6}.txt`, start_line: 1 + i * 10 } })), { content: notes }),
+      );
+      const r = await run(server, { context: String(context) });
+      expect(r.result.ok, JSON.stringify(r.result)).toBe(true);
+      const final = server.requests.at(-1)!;
+      expect(isFinal(final)).toBe(true);
+      expect(estimate(final)).toBeLessThanOrEqual(context - finalReserve(context));
+      for (const request of server.requests.slice(0, -1)) expect(estimate(request)).toBeLessThanOrEqual(context - R_EXPLORE);
+      // The text of the reply that used up the budget is in the final request: it fits by construction.
+      const assistants = (final.body.messages as Msg[]).filter((m) => m.role === "assistant");
+      expect(assistants.at(-1)!.content).toBe(notes);
+      for (const m of (final.body.messages as Msg[]).filter((m) => m.role === "tool")) expect(m.content).toMatch(LINE);
+    });
+  }
+
+  it("[INV-32] the last reply's text without tool calls is sent back only in the final request, as its own assistant message; earlier replies stay tool calls only; reasoning never", async () => {
+    for (const mode of ["schema", "plain"]) {
+      const server = await fake((request, i) =>
+        isFinal(request)
+          ? finalAnswer()
+          : i < 2
+            ? toolCalls([{ name: "read_file", args: { path: "README.md" } }], { content: `EARLIER-TEXT-${i}`, reasoning: "SECRET-reasoning" })
+            : text("<think>SECRET-think</think>\nNOTES: refunds are capped.", { reasoning: "SECRET-reasoning" }),
+      );
+      const r = await run(server, { finalAnswer: mode });
+      expect(r.result.ok).toBe(true);
+      expect(server.requests).toHaveLength(4);
+      for (const request of server.requests.slice(0, -1)) expect(JSON.stringify(request.body)).not.toMatch(/EARLIER-TEXT|NOTES|SECRET/);
+      const final = server.requests.at(-1)!.body.messages as Msg[];
+      expect(roles(final)).toEqual(["system", "user", "assistant", "tool", "assistant", "tool", "assistant", "user"]);
+      expect(final.at(-2)).toEqual({ role: "assistant", content: "NOTES: refunds are capped." });
+      for (const m of final.slice(0, -2).filter((m) => m.role === "assistant")) expect(Object.keys(m).sort()).toEqual(["role", "tool_calls"]);
+      expect(JSON.stringify(final)).not.toMatch(/EARLIER-TEXT|SECRET/);
+      expect(final.at(-1)).toEqual({ role: "user", content: `${system.finalPrefix}\n${SCHEMA_TEXT}` });
+    }
+  });
+
+  it("[INV-32] when exploration ends at the turn cap, the last reply's text becomes that reply's assistant content in the final request only", async () => {
+    const server = await fake((request, i) => (isFinal(request) ? finalAnswer() : toolCalls([{ name: "search", args: { query: "zz-nothing" } }], { content: `notes ${i}`, reasoning: "SECRET-reasoning" })));
+    const r = await run(server);
+    expect(r.result.ok).toBe(true);
+    for (const request of server.requests.slice(0, -1)) {
+      for (const m of (request.body.messages as Msg[]).filter((m) => m.role === "assistant")) expect(Object.keys(m).sort()).toEqual(["role", "tool_calls"]);
+    }
+    const final = server.requests.at(-1)!.body.messages as Msg[];
+    const assistants = final.filter((m) => m.role === "assistant");
+    expect(assistants).toHaveLength(MAX_TURNS);
+    expect(Object.keys(assistants.at(-1)!)).toEqual(["role", "content", "tool_calls"]);
+    expect(assistants.at(-1)!.content).toBe(`notes ${MAX_TURNS - 1}`);
+    expect(assistants.at(-1)!.tool_calls).toHaveLength(1);
+    for (const m of assistants.slice(0, -1)) expect(Object.keys(m).sort()).toEqual(["role", "tool_calls"]);
+    expect(roles(final).slice(-3)).toEqual(["assistant", "tool", "user"]);
+    expect(JSON.stringify(final)).not.toMatch(/SECRET|notes (?!23")/);
+  });
+
+  it("[INV-32] an empty, whitespace-only, <think>-only, missing or non-text content, or text only in reasoning_content, is not sent back: the final request is as before", async () => {
+    const contents: Array<{ content?: unknown; reasoning?: string }> = [
+      { content: "" },
+      { content: "  \n\t " },
+      { content: "<think>SECRET-think</think>\n  " },
+      {},
+      { content: null },
+      { content: 42 },
+      { content: ["SECRET-array"] },
+      { content: "", reasoning: "SECRET-reasoning notes" },
+    ];
+    const finals: string[] = [];
+    for (const message of contents) {
+      const server = await fake((request, i) =>
+        isFinal(request)
+          ? finalAnswer()
+          : i === 0
+            ? toolCalls([{ name: "read_file", args: { path: "README.md" } }])
+            : { json: { choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", ...(message.content !== undefined ? { content: message.content } : {}), ...(message.reasoning ? { reasoning_content: message.reasoning } : {}) } }] } },
+      );
+      const r = await run(server);
+      expect(r.result.ok, JSON.stringify(message)).toBe(true);
+      const final = server.requests.at(-1)!.body.messages as Msg[];
+      expect(roles(final), JSON.stringify(message)).toEqual(["system", "user", "assistant", "tool", "user"]);
+      expect(JSON.stringify(final)).not.toMatch(/SECRET/);
+      finals.push(JSON.stringify(final).replace(/call_\d+/g, "call"));
+    }
+    expect(new Set(finals).size).toBe(1);
+  });
+
+  it("[INV-32] a last reply's text over the cap is dropped whole, never cut; at the cap it is sent", async () => {
+    expect(LAST_TEXT_MAX_BYTES).toBe(4_096);
+    const cases: Array<[string, boolean]> = [
+      ["a".repeat(4_096), true],
+      ["a".repeat(4_097), false],
+      ["é".repeat(2_048), true], // 4,096 bytes of UTF-8
+      ["é".repeat(2_049), false],
+      ['"'.repeat(2_048), true], // 4,096 bytes as sent (JSON-escaped)
+      ['"'.repeat(2_049), false],
+    ];
+    for (const [notes, sent] of cases) {
+      const server = await fake((request) => (isFinal(request) ? finalAnswer() : text(notes)));
+      expect((await run(server)).result.ok).toBe(true);
+      const final = server.requests.at(-1)!.body.messages as Msg[];
+      if (sent) expect(final.at(-2)).toEqual({ role: "assistant", content: notes });
+      else expect(roles(final)).toEqual(["system", "user", "user"]);
+      expect(server.requests.some((r) => !isFinal(r) && JSON.stringify(r.body).includes(notes.slice(0, 50)))).toBe(false);
+    }
+  });
+
+  it("[INV-32] a last reply's text that would push the final request over its limit is dropped, and the request is sent without it", async () => {
+    // A read budget larger than the arithmetic allows (unit seam), so the room A leaves is used up and
+    // only the final request without the text fits: F + B' ≤ 2.5 × (16384 − 8192) < F + B' + text.
+    const planned = planJob({ prompt: PROMPT }, "candidates", system, 16_384);
+    if (!planned.ok) throw new Error("plan");
+    const limitBytes = 2.5 * (16_384 - finalReserve(16_384));
+    const override = limitBytes - planned.plan.fixedBytes - 100;
+    const notes = "M".repeat(3_000);
+    const script = (request: Recorded, i: number) =>
+      isFinal(request) ? finalAnswer() : toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt`, start_line: 1 + i * 50 } })), { content: notes });
+    const tight = await fake(script);
+    const r = await run(tight, { context: "16384", deps: { budgetOverride: override } });
+    expect(r.result.ok, JSON.stringify(r.result)).toBe(true);
+    const final = tight.requests.at(-1)!;
+    expect(isFinal(final)).toBe(true);
+    expect(estimate(final)).toBeLessThanOrEqual(16_384 - finalReserve(16_384));
+    expect(JSON.stringify(final.body)).not.toContain(notes);
+    for (const m of (final.body.messages as Msg[]).filter((m) => m.role === "assistant")) expect(Object.keys(m).sort()).toEqual(["role", "tool_calls"]);
+    // With the derived budget the same job keeps the text.
+    const derived = await fake(script);
+    expect((await run(derived, { context: "16384" })).result.ok).toBe(true);
+    expect((derived.requests.at(-1)!.body.messages as Msg[]).filter((m) => m.role === "assistant").at(-1)!.content).toBe(notes);
+  });
+
+  it("[INV-32] when the turn that used up the budget is dropped whole, its text is not sent either", async () => {
+    // A budget smaller than one turn's framing (unit seam): the first turn is dropped, and with it its text.
+    const server = await fake((request) => (isFinal(request) ? finalAnswer() : toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt` } })), { content: "DROPPED-notes" })));
+    const r = await run(server, { deps: { budgetOverride: 300 } });
+    expect(r.result.ok).toBe(true);
+    const final = server.requests.at(-1)!.body.messages as Msg[];
+    expect(roles(final)).toEqual(["system", "user", "user"]);
+    expect(JSON.stringify(final)).not.toContain("DROPPED-notes");
+  });
+
+  it("[INV-32] the final message and the system message are the local-system-v2 texts; promptVersion names v2; v1 is no longer shipped", () => {
+    expect(system.version).toMatch(/^local-system-v2\+[0-9a-f]{12}$/);
+    expect(existsSync(new URL("../prompts/local-system-v1.md", import.meta.url))).toBe(false);
+    for (const sentence of [
+      "Reading is limited: you have a read budget in KiB and a turn limit.",
+      "Every tool result ends with one line that says how much of both is left, for example: [read budget: 18 of 51 KiB left; 9 of 24 turns left].",
+      "Then one final request follows. In it, tools are NOT available",
+    ]) expect(system.system).toContain(sentence);
+    expect(system.finalPrefix).toBe(
+      "Exploration is over. No tool is available any more: do not call a tool, do not mention a tool, and do not ask for more files. Answer only from what you have already read in this conversation. Cite as evidence only lines you have seen in a tool result. If you could not confirm something, leave it out.\n\nReturn the final answer now, as one JSON value that matches this JSON Schema:",
+    );
   });
 });
