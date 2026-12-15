@@ -2,7 +2,7 @@
 
 ## Status
 
-**Early (0.0.x).** The current CLI version is 0.0.14. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
+**Early (0.0.x).** The current CLI version is 0.0.15. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
 
 The idea comes from contracts in [Truss](https://github.com/finiteloop/truss): people read short, precise promises and machines check that the code keeps them. invariantly brings that way of working to existing Python and TypeScript projects, using ordinary tests.
 
@@ -30,7 +30,7 @@ A consistency check that a runner report belongs to the commit and CI run being 
 - [`check --report`](commands.md#report-provenance-advisory) compares each report with that manifest. By default a mismatch is only a warning and the report still counts.
 - [`check --report … --require-provenance`](commands.md#require-provenance---require-provenance) refuses every report that does not match and exits `2`.
 - The GitHub Action's [`require-provenance`](github-action.md#require-report-provenance) input does the same in CI.
-- On `main`, not in a release yet: [`check --report … --require-execution`](commands.md#require-execution---require-execution) exits `1` for every linked rule none of whose tests a supplied report shows as executed (no report of its test family was passed, or no entry can be matched to its tests). It is a rule-level check: it does not tell whether every test job sent its report. The matching Action input is planned for after the CLI release.
+- Since 0.0.15, [`check --report … --require-execution`](commands.md#require-execution---require-execution) exits `1` for every linked rule none of whose tests a supplied report shows as executed (no report of its test family was passed, or no entry can be matched to its tests). It is a rule-level check: it does not tell whether every test job sent its report. The matching Action input is planned.
 
 Still planned, not shipped:
 

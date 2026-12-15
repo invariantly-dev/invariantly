@@ -81,7 +81,7 @@ The human output ends with a summary line such as `Executed: 40 of 45 linked rul
 - **Exit `1`** means the static check failed or a linked rule lacks execution, and, with `--require-execution`, that a linked rule has no execution evidence in the supplied reports (see [Require execution](#require-execution---require-execution)).
 - **Exit `2`** covers usage or file errors, including `--require-execution` without `--report`, any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file, and, with `--require-provenance`, any report whose provenance is not `match` (see [Require provenance](#require-provenance---require-provenance)). File errors do not print a JSON document.
 
-`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, since 0.0.13, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`), since 0.0.13 a top-level `provenance`, and, in the next release, `notCovered[]` (`id`, `path`, `reasons`) and `executionRequired`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
+`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, since 0.0.13, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`), since 0.0.13 a top-level `provenance`, and, since 0.0.15, `notCovered[]` (`id`, `path`, `reasons`) and `executionRequired`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
 
 ### Report provenance (advisory)
 
@@ -159,7 +159,7 @@ A passing provenance check covers only the reports you pass to `check`: a test j
 
 ### Require execution: `--require-execution`
 
-> **In the next release (unreleased).** Earlier versions reject `--require-execution` as an unknown option (exit `2`).
+> **Since 0.0.15.** Earlier versions reject `--require-execution` as an unknown option (exit `2`).
 
 ```bash
 npx @invariantly/cli check --report vitest.json --report pytest.xml --require-provenance --require-execution
