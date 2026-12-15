@@ -6,6 +6,8 @@
 # PR of .ai/specs/2026-12-15-local-runner.md, which also adds INV-30 to INV-32; a maintainer approves them there.
 # INV-08 was reworded for `check --report --require-execution` in the phase-1 implementation PR of
 # .ai/specs/2026-12-15-check-report-require-execution.md (owner decision D37); a maintainer approves it there.
+# INV-32 was reworded for the final answer read from `reasoning_content` when `content` is empty
+# (owner decision of 2026-12-15, .ai/specs/2026-12-15-local-runner.md); a maintainer approves it in that PR.
 version: 0
 rules:
   - id: INV-01
@@ -269,8 +271,8 @@ rules:
     check: integration
     components: [packages/cli/src/local-tools.ts, packages/cli/src/local-runner.ts]
   - id: INV-32
-    statement: "The local runner stops a job at its timeout, ends exploration at its turn cap and read budget, and exits `2` without using any output when the server refuses a request for its length, an exploration reply ends because no room was left, or a request's estimated or reported size exceeds `--context`; a final answer cut off by the limit exits `1`; it never uses a truncated or repaired answer."
-    source: ".ai/specs/2026-12-15-local-runner.md (Limits and the context window, Q2)"
+    statement: "The local runner stops a job at its timeout, ends exploration at its turn cap and read budget, and exits `2` without using any output when the server refuses a request for its length, an exploration reply ends because no room was left, or a request's estimated or reported size exceeds `--context`; a final answer cut off by the limit exits `1`; it reads the final answer from the reply's `content`, and from `reasoning_content` only when `content` is missing or empty after a leading `<think>` block, with the same parsing and schema check, never merging the two fields; it never uses a truncated or repaired answer."
+    source: ".ai/specs/2026-12-15-local-runner.md (Limits and the context window, Q2; The agent loop, step 6, amended 2026-12-15)"
     rationale: "Small local models have small windows and some servers drop content silently; a run that quietly lost part of the conversation, or an answer that was cut and repaired, would look like a result while being one."
     status: approved
     check: integration

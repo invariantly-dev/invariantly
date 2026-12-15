@@ -307,6 +307,87 @@ describe("local runner: final answer and context", () => {
     expect(JSON.stringify(r)).not.toMatch(/SECRET/);
   });
 
+  /** A final reply whose message has exactly these fields (no `content` key when it is undefined). */
+  const finalReply = (message: { content?: unknown; reasoning?: string }) => ({
+    json: {
+      choices: [
+        {
+          index: 0,
+          finish_reason: "stop",
+          message: {
+            role: "assistant",
+            ...(message.content !== undefined ? { content: message.content } : {}),
+            ...(message.reasoning !== undefined ? { reasoning_content: message.reasoning } : {}),
+          },
+        },
+      ],
+    },
+  });
+  async function finalWith(message: { content?: unknown; reasoning?: string }) {
+    const events: LocalProgress[] = [];
+    const server = await fake((request) => (isFinal(request) ? finalReply(message) : text("done")));
+    const r = await run(server, { deps: { onProgress: (event) => events.push(event) } });
+    return { ...r, fallback: events.filter((e) => e.phase === "final-from-reasoning").length };
+  }
+  const ANSWER = JSON.stringify({ candidates: [CANDIDATE] });
+
+  it("[INV-32] an empty, whitespace-only, missing or non-text content: the final answer is read from reasoning_content, with the same result as from content", async () => {
+    const reference = await finalWith({ content: ANSWER });
+    expect(reference.result).toEqual({ ok: true, candidates: [CANDIDATE], warnings: [] });
+    expect(reference.fallback).toBe(0);
+    for (const content of ["", "  \n\t ", undefined, null, "<think>SECRET-thinking</think>\n"]) {
+      const r = await finalWith({ content, reasoning: ANSWER });
+      expect(r.result, String(content)).toEqual(reference.result);
+      expect(r.fallback).toBe(1);
+    }
+    // The links output takes the same path.
+    const links = { links: [{ id: "INV-01", test: "test/a.test.ts::[INV-01] t", reason: "r" }] };
+    const server = await fake((request) => (isFinal(request) ? finalReply({ content: "", reasoning: JSON.stringify(links) }) : text("done")));
+    const viaContent = await fake((request) => (isFinal(request) ? finalReply({ content: JSON.stringify(links) }) : text("done")));
+    const fromReasoning = (await run(server, { output: "links" })).result;
+    expect(fromReasoning).toMatchObject({ ok: true, links: links.links });
+    expect(fromReasoning).toEqual((await run(viaContent, { output: "links" })).result);
+  });
+
+  it("[INV-32] reasoning_content with a leading <think> block before the JSON is accepted, like content", async () => {
+    const r = await finalWith({ content: "", reasoning: `<think>SECRET-thinking {"candidates":[]}</think>\n${ANSWER}` });
+    expect(r.result).toEqual({ ok: true, candidates: [CANDIDATE], warnings: [] });
+    expect(r.fallback).toBe(1);
+  });
+
+  it("[INV-32] a non-empty content is the answer even when it is not JSON: reasoning_content is never read, never merged", async () => {
+    for (const content of ["Here are the rules: …", "```json\n" + ANSWER + "\n```", '{"candidates":']) {
+      const r = await finalWith({ content, reasoning: ANSWER });
+      const failure = failureOf(r);
+      expect(failure).toMatchObject({ kind: "invalid-output", detail: "not-json" });
+      expect(localExitCodeFor(failure)).toBe(1);
+      expect(r.fallback).toBe(0);
+    }
+  });
+
+  it("[INV-32] an empty content and an unusable reasoning_content fail as before: not JSON, schema, empty; the reasoning text is never in the failure", async () => {
+    const cases: Array<[{ content?: unknown; reasoning?: string }, Partial<LocalFailure>, number]> = [
+      [{ content: "", reasoning: "SECRET-reasoning, not JSON" }, { kind: "invalid-output", detail: "not-json" }, 1],
+      [{ content: "", reasoning: JSON.stringify({ candidates: [{ statement: "SECRET-reasoning" }] }) }, { kind: "invalid-output", detail: "schema" }, 1],
+      [{ content: "", reasoning: JSON.stringify({ candidates: [] }) }, { kind: "empty" }, 1],
+      [{ content: "", reasoning: "" }, { kind: "invalid-output", detail: "not-json" }, 0],
+      [{ content: "" }, { kind: "invalid-output", detail: "not-json" }, 0],
+      [{}, { kind: "invalid-output", detail: "not-json" }, 0],
+    ];
+    for (const [message, expected, fallback] of cases) {
+      const r = await finalWith(message);
+      const failure = failureOf(r);
+      expect(failure, JSON.stringify(message)).toMatchObject(expected);
+      expect(localExitCodeFor(failure)).toBe(1);
+      expect(r.fallback).toBe(fallback);
+      expect(JSON.stringify(r.result) + describeLocalFailure(failure).join("\n")).not.toMatch(/SECRET/);
+    }
+  });
+
+  it("[INV-32] the fallback progress line is fixed text, with no model text", () => {
+    expect(describeProgress({ phase: "final-from-reasoning" })).toBe("  final answer read from the reasoning field (content was empty)");
+  });
+
   it("[INV-16] a final answer that is not JSON, violates the schema, or is empty: exit 1, nothing used", async () => {
     const cases: Array<[string, Partial<LocalFailure>]> = [
       ["Here are the rules: …", { kind: "invalid-output", detail: "not-json" }],
