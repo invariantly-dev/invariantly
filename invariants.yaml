@@ -2,7 +2,7 @@
 # Tests that guard a rule carry its id in their name, e.g. "[INV-01] ...".
 # INV-07, INV-08 and INV-09 were reworded for registry links (the optional `tests` field) in the
 # phase-1 implementation PR of .ai/specs/2026-12-12-link-tests-to-rules.md; a maintainer approves them there.
-# INV-11 to INV-16 were reworded for the `local` runner (owner decision D36) in the phase-1 implementation
+# INV-11 to INV-17 were reworded for the `local` runner (owner decision D36; INV-17 by maintainer decision on PR #152) in the phase-1 implementation
 # PR of .ai/specs/2026-12-15-local-runner.md, which also adds INV-30 to INV-32; a maintainer approves them there.
 version: 0
 rules:
@@ -135,12 +135,12 @@ rules:
     components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/local-runner.ts]
   # INV-17 and INV-18 guard analyze (issue #68, E03-S02; .ai/specs/2026-12-11-analyze.md).
   - id: INV-17
-    statement: "The `invariantly analyze` process writes nothing: it creates, changes or deletes no file, the analysed repository is unchanged after every run, and it never opens a path named in the agent's output."
-    source: "Issue #68 AC3, AC5, AC9; product brief D14, R01, R04"
+    statement: "The `invariantly analyze` process writes nothing: it creates, changes or deletes no file, the analysed repository is unchanged after every run, and it never opens a path named in the agent's final output; with `--runner local`, the only files opened at the model's request are opened by the runner's confined read-only tools (INV-31)."
+    source: "Issue #68 AC3, AC5, AC9; .ai/specs/2026-12-15-local-runner.md (maintainer decision on PR #152); product brief D14, R01, R04"
     rationale: "analyze is the preview level of propose (level 0); a preview that changed the repository, or followed an agent-supplied path, would break the trust the read-only promise is meant to give before the sandbox exists."
     status: approved
     check: integration
-    components: [packages/cli/src/analyze.ts, packages/cli/src/index.ts]
+    components: [packages/cli/src/analyze.ts, packages/cli/src/index.ts, packages/cli/src/local-tools.ts]
   - id: INV-18
     statement: "`invariantly analyze` exits 0 when at least one candidate is kept, 1 when the agent ran but its output is empty, invalid, used a refused tool or named only sources outside the repository, and 2 for a usage, repository or environment error; on failure it prints nothing to stdout, and with --json stdout is exactly the E03 report."
     source: "Issue #68 AC1, AC7; #66 owner answers of 2026-12-10"

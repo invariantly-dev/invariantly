@@ -183,6 +183,60 @@ describe("local tools: confinement", () => {
     }
   });
 
+  it("[INV-31] a handle whose inode differs from what lstat saw (a file or directory swapped for another regular one) is refused, for each tool", async () => {
+    for (const [name, args, target] of [
+      ["read_file", { path: "src/refund.ts" }, "src/refund.ts"],
+      ["search", { query: "SECRET", path: "src" }, "src"],
+      ["list_files", { path: "src" }, "src"],
+    ] as const) {
+      const t = tree();
+      // Decoys inside the tree (no link anywhere): a regular file and a directory holding a secret.
+      writeFileSync(join(t.root, "decoy.txt"), "SECRET-decoy\n");
+      mkdirSync(join(t.root, "decoy-dir"));
+      writeFileSync(join(t.root, "decoy-dir", "SECRET-name.txt"), "SECRET-decoy\n");
+      const real = realToolFs();
+      const fs: ToolFs = {
+        lstat: (path) => real.lstat(path),
+        open: (path, flags) => real.open(path === join(t.root, target) ? join(t.root, target === "src" ? "decoy-dir" : "decoy.txt") : path, flags),
+        readdir: (path) => real.readdir(path),
+      };
+      const result = await call(t.root, fs, name, args);
+      expect(result, name).toMatchObject({ refused: true, reason: "symbolic link" });
+      expect(result.text).not.toContain("SECRET");
+    }
+    // search: a file inside the searched directory swapped for another regular file is skipped, never read.
+    const t = tree();
+    writeFileSync(join(t.root, "decoy.txt"), "refund SECRET-decoy\n");
+    const real = realToolFs();
+    const fs: ToolFs = { ...real, open: (path, flags) => real.open(path === join(t.root, "src", "refund.ts") ? join(t.root, "decoy.txt") : path, flags) };
+    const search = await call(t.root, fs, "search", { query: "refund", path: "src" });
+    expect(search.text).not.toContain("SECRET");
+  });
+
+  it("[INV-31] .git reached under another name (same device and inode) is refused in a path and never visited by search or list_files", async () => {
+    // Simulates a case-folding or normalising file system, or an NTFS short name: `GITALIAS` resolves to `.git`.
+    const t = tree();
+    const real = realToolFs();
+    const alias = (path: string) => path.replace(join(t.root, "GITALIAS"), join(t.root, ".git"));
+    const fs: ToolFs = {
+      lstat: (path) => real.lstat(alias(path)),
+      open: (path, flags) => real.open(alias(path), flags),
+      readdir: async (path) => {
+        const names = await real.readdir(alias(path));
+        return path === t.root ? [...names, "GITALIAS"] : names;
+      },
+    };
+    expect(await call(t.root, fs, "read_file", { path: "GITALIAS/config" })).toMatchObject({ refused: true, reason: "under .git" });
+    expect(await call(t.root, fs, "list_files", { path: "GITALIAS" })).toMatchObject({ refused: true, reason: "under .git" });
+    expect(await call(t.root, fs, "search", { query: "SECRET", path: "GITALIAS" })).toMatchObject({ refused: true, reason: "under .git" });
+    const search = await call(t.root, fs, "search", { query: "SECRET" });
+    expect(search).toEqual({ refused: false, text: "(no matches)" });
+    const list = await call(t.root, fs, "list_files", { depth: 3 });
+    expect(list.text).not.toMatch(/GITALIAS|config/);
+    // A normal file is still read through the same seam.
+    expect((await call(t.root, fs, "read_file", { path: "README.md" })).text).toContain("1: # demo");
+  });
+
   it("[INV-31] an unknown tool or arguments that are not a JSON object are refused", async () => {
     const t = tree();
     const fs = recordingFs().fs;

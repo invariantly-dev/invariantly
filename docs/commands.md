@@ -255,7 +255,7 @@ Exit codes: `0` the Claude CLI starts, `2` usage error, `claude` missing or not 
 invariantly analyze [dir] [--json]
 ```
 
-`analyze` asks one agent, read-only, which promises the repository already makes, in its docs and in its code, and prints them as candidate rules. It writes nothing: no registry, no draft file, nothing in the repository or anywhere else (rule INV-17). The output is a draft for you to review, not a verified list: the agent can miss rules, and rules it missed must come from you.
+`analyze` asks one agent, read-only, which promises the repository already makes, in its docs and in its code, and prints them as candidate rules. It writes nothing: no registry, no draft file, nothing in the repository or anywhere else, and it never opens a path named in the agent's final output (rule INV-17); with `--runner local`, the only files opened at the model's request are opened by the runner's confined read-only tools (rule INV-31). The output is a draft for you to review, not a verified list: the agent can miss rules, and rules it missed must come from you.
 
 - **What it analyses.** The git work tree that contains `[dir]` (default: the current directory), from its root. A directory outside a git repository, a repository the built-in reader cannot read (SHA-256 or reftable), or a repository holding nothing but `.git` exits `2` without starting an agent.
 - **What is sent where.** Before the agent starts, `analyze` prints a notice to stderr naming the repository. The agent reads files in it and sends their content to the model provider through your own `claude` CLI; you are responsible for staying within your own agreement with the provider. There is no confirmation prompt.

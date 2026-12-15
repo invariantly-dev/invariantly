@@ -162,6 +162,7 @@ async function walkSegments(fs: ToolFs, root: string, segments: string[]): Promi
       stats = await fs.lstat(current);
     } catch (error) {
       const code = errno(error);
+      if (error instanceof Refused) throw error;
       if (code === "ENOENT" || code === "ENOTDIR") throw new Plain(`not found: ${segments.slice(0, i + 1).join("/")}`);
       throw new Plain(`cannot read ${segments.slice(0, i + 1).join("/")}`);
     }
@@ -459,6 +460,31 @@ export function cutBytes(text: string, bytes: number): string {
 }
 
 /**
+ * The seam, refusing (`under .git`) any entry whose device and inode are those of `<root>/.git`: on a
+ * case-folding or normalising file system, or through a short name on NTFS, `.git` can be reached
+ * under another name that the textual check does not see. Every walked segment and every entry
+ * search and list_files visit goes through `lstat`, so the check covers them all.
+ */
+async function withoutGit(fs: ToolFs, root: string): Promise<ToolFs> {
+  const gitPath = join(root, ".git");
+  let git: ToolStats | undefined;
+  try {
+    git = await fs.lstat(gitPath);
+  } catch {
+    return fs; // no .git entry: nothing to compare with
+  }
+  const { dev, ino } = git;
+  return {
+    ...fs,
+    lstat: async (path) => {
+      const stats = await fs.lstat(path);
+      if (stats.dev === dev && stats.ino === ino && path !== gitPath) throw new Refused(REFUSAL.git);
+      return stats;
+    },
+  };
+}
+
+/**
  * Runs one tool call. `name` and `rawArgs` are model output. Every refusal happens before the
  * refused file is opened and returns no file-system content.
  */
@@ -468,6 +494,7 @@ export async function runTool(root: string, name: unknown, rawArgs: unknown, fs:
   try {
     if (typeof rawArgs !== "string") throw new Refused(REFUSAL.arguments);
     const args = parseArgs(rawArgs);
+    fs = await withoutGit(fs, root);
     const text = name === "read_file" ? await readFileTool(fs, root, args) : name === "search" ? await searchTool(fs, root, args) : await listFilesTool(fs, root, args);
     return { refused: false, text };
   } catch (error) {

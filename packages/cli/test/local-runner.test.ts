@@ -8,6 +8,7 @@ import {
   BYTES_PER_TOKEN,
   describeLocalFailure,
   finalReserve,
+  readBudget,
   loadSystemPrompt,
   LOCAL_FAILURE_KINDS,
   localExitCodeFor,
@@ -342,6 +343,36 @@ describe("local runner: final answer and context", () => {
     const nf = failureOf(await run(notFound));
     expect(nf).toMatchObject({ kind: "server-error", status: 404 });
     expect(describeLocalFailure(nf).join("\n")).toMatch(/usually ends in \/v1/);
+  });
+
+  it("[INV-32] the reply reserves and the read budget, pinned with literal numbers", async () => {
+    // Literals, not finalReserve() itself: a mutant reserve must fail here.
+    expect(finalReserve(16_384)).toBe(8_192);
+    expect(finalReserve(32_768)).toBe(8_192);
+    expect(finalReserve(131_072)).toBe(32_768);
+    expect(R_EXPLORE).toBe(2_048);
+    // The candidates-v3 job at --context 32768: B = 2.5 × (32768 − 8192) − F − 5120 = 61440 − F − 5120,
+    // about 50 KiB as the spec's table states (≈ 50,856 bytes).
+    const { prompt } = await import("../dist/analyze.js").then((m) => m.loadPrompt());
+    const planned = planJob({ prompt }, "candidates", system, 32_768);
+    if (!planned.ok) throw new Error("plan");
+    expect(planned.plan.budget).toBe(61_440 - planned.plan.fixedBytes - 5_120);
+    expect(planned.plan.budget).toBeGreaterThanOrEqual(48 * 1024);
+    expect(planned.plan.budget).toBeLessThanOrEqual(52 * 1024);
+    expect(readBudget(32_768, planned.plan.fixedBytes)).toBe(planned.plan.budget);
+    expect(readBudget(1_048_576, 0)).toBe(1024 * 1024);
+  });
+
+  it("[INV-32] at --context 32768 a final request over 2.5 × (32768 − 8192) bytes of messages is never sent", async () => {
+    // A read budget the arithmetic would not allow (unit seam): the final messages land between
+    // 61,440 and 76,800 bytes, so only the 8,192-token final reserve keeps the request from being sent.
+    const server = await fake((request, i) => (isFinal(request) ? finalAnswer() : i < 30 ? toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt`, start_line: 1 + i * 50 } }))) : text("done")));
+    const failure = failureOf(await run(server, { deps: { budgetOverride: 66_000 } }));
+    expect(failure).toMatchObject({ kind: "context-exhausted", cause: "estimate", context: 32_768 });
+    expect(failure.tokens).toBeGreaterThan(24_576);
+    expect(failure.tokens).toBeLessThanOrEqual(30_720);
+    expect(server.requests.some(isFinal)).toBe(false);
+    for (const request of server.requests) expect(estimate(request)).toBeLessThanOrEqual(30_720);
   });
 
   it("[INV-32] the guard before sending: a request whose estimate exceeds --context minus its reserve is never sent", async () => {
