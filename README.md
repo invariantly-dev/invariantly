@@ -27,7 +27,7 @@ Requires [Node.js 22+](https://nodejs.org/en/download). Run commands in the proj
 | `npx @invariantly/cli doctor` | Checks that the Claude CLI starts. |
 | `npx @invariantly/cli --help` | Lists all options. |
 
-**Commands that use AI** run the `claude` CLI you installed and signed in to, read-only. They send content of your repository files to the model provider through that CLI, and they need macOS, Linux or WSL. You are responsible for staying within your own agreement with the provider. Experimental and unreleased: `analyze --runner local` connects only to a loopback endpoint you name, such as a model server you run on this machine ([details](https://github.com/invariantly-dev/invariantly/blob/main/docs/agent-runner.md#the-local-runner-experimental)). `check`, `validate` and `apply` use no AI and work on Windows too.
+**Commands that use AI** run the `claude` CLI you installed and signed in to, read-only. They send content of your repository files to the model provider through that CLI, and they need macOS, Linux or WSL. You are responsible for staying within your own agreement with the provider. Experimental, since 0.0.14: `analyze --runner local` connects only to a loopback endpoint you name, such as a model server you run on this machine ([details](https://github.com/invariantly-dev/invariantly/blob/main/docs/agent-runner.md#the-local-runner-experimental)). `check`, `validate` and `apply` use no AI and work on Windows too.
 
 ## Example without AI
 
