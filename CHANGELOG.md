@@ -4,6 +4,11 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Added
+
+- **`check --report … --require-execution`** (.ai/specs/2026-12-15-check-report-require-execution.md, phase 1; owner decision D37). With the flag, every linked rule none of whose linked tests a supplied report shows as executed (passed or failed) is a problem, and `check` exits `1`. Each is named with its reasons: `no-report-for-family` (no supplied report has a matched entry of a linked test's family, `javascript` or `python`, including a family whose only report is empty) or `unmatchable` (a linked test in a reported family that no report entry can be matched to). Human output: `✖ INV-02: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_discount_limit` and an `Execution: required; …` line after the `Executed:` summary. Every rule counts, whatever its `status`. With `--require-provenance`, a refused report still exits `2` before anything is checked. `--require-execution` without `--report` exits `2`; other commands reject it as an unknown option. INV-08 re-worded for the new exit-`1` and exit-`2` cases. A rule-level check: it does not tell whether every test job sent its report. See [docs/commands.md](docs/commands.md#require-execution---require-execution).
+- **`check --report --json` gains `notCovered[]` (`id`, `path`, `reasons`) and `executionRequired`**, with or without the flag. Additive; `schemaVersion` stays `1`; documents without `--report` are unchanged. Without `--require-execution`, exit codes and human output are unchanged.
+
 ## 0.0.14 — 2026-12-15
 
 **Experimental: `analyze --runner local` runs the analysis against a model server you run on a loopback address; `stamp` refuses to re-label a report it already stamped; the `Provenance:` line says more.** The local runner is experimental: no model has passed invariantly's measurement yet. Provenance stays a consistency check against mistakes, not a proof of origin.

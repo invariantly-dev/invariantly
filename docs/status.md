@@ -30,11 +30,12 @@ A consistency check that a runner report belongs to the commit and CI run being 
 - [`check --report`](commands.md#report-provenance-advisory) compares each report with that manifest. By default a mismatch is only a warning and the report still counts.
 - [`check --report … --require-provenance`](commands.md#require-provenance---require-provenance) refuses every report that does not match and exits `2`.
 - The GitHub Action's [`require-provenance`](github-action.md#require-report-provenance) input does the same in CI.
+- On `main`, not in a release yet: [`check --report … --require-execution`](commands.md#require-execution---require-execution) exits `1` for every linked rule none of whose tests a supplied report shows as executed (no report of its test family was passed, or no entry can be matched to its tests). It is a rule-level check: it does not tell whether every test job sent its report. The matching Action input is planned for after the CLI release.
 
 Still planned, not shipped:
 
 - **A policy for several attempts of the same job.** Today a report stamped in an earlier attempt of the same run and commit is accepted, so a report from attempt 1 and one from attempt 2 of the same job both count; the `Provenance:` line says how many matching reports came from an earlier attempt.
-- **Completeness of the report set:** a check that every test job of the run sent its report, so a missing report cannot go unnoticed.
+- **Completeness of the report set:** a check that every test job of the run sent its report (a list of required jobs, with job identifiers in the manifest), so a missing report cannot go unnoticed even when its rules ran elsewhere. `--require-execution` covers the part of this that the supplied reports can show.
 
 ### Planned: release evidence and local models
 

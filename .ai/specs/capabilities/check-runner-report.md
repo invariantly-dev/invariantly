@@ -37,15 +37,19 @@ The system SHALL, when given reports, report per rule whether at least one linke
 Source: .ai/specs/2026-12-12-check-runner-report.md
 
 ## Requirement: Exit codes of `check`
-The system SHALL exit `0` only when the registry is valid, every rule has an active linked test, every marker names a rule, every registry link names exactly one test, **and, when reports are given, no linked rule is not executed**; `1` when any fails; `2` for usage or file errors, including report errors, and, with `--require-provenance`, a report whose provenance is missing, does not match, or cannot be checked.
+The system SHALL exit `0` only when the registry is valid, every rule has an active linked test, every marker names a rule, every registry link names exactly one test, and, when reports are given, no linked rule is not executed and, with `--require-execution`, no linked rule lacks an executed test in the supplied reports; `1` when any fails; `2` for usage or file errors, including report errors, `--require-execution` without `--report`, and, with `--require-provenance`, a report whose provenance is missing, does not match, or cannot be checked.
 
 ### Scenario: No report
 - WHEN `check` runs without `--report`
 - THEN stdout, stderr and the exit code are identical to the previous release on the same tree
 
-Frozen by: `packages/cli/test/cli.test.ts` (existing `[INV-08]` cases) plus the golden-output characterization tests of phase 1, step 1; the strict column in `packages/cli/test/check-provenance.test.ts` (`[INV-08]`).
+### Scenario: Partial set, no flag
+- WHEN only some families' reports are given, without `--require-execution`
+- THEN the exit code is the same as in 0.0.14
 
-Source: .ai/specs/2026-12-12-check-runner-report.md; .ai/specs/2026-12-14-report-provenance.md
+Frozen by: `packages/cli/test/check-reports.test.ts` (new `[INV-08]` characterization case of phase 1, step 1: partial report set, exit `0`, with and without `--require-provenance`)
+
+Source: .ai/specs/2026-12-12-check-runner-report.md; .ai/specs/2026-12-14-report-provenance.md; .ai/specs/2026-12-15-check-report-require-execution.md
 
 ## Requirement: Coverage of a rule
 The system SHALL count a rule as covered when an active test is linked to it.
@@ -101,3 +105,40 @@ The system SHALL, for `invariantly stamp <report>…`, write one sidecar per rep
 - THEN exit `2` and no sidecar is written
 
 Source: .ai/specs/2026-12-14-report-provenance.md
+
+## Requirement: Required execution
+The system SHALL, with `--report` and `--require-execution`, report every rule that has an active linked test and no linked test executed (passed or failed) in the supplied reports as a not-covered problem, with its reasons (`no-report-for-family`, `unmatchable`), and exit `1`. Without the flag, such a rule does not change the exit code.
+
+### Scenario: Only some families reported (the 0.0.14 report)
+- WHEN 54 rules are linked, the supplied reports execute tests of 12 of them, the other 42 are linked only to tests of a family no supplied report covers, and `check --report … --require-execution` runs
+- THEN `check` exits `1`, names each of the 42 rules with reason `no-report-for-family`, and `--json` has `ok: false` and 42 `notCovered[]` entries
+
+### Scenario: Same set without the flag
+- WHEN the same reports are passed without `--require-execution`
+- THEN the exit code is `0`, the human output is identical to 0.0.14, and a `--json` document differs only by the added `notCovered` and `executionRequired: false`
+
+### Scenario: Provenance refusal wins
+- WHEN `--require-provenance` and `--require-execution` are both given and one report has no sidecar
+- THEN `check` exits `2` with only the refusal message, prints no `--json` document, and judges no coverage
+
+### Scenario: Empty report for a family
+- WHEN a family's only supplied report has zero entries and `--require-execution` is given
+- THEN the `report-empty` warning is given and every rule linked only to that family is not covered with reason `no-report-for-family` (exit `1`)
+
+### Scenario: Only unmatchable links
+- WHEN a rule's only active linked test has a non-literal title, a report of its family is supplied, and `--require-execution` is given
+- THEN the rule is not covered with reason `unmatchable` (exit `1`)
+
+### Scenario: Template in an unreported family
+- WHEN a rule's only active linked test is a pytest `parametrize` (or vitest `.each`) test, no report of its family is supplied, and `--require-execution` is given
+- THEN the rule is not covered with reason `no-report-for-family`, not `unmatchable` (exit `1`)
+
+### Scenario: Every rule executed
+- WHEN every linked rule has a test executed in a supplied report and `--require-execution` is given
+- THEN `check` exits `0` and `notCovered` is empty
+
+### Scenario: Flag without reports
+- WHEN `check --require-execution` runs without `--report`
+- THEN `check` exits `2` with a usage error
+
+Source: .ai/specs/2026-12-15-check-report-require-execution.md
