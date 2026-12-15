@@ -906,6 +906,36 @@ console.log(${JSON.stringify(JSON.stringify(doc))});
     });
   });
 
+  describe("a partial report set (only the vitest report of a run that also has pytest tests)", () => {
+    /** INV-01 linked to a vitest test, INV-02 to a pytest test; ran.json reports only the vitest test, stamped as run 4242 attempt 1. */
+    const partial = () => {
+      const ws = workspace();
+      writeFileSync(join(ws, "invariants.yaml"), "version: 0\nrules:\n" + ["INV-01", "INV-02"].map((id) => `  - id: ${id}\n    statement: A.\n    source: S\n    rationale: R\n`).join(""));
+      mkdirSync(join(ws, "tests"));
+      writeFileSync(join(ws, "tests", "test_b.py"), 'import pytest\n\n@pytest.mark.invariant("INV-02")\ndef test_b():\n    pass\n');
+      git(ws, "add", "-A");
+      git(ws, "commit", "-qm", "pytest");
+      const title = "[INV-01] a";
+      writeFileSync(join(ws, "ran.json"), JSON.stringify({ testResults: [{ name: join(ws, "a.test.ts"), assertionResults: [{ ancestorTitles: [], title, fullName: title, status: "passed" }] }] }));
+      const s = spawnSync(process.execPath, [join(cliDir, "dist", "index.js"), "stamp", "ran.json"], {
+        cwd: ws, encoding: "utf8", env: { ...process.env, ...gitEnv, GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" },
+      });
+      expect(s.status, s.stderr).toBe(0);
+      return ws;
+    };
+    const ci = { INV_EVENT: "push", INV_REPORTS: "ran.json", GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "4242", GITHUB_RUN_ATTEMPT: "1" };
+
+    it("[INV-10] keeps the job passing and counts the rule as not covered by a report, also with require-provenance", () => {
+      const ws = partial();
+      for (const strict of ["false", "true"]) {
+        const r = runAction(ws, { ...ci, INV_REQUIRE_PROVENANCE: strict });
+        expect(r.status, r.stdout).toBe(0);
+        expect(r.summary).toContain("## ✅ invariantly check: every rule has an active test");
+        expect(r.summary).toContain("Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report.\n");
+      }
+    }, 30_000);
+  });
+
   it("[INV-10] checks execution against a real report and fails the job for a linked rule not executed", () => {
     const ws = workspace();
     writeFileSync(join(ws, "a.test.ts"), 'it("[INV-01] a", () => {});\nit("other", () => {});\n');
