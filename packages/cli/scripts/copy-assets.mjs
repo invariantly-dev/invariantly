@@ -1,5 +1,5 @@
 // Files whose source of truth lives at the repo root; the package ships copies.
-import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 
 const root = new URL("../../../", import.meta.url);
 const pkg = new URL("../", import.meta.url);
@@ -11,6 +11,7 @@ for (const file of ["README.md", "LICENSE", "NOTICE"]) {
 }
 
 // The versioned agent prompts live in packages/cli/prompts/; `dist/` is in `files`, so they ship from there.
+rmSync(new URL("dist/prompts/", pkg), { recursive: true, force: true });
 mkdirSync(new URL("dist/prompts/", pkg), { recursive: true });
 for (const file of readdirSync(new URL("prompts/", pkg)).filter((name) => name.endsWith(".md"))) {
   copyFileSync(new URL(`prompts/${file}`, pkg), new URL(`dist/prompts/${file}`, pkg));
