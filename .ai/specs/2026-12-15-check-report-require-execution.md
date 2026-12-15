@@ -105,7 +105,7 @@ Execution: required; 2 linked rules not covered by a report
 Provenance: required; 1 of 1 reports match this commit (a02bac3); run not compared
 ```
 
-An `unmatchable` reason reads `no report entry can be matched to its tests: test/orders.test.ts:12`. A rule with both reasons gets one line listing both, each with its tests. With the flag and nothing missing, the extra line reads `Execution: required; every linked rule executed`. Without the flag, human output is byte-identical to 0.0.14. The wording is not a contract (§3).
+An `unmatchable` reason reads `no report entry can be matched to its tests: test/orders.test.ts:12`. A rule with both reasons gets one line listing both, each with its tests. With the flag and nothing missing, the extra line reads `Execution: required; every linked rule covered by a report`. Without the flag, human output is byte-identical to 0.0.14. The wording is not a contract (§3).
 
 ### `--json` (Q6)
 
@@ -266,7 +266,7 @@ Takeaway: the new step only reads a fact `check` already computes. Provenance ke
 | A2 | A1 | `check --report … --require-execution` | exit `1`; 42 lines `✖ INV-NN: linked but not covered by a report: no supplied report has … tests: …`; `Execution: required; 42 linked rules not covered by a report` |
 | A3 | A1, every report stamped and matching | `… --require-provenance --require-execution --json` | exit `1`; `ok: false`; `executionRequired: true`; `notCovered` has 42 entries with `reasons: ["no-report-for-family"]`; `provenance.required: true` |
 | A4 | A1, one report without a sidecar | `… --require-provenance --require-execution` | exit `2`; only the provenance refusal on stderr; nothing on stdout; no coverage judged |
-| A5 | every report of the run supplied (54 of 54 executed) | `… --require-provenance --require-execution` | exit `0`; `Execution: required; every linked rule executed` |
+| A5 | every report of the run supplied (54 of 54 executed) | `… --require-provenance --require-execution` | exit `0`; `Execution: required; every linked rule covered by a report` |
 | A6 | A1, a developer's local run of one family | `check --report vitest.json` (no flag) | exit `0`, as in 0.0.14 |
 | A7 | the missing family's report supplied but empty | `… --require-execution` | warning `report has no entries`; the 42 rules not covered; exit `1` |
 | A8 | any | `check --require-execution` (no `--report`) | exit `2`, usage error |

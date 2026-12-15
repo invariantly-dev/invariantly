@@ -176,7 +176,7 @@ Without the flag, a linked rule none of whose tests ran in the supplied reports 
 ✖ invariants.yaml: 2 problem(s) (2 test file(s))
 ✖ INV-02: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_discount_limit
 ✖ INV-03: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_total_non_negative
-Executed: 1 of 3 linked rules; 0 not executed; 2 not covered by a report (1 reports, 2 entries, 2 matched)
+Executed: 1 of 3 linked rules; 0 not executed; 2 not covered by a report (1 reports, 1 entries, 1 matched)
 Execution: required; 2 linked rules not covered by a report
 Provenance: required; 1 of 1 reports match this commit (a02bac3); run not compared
 ```

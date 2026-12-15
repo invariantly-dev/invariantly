@@ -716,6 +716,7 @@ describe("check --report with a partial report set", () => {
       expect(human.status, human.stderr).toBe(0);
       expect(human.stdout).toMatch(/^Executed: 1 of 3 linked rules; 0 not executed; 2 not covered by a report \(1 reports, /m);
       expect(human.stderr).toBe("");
+      expect(human.stdout).not.toContain("Execution:");
       const json = checkIn(root, "--report", "vitest.json", "--json", ...strict);
       expect(json.status).toBe(0);
       const doc = JSON.parse(json.stdout);
@@ -877,12 +878,12 @@ describe("check --report --require-execution", () => {
 
   it("[INV-08] --require-execution without --report is a usage error, and other commands do not know it (A8)", () => {
     const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] runs", () => {});' });
-    for (const args of [["--require-execution"], ["--require-execution", "--json"], ["--require-execution", "--report-root", "."]]) {
+    for (const args of [["--require-execution"], ["--require-execution", "--json"], ["--json", "--require-execution", "--base", "main"]]) {
       const run = cli(root, ...args);
       expect(run.status).toBe(2);
       expect(run.stdout).toBe("");
+      expect(run.stderr).toBe("--require-execution works only with --report\n");
     }
-    expect(cli(root, "--require-execution").stderr).toBe("--require-execution works only with --report\n");
     const validate = spawnSync(process.execPath, [bin, "validate", "--require-execution"], { cwd: root, encoding: "utf8", timeout: 10_000 });
     expect(validate.status).toBe(2);
     expect(validate.stderr).toMatch(/^Unknown option '--require-execution'/);
