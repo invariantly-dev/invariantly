@@ -351,6 +351,38 @@ describe("analyze --runner local: a run", () => {
     }
   });
 
+  it("[INV-32] a final answer only in reasoning_content (content empty) gives the same stdout as one in content, with one fixed progress line; an unusable one never reaches stdout or stderr", async () => {
+    const t = setup();
+    const FALLBACK = "  final answer read from the reasoning field (content was empty)";
+    const answer = JSON.parse(JSON.stringify(finalAnswer().json));
+    const reply = (message: Record<string, unknown>) => ({ json: { choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", ...message } }] } });
+    const serve = (message: Record<string, unknown>) => fake((request) => (isFinal(request) ? reply(message) : text("ready")));
+    const body = answer.choices[0].message.content as string;
+    for (const json of [[], ["--json"]]) {
+      const viaContent = await run(t, [...local((await serve({ content: body, reasoning_content: "SECRET-reasoning" })).url), ...json]);
+      const viaReasoning = await run(t, [...local((await serve({ content: "", reasoning_content: body })).url), ...json]);
+      expect(viaContent.status, viaContent.stderr).toBe(0);
+      expect(viaReasoning.status, viaReasoning.stderr).toBe(0);
+      expect(viaReasoning.stdout).toBe(viaContent.stdout);
+      expect(viaReasoning.stderr.split("\n").filter((l) => l === FALLBACK)).toHaveLength(1);
+      expect(viaContent.stderr).not.toContain("reasoning field");
+      expect(viaContent.stdout + viaContent.stderr).not.toMatch(/SECRET/);
+      expect(viaReasoning.stdout).not.toContain("reasoning field");
+    }
+    // Unusable in both fields: exit 1, nothing on stdout, and no reasoning text anywhere.
+    const notJson = await run(t, local((await serve({ content: "", reasoning_content: "SECRET-reasoning, not JSON" })).url));
+    expect(notJson.status).toBe(1);
+    expect(notJson.stdout).toBe("");
+    expect(notJson.stderr).toContain("the model's answer could not be used (not valid JSON)");
+    expect(notJson.stdout + notJson.stderr).not.toMatch(/SECRET/);
+    // A non-empty content that is not JSON: the reasoning field is not read, no progress line.
+    const prose = await run(t, local((await serve({ content: "SECRET-prose", reasoning_content: body })).url));
+    expect(prose.status).toBe(1);
+    expect(prose.stdout).toBe("");
+    expect(prose.stderr).not.toContain("reasoning field");
+    expect(prose.stdout + prose.stderr).not.toMatch(/SECRET/);
+  }, 30_000);
+
   it("[INV-18] --json prints exactly the E03 report, its promptVersion naming both prompts; a schema violation exits 1 with nothing on stdout", async () => {
     const t = setup();
     const server = await fake((request) => (isFinal(request) ? finalAnswer() : text("ready")));

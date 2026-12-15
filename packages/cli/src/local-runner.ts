@@ -263,7 +263,7 @@ export interface LocalRunnerDeps {
   onReady?: (facts: LocalNoticeFacts) => void;
   /** Unit seam: replaces the derived read budget, to exercise the guard before sending (check 3). */
   budgetOverride?: number;
-  /** Called after every exploration reply and before the final request; format with `describeProgress`. */
+  /** Called after every exploration reply, before the final request, and when the final answer is read from the reasoning field; format with `describeProgress`. */
   onProgress?: (event: LocalProgress) => void;
   /** Unit seam: the clock for elapsed times, in milliseconds. */
   now?: () => number;
@@ -287,7 +287,9 @@ export type LocalProgress =
       promptTokens?: number;
       elapsedMs: number;
     }
-  | { phase: "final"; elapsedMs: number };
+  | { phase: "final"; elapsedMs: number }
+  /** The final answer was read from the reply's reasoning field because its `content` was empty. */
+  | { phase: "final-from-reasoning" };
 
 /** `4 min 10 s`, `6 min 02 s`, `45 s`. */
 export function formatElapsed(ms: number): string {
@@ -299,6 +301,7 @@ export function formatElapsed(ms: number): string {
 
 /** The progress line for stderr, built from numbers only. */
 export function describeProgress(event: LocalProgress): string {
+  if (event.phase === "final-from-reasoning") return "  final answer read from the reasoning field (content was empty)";
   if (event.phase === "final") return `  final answer requested; ${formatElapsed(event.elapsedMs)} elapsed`;
   const calls = event.calls === 0 ? "no tool calls" : `${event.calls} tool call${event.calls === 1 ? "" : "s"}${event.refused > 0 ? ` (${event.refused} refused)` : ""}`;
   const tokens = event.promptTokens === undefined ? "" : `; server reported ${event.promptTokens} prompt tokens`;
@@ -546,11 +549,23 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   if (!classified.ok) return { ok: false, failure: classified.failure };
   const { reply } = classified;
   if (reply.finishReason === "length") return fail({ kind: "invalid-output", detail: "truncated" });
+  // The answer is read from `content`. Only when `content` is missing, not text, or empty after the
+  // leading <think> block is stripped, and the server put a non-empty `reasoning_content` beside it,
+  // that field is read instead, with exactly the same steps. A non-empty `content` is always the answer,
+  // even when it is not JSON; the two fields are never merged.
+  const strip = (text: string) => text.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, "");
   const content = reply.message.content;
-  if (typeof content !== "string") return fail({ kind: "invalid-output", detail: "not-json" });
+  const reasoning = reply.message.reasoning_content;
+  let answer: string;
+  if (typeof content === "string" && strip(content).trim() !== "") answer = strip(content);
+  else if (typeof reasoning === "string" && reasoning !== "") {
+    answer = strip(reasoning);
+    deps.onProgress?.({ phase: "final-from-reasoning" });
+  } else if (typeof content === "string") answer = strip(content);
+  else return fail({ kind: "invalid-output", detail: "not-json" });
   let value: unknown;
   try {
-    value = JSON.parse(content.replace(/^\s*<think>[\s\S]*?<\/think>\s*/, ""));
+    value = JSON.parse(answer);
   } catch {
     return fail({ kind: "invalid-output", detail: "not-json" });
   }
