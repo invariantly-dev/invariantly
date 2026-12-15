@@ -8,8 +8,8 @@ import type { AgentJob, OutputKind } from "./runner.js";
 // The `local` runner (.ai/specs/2026-12-15-local-runner.md): invariantly itself talks to an
 // OpenAI-compatible `/v1/chat/completions` server the user named, runs a small agent loop in its
 // own process with its own three read-only tools (local-tools.ts), asks for the final answer in a
-// separate request with `response_format` `json_schema` and no tools, and validates it exactly as
-// the `claude` runner does. Chosen only by `--runner local`; never a fallback in either direction.
+// separate request with no tools (with `response_format` `json_schema` by default, without it under
+// `--final-answer plain`), and validates it exactly as the `claude` runner does. Chosen only by `--runner local`; never a fallback in either direction.
 // Not exported from the package. Experimental: no model has passed invariantly's measurement yet.
 // Promises: INV-30 (network boundary, through local-http.ts), INV-31 (confined tools, through
 // local-tools.ts), INV-32 (limits and context), INV-11 (one credential variable), INV-12 (no
@@ -103,13 +103,20 @@ export interface LocalSelection {
   timeout?: unknown;
   /** Tokens, 16384–1048576; default 32768. */
   context?: unknown;
+  /** `--final-answer`: `schema` (default) or `plain`. */
+  finalAnswer?: unknown;
 }
+
+/** How the final answer is requested: with `response_format` `json_schema` (`schema`), or without it (`plain`). */
+export const FINAL_ANSWER_MODES = ["schema", "plain"] as const;
+export type FinalAnswerMode = (typeof FINAL_ANSWER_MODES)[number];
 
 export interface ValidatedLocal {
   endpoint: LocalEndpoint;
   model: string;
   timeoutMs: number;
   context: number;
+  finalAnswer: FinalAnswerMode;
   /** Never printed, logged, written or returned in a result. */
   key: string | undefined;
 }
@@ -154,7 +161,7 @@ function integerOption(value: unknown, fallback: number, min: number, max: numbe
 
 /**
  * Step 1 and 2 of the loop: CI first, then the platform, the endpoint policy, the model name,
- * `--timeout`, `--context` and the INVARIANTLY_LOCAL_API_KEY check. Reads `CI` and that variable
+ * `--timeout`, `--context`, `--final-answer` and the INVARIANTLY_LOCAL_API_KEY check. Reads `CI` and that variable
  * only. Nothing is contacted.
  */
 export function validateLocalOptions(
@@ -174,9 +181,11 @@ export function validateLocalOptions(
   if (minutes === undefined) return badOptions(`--timeout must be a whole number of minutes from 1 to ${MAX_TIMEOUT_MINUTES}`);
   const context = integerOption(selection.context, DEFAULT_CONTEXT, MIN_CONTEXT, MAX_CONTEXT);
   if (context === undefined) return badOptions(`--context must be a whole number of tokens from ${MIN_CONTEXT} to ${MAX_CONTEXT}`);
+  const finalAnswer = selection.finalAnswer ?? "schema";
+  if (!FINAL_ANSWER_MODES.includes(finalAnswer as FinalAnswerMode)) return badOptions("--final-answer must be schema or plain");
   const key = readApiKey(env);
   if (!key.ok) return badOptions(`${API_KEY_VARIABLE} contains a control character or a line break, or a character that cannot be sent in a header`);
-  return { ok: true, options: { endpoint: parsed.endpoint, model, timeoutMs: minutes * 60_000, context, key: key.key } };
+  return { ok: true, options: { endpoint: parsed.endpoint, model, timeoutMs: minutes * 60_000, context, finalAnswer: finalAnswer as FinalAnswerMode, key: key.key } };
 }
 
 const bytesOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
@@ -243,6 +252,7 @@ export interface LocalNoticeFacts {
   context: number;
   budgetBytes: number;
   timeoutMs: number;
+  finalAnswer: FinalAnswerMode;
 }
 
 export interface LocalRunOptions {
@@ -344,6 +354,7 @@ export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRu
     context: local.context,
     budgetBytes: plans[0]!.budget,
     timeoutMs: local.timeoutMs,
+    finalAnswer: local.finalAnswer,
   });
 
   const client = (deps.client ?? createClient)(local.endpoint, local.key);
@@ -535,14 +546,19 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
   where.stage = "final";
   deps.onProgress?.({ phase: "final", elapsedMs: now() - started });
+  // `schema` (the default): the server is asked to constrain the answer to the schema. `plain`: the
+  // same request without `response_format`; the schema is still in the final message's text, and
+  // the answer is validated by invariantly exactly the same way.
   const outcome = await client.post(
     "chat/completions",
-    {
-      model: local.model,
-      messages: finalMessages,
-      stream: false,
-      response_format: { type: "json_schema", json_schema: { name: plan.schemaName, strict: true, schema: plan.schema } },
-    },
+    local.finalAnswer === "plain"
+      ? { model: local.model, messages: finalMessages, stream: false }
+      : {
+          model: local.model,
+          messages: finalMessages,
+          stream: false,
+          response_format: { type: "json_schema", json_schema: { name: plan.schemaName, strict: true, schema: plan.schema } },
+        },
     signal,
   );
   const classified = classify(outcome, "final", local, lastTokens);
@@ -563,6 +579,8 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     deps.onProgress?.({ phase: "final-from-reasoning" });
   } else if (typeof content === "string") answer = strip(content);
   else return fail({ kind: "invalid-output", detail: "not-json" });
+  // `plain` only: an answer that is, as a whole, one Markdown code fence is unwrapped (never in `schema`).
+  if (local.finalAnswer === "plain") answer = unwrapFence(answer);
   let value: unknown;
   try {
     value = JSON.parse(answer);
@@ -575,6 +593,26 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   }
   if (!isAgentOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
   return { ok: true, items: value.candidates, refused };
+}
+
+const FENCE_OPEN = /^```(?:json)?[ \t\r]*$/;
+const FENCE_CLOSE = /^```[ \t\r]*$/;
+
+/**
+ * `--final-answer plain` only (spec, *The agent loop*, step 6): unwrapping, not repair. When the
+ * answer, after trimming whitespace at both ends, is exactly one Markdown code fence — its first line
+ * is ```` ``` ```` or ```` ```json ````, its last line is ```` ``` ```` (each optionally followed by spaces,
+ * tabs or a carriage return), and no line between them starts with ```` ``` ```` — the two fence lines are removed and the
+ * lines between them are returned byte for byte. Anything else (prose before or after, two fences, an
+ * unclosed fence, a fence inside prose) is returned unchanged, so `JSON.parse` sees it as it came. Nothing
+ * inside the fence is changed, added or removed; there is no search and no second attempt.
+ */
+export function unwrapFence(answer: string): string {
+  const lines = answer.trim().split("\n");
+  if (lines.length < 2 || !FENCE_OPEN.test(lines[0]!) || !FENCE_CLOSE.test(lines[lines.length - 1]!)) return answer;
+  const inner = lines.slice(1, -1);
+  if (inner.some((line) => line.startsWith("```"))) return answer;
+  return inner.join("\n");
 }
 
 /** A tool call as sent back: only id, type and function name and arguments, each bounded. */

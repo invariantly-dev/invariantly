@@ -93,6 +93,8 @@ export const MESSAGES = {
     "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
     facts.keySent ? "  API key: sent (from INVARIANTLY_LOCAL_API_KEY)" : "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
     `  Context: ${facts.context} tokens (--context; set it to the context your server loaded); about ${Math.floor(facts.budgetBytes / 1024)} KiB of the repository can be read in this run.`,
+    // `--final-answer plain` only; the default `schema` notice is unchanged.
+    ...(facts.finalAnswer === "plain" ? ["  Final answer: plain (no server-enforced schema; validated by invariantly)"] : []),
     "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
     `  One agent, no retries, stopped after ${facts.timeoutMs / 60_000} min. Nothing is written.`,
   ],
@@ -224,7 +226,7 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
 
   // 1. CI first: nothing is stat'ed, read, started or contacted, and no notice is printed (INV-12).
   // With --runner local, the runner's own options come right after (endpoint policy, model,
-  // --timeout, --context, the INVARIANTLY_LOCAL_API_KEY check), before anything else happens.
+  // --timeout, --context, --final-answer, the INVARIANTLY_LOCAL_API_KEY check), before anything else happens.
   let localRunner: typeof import("./local-runner.js") | undefined;
   if (local !== undefined) {
     localRunner = await import("./local-runner.js");

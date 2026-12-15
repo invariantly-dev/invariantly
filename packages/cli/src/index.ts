@@ -139,14 +139,17 @@ const CHECK_EXIT_2 = `a repository the reader cannot handle).`;
 const ANALYZE_ENTRY_END = `                                         through that CLI. Writes nothing; does not run in CI
 `;
 const HELP_LOCAL = `    --runner local --endpoint <url> --model <name> [--timeout <min>] [--context <tokens>]
+                   [--final-answer <schema|plain>]
                                          Experimental: instead of \`claude\`, run invariantly's own
                                          loop with its own read-only tools against an
                                          OpenAI-compatible model server you name. Loopback
                                          endpoints only (127.0.0.1, [::1], localhost); sends
                                          INVARIANTLY_LOCAL_API_KEY as a bearer key when set;
                                          --timeout 1-480 (default 60), --context 16384-1048576
-                                         (default 32768). No model has passed invariantly's
-                                         measurement yet
+                                         (default 32768); --final-answer plain asks for the
+                                         final answer without a server-enforced schema
+                                         (default schema; invariantly validates it either way).
+                                         No model has passed invariantly's measurement yet
 `;
 const ANALYZE_EXIT_2 = `CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
             to stdout.
@@ -189,6 +192,7 @@ const ANALYZE_OPTIONS = {
   model: { type: "string" },
   timeout: { type: "string" },
   context: { type: "string" },
+  "final-answer": { type: "string" },
 } as const;
 const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
@@ -318,11 +322,16 @@ ${HELP_STRICT}
       console.error("--endpoint, --model, --timeout and --context work only with --runner local");
       return 2;
     }
+    // A separate message, so the one above keeps its text byte for byte.
+    if (runner === "claude" && values["final-answer"] !== undefined) {
+      console.error("--final-answer works only with --runner local");
+      return 2;
+    }
     if (runner === "local" && (values.endpoint === undefined || values.model === undefined)) {
       console.error("--runner local requires --endpoint <url> and --model <name>");
       return 2;
     }
-    const local = runner === "local" ? { endpoint: values.endpoint, model: values.model, timeout: values.timeout, context: values.context } : undefined;
+    const local = runner === "local" ? { endpoint: values.endpoint, model: values.model, timeout: values.timeout, context: values.context, finalAnswer: values["final-answer"] } : undefined;
     // Loaded only for `analyze`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { analyze } = await import("./analyze.js");
     const { exitCode, stdout } = await analyze(positionals[1] ?? ".", local === undefined ? { json: values.json } : { json: values.json, local }, { stderr: (line) => console.error(line) });
