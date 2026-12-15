@@ -21,12 +21,12 @@ jobs:
 ```
 
 - **`fetch-depth: 0` is required.** `--base` needs the PR's base commit and the merge base in the checkout. The default shallow checkout lacks them, and the job then fails with exit `2` and a hint to set `fetch-depth: 0` on `actions/checkout`.
-- **Coverage gates the job.** The job fails when `check` exits `1` (invalid registry, a rule without an active test, an unknown marker, a broken registry link) or `2` (usage or file error, missing history, install failure, unexpected CLI output). The job summary lists the untested rules, unknown markers, broken registry links (`link-not-found`, `link-ambiguous`) and warnings. Warnings are collapsed, except `rules-not-approved`: that count is shown as one visible line under the heading (`ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)`) and in the job log.
+- **Coverage gates the job.** The job fails when `check` exits `1` (invalid registry, a rule without an active test, an unknown marker, a broken registry link; with `reports`, a linked rule not executed; with `require-execution: "true"`, a linked rule without execution evidence in the supplied reports) or `2` (usage or file error, missing history, install failure, unexpected CLI output). The job summary lists the untested rules, unknown markers, broken registry links (`link-not-found`, `link-ambiguous`) and warnings. Warnings are collapsed, except `rules-not-approved`: that count is shown as one visible line under the heading (`ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)`) and in the job log.
 - **A contract change is advisory.** If the PR changes a promise, the summary shows a "Contract change (advisory — does not fail this job)" section with one line per reason. It never fails the job and the Action applies no label.
 - **Versions and pinning.** Action releases are tagged `vX.Y.Z`, and tag `vX.Y.Z` runs `@invariantly/cli@X.Y.Z` (the version in that tag's `packages/cli/package.json`). The `cli-vX.Y.Z` tags mark npm publishes of the CLI and are not Action references. There is no moving major tag (such as `v0`) before 1.0. **Recommended:** pin the full commit SHA of a `vX.Y.Z` tag, with the tag in a comment, since tags can move and the job downloads `@invariantly/cli` from npm at run time (install scripts disabled).
 - **Minimal trust.** The Action needs only `contents: read`. It reads no token and no secret, drops credential-looking variables (`*TOKEN*`, `*SECRET*`, `*_AUTH*`, …) from the environment it gives npm and the CLI, and makes no AI call. Because credential-like variables are removed before npm runs, authenticated or private npm mirrors are not supported. It pins `@invariantly/cli` exactly; the CLI's own dependencies resolve within their semver ranges at run time.
 - **Events.** Use `pull_request`. `pull_request_target` is unsupported and exits `2`: its default checkout is the base branch, so it would check the wrong code. On `push` and `workflow_dispatch` the Action runs coverage only, and the summary says the contract change was not evaluated.
-- **Inputs.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. `reports` and `report-roots` (both default empty) check execution; see [Check that linked tests ran](#check-that-linked-tests-ran). `require-provenance` (default `"false"`) refuses reports that do not belong to this commit and run; see [Require report provenance](#require-report-provenance). There are no outputs.
+- **Inputs.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. `reports` and `report-roots` (both default empty) check execution; see [Check that linked tests ran](#check-that-linked-tests-ran). `require-provenance` (default `"false"`) refuses reports that do not belong to this commit and run; see [Require report provenance](#require-report-provenance). `require-execution` (default `"false"`) fails the job for linked rules that no supplied report shows as executed; see [Require execution](#require-execution). There are no outputs.
 - **Runners.** The Action is tested on ubuntu-latest only.
 
 ## Check that linked tests ran
@@ -157,6 +157,27 @@ jobs:
           reports: |
             ${{ runner.temp }}/reports/vitest.json
           require-provenance: "true"
+          require-execution: "true"   # needs a reference later than v0.0.15; see Require execution
 ```
 
-Both jobs check out the same commit of the same run (on `pull_request`, GitHub's merge commit), so the manifest's commit and run match. `actions/download-artifact` puts both files in the same directory, so the manifest stays next to its report. In one job, add the same `stamp` step between the tests and the Action.
+Both jobs check out the same commit of the same run (on `pull_request`, GitHub's merge commit), so the manifest's commit and run match. `actions/download-artifact` puts both files in the same directory, so the manifest stays next to its report. In one job, add the same `stamp` step between the tests and the Action. The two inputs catch different mistakes: `require-provenance` a report from the wrong commit or run, `require-execution` a linked rule for which no supplied report shows a run test, for example because a test job's report was not passed.
+
+## Require execution
+
+> **Minimum version.** The `require-execution` input exists only in Action references later than `v0.0.15`: a commit on `main` that has it, or the next release. Those run CLI `0.0.15` or later, the first with `check --require-execution`. An older reference warns about an unexpected input and ignores it, so execution is silently not required; its summary then has no `Execution: required` line. If you set `require-execution: true` and the summary does not show that line, the pinned Action is too old.
+
+A passing provenance check covers only the reports the Action is given: a test job whose report is not passed is not noticed. When no supplied report covers a test family, the rules guarded only by that family's tests are merely counted as *not covered by a report*. `require-execution` turns them into failures ([`check --require-execution`](commands.md#require-execution---require-execution)).
+
+- **`require-execution`**: `"true"` or `"false"` (default `"false"`). With `"true"`, every linked rule none of whose linked tests a supplied report shows as executed (passed or failed) fails the job with exit `1`. Every rule counts, whatever its `status`. `"false"` or empty leaves it off; any other value (`yes`, `True`, ` true`) fails the job with exit `2` before anything is installed. `"true"` requires `reports`; without it the job fails with exit `2` (`require-execution requires reports`). The input reaches the script only through `env:`.
+- **With `require-provenance`.** The two are independent; set both in the job that collects every report of the run. A refused report still wins: the job fails with exit `2` and nothing is checked, so no rule is judged.
+- **Summary.** After the *Rules linked but not executed* list, the *Execution* section lists *Rules not covered by a report*, each with its reason and tests, for example ``- `INV-02` no supplied report has python tests: `tests/test_price.py::test_discount_limit` ``. The reasons are `no supplied report has <family> tests` (pass that family's reports, every shard and every job) and `no report entry can be matched to its tests` (link a test with a literal title). With the input the list counts as problems and the line `Execution: required; 2 linked rules not covered by a report.` follows the `Executed:` line. Without it the list is headed as notes, ending `(set require-execution: true to fail on them)`, and the job result does not change.
+- **What it does not tell.** It is a rule-level check: it does not tell whether every test job of the run sent its report. A job whose rules each have another executed test elsewhere can still be missing unnoticed; a list of required jobs is planned. It is not a proof that the reports are genuine, and invariantly does not claim to meet any release-evidence or certification requirement.
+
+```yaml
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # a commit later than v0.0.15
+        with:
+          reports: |
+            ${{ runner.temp }}/reports/vitest.json
+            ${{ runner.temp }}/reports/pytest.xml
+          require-execution: "true"
+```

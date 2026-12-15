@@ -58,3 +58,20 @@ The system SHALL run the exact `@invariantly/cli` version declared in the packag
 - THEN the job runs `@invariantly/cli@0.0.3`, and the summary footer names that version
 
 Source: .ai/specs/2026-12-06-github-action-check.md
+
+## Requirement: Required execution input
+The system SHALL accept the input `require-execution` (`"true"`, `"false"` or empty), pass it to the CLI only through `env:` as `--require-execution`, refuse any other value and `"true"` without `reports` with exit `2`, and fail the job when the CLI reports a not-covered rule (exit `1`).
+
+### Scenario: Missing pytest report in CI
+- WHEN `reports` names only the vitest reports of a run whose rules are partly linked to pytest tests, and `require-execution: "true"`
+- THEN the job fails and the summary lists each not-covered rule with reason and tests
+
+### Scenario: Input off
+- WHEN the same workflow runs with `require-execution` unset
+- THEN the job result is the same as today and the not-covered rules appear as notes
+
+### Scenario: Invalid value
+- WHEN `require-execution: "yes"`
+- THEN the job fails with exit `2` before anything is installed
+
+Source: .ai/specs/2026-12-15-check-report-require-execution.md

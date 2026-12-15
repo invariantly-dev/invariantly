@@ -6,7 +6,7 @@ Extends: .ai/specs/2026-12-06-github-action-check.md
 
 Source: `docs/status.md`, *Available since 0.0.13: report provenance → Still planned*: "Completeness of the report set". Design authority: D34, D35, D27, R03, D13 in `.ai/specs/product-brief.md`; `BACKWARD_COMPATIBILITY.md` §2–§4 and §7; `AGENTS.md`; the code of `@invariantly/cli` 0.0.14 (`check.ts` `applyRunnerEvidence`, `index.ts` `printExecutionSummary`, `action.yml`, `action/run.mjs`; INV-04, INV-08, INV-10, INV-23).
 
-**Status: answered 2026-12-15 (D37); phase 0 and phase 1 in implementation, phase 2 waits for a CLI release.** The spec PR changed no source file and no contract path. The implementation touches contract paths (`check.ts`, `action.yml`, `action/run.mjs`, `invariants.yaml`), adds a flag, an exit-`1` condition under that flag, `--json` fields and an Action input. Each implementation PR is therefore a `contract-change` PR that a maintainer approves, and phase 1 starts only after the owner has answered the *Open questions* (the design below follows each recommendation).
+**Status: answered 2026-12-15 (D37); phase 0 and phase 1 shipped in `@invariantly/cli` 0.0.15; phase 2 (Action input) in implementation.** The spec PR changed no source file and no contract path. The implementation touches contract paths (`check.ts`, `action.yml`, `action/run.mjs`, `invariants.yaml`), adds a flag, an exit-`1` condition under that flag, `--json` fields and an Action input. Each implementation PR is therefore a `contract-change` PR that a maintainer approves, and phase 1 starts only after the owner has answered the *Open questions* (the design below follows each recommendation).
 
 ## 📝 TLDR
 
