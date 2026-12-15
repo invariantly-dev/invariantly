@@ -2,6 +2,8 @@
 # Tests that guard a rule carry its id in their name, e.g. "[INV-01] ...".
 # INV-07, INV-08 and INV-09 were reworded for registry links (the optional `tests` field) in the
 # phase-1 implementation PR of .ai/specs/2026-12-12-link-tests-to-rules.md; a maintainer approves them there.
+# INV-11 to INV-16 were reworded for the `local` runner (owner decision D36) in the phase-1 implementation
+# PR of .ai/specs/2026-12-15-local-runner.md, which also adds INV-30 to INV-32; a maintainer approves them there.
 version: 0
 rules:
   - id: INV-01
@@ -87,50 +89,50 @@ rules:
   # INV-11 guards the credential boundary of agent commands (issue #67, E03-S01);
   # added with its [INV-11] tests in the `doctor` implementation PR (#75); a maintainer approves it there.
   - id: INV-11
-    statement: "invariantly never opens, reads, prints or copies an agent CLI's credential or session files, never adds credentials to an agent CLI's environment or arguments, and never starts a sign-in of its own."
-    source: "Issue #67 (E03-S01); .ai/specs/2026-12-10-doctor-claude-runner.md; product brief D10, R02; SECURITY.md (Threat model)"
+    statement: "invariantly never opens, reads, prints or copies an agent CLI's credential or session files, never adds credentials to an agent CLI's environment or arguments, and never starts a sign-in of its own. The only credential it reads is `INVARIANTLY_LOCAL_API_KEY`, only with `--runner local`, which it sends only as `Authorization: Bearer` to the configured endpoint and never prints, logs, writes or puts in any output; it reads no other credential variable."
+    source: "Issue #67 (E03-S01); .ai/specs/2026-12-10-doctor-claude-runner.md; .ai/specs/2026-12-15-local-runner.md (Q8, API key); product brief D10, R02, D36; SECURITY.md (Threat model)"
     rationale: "A tool that touched agent credentials could leak a user's subscription session or breach the provider's terms; this boundary must hold for every agent command, starting with doctor."
     status: approved
     check: integration
-    components: [packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts]
+    components: [packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts, packages/cli/src/local-http.ts, packages/cli/src/local-runner.ts]
   # INV-12 to INV-16 guard the claude runner (issue #69, E03-S02-T01; .ai/specs/2026-12-11-claude-runner.md);
   # added with their [INV-NN] tests in the runner implementation PR, with INV-11's runner.ts component;
   # a maintainer approves them there.
   - id: INV-12
-    statement: "Agent commands never start an agent CLI when CI is set (to anything but empty, false or 0); they exit 2."
-    source: "Issue #69 (E03-S02-T01), #68 AC7/AC9; product brief R02, R03, D31"
+    statement: "Agent commands never start an agent CLI or open a connection to a model endpoint when CI is set (to anything but empty, false or 0); they exit 2."
+    source: "Issue #69 (E03-S02-T01), #68 AC7/AC9; .ai/specs/2026-12-15-local-runner.md; product brief R02, R03, D31, D34"
     rationale: "Agent runs in CI would use a personal provider session on shared infrastructure and put an AI call into the CI path."
     status: approved
     check: integration
-    components: [packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts]
+    components: [packages/cli/src/runner.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts, packages/cli/src/local-runner.ts, packages/cli/src/local-http.ts]
   - id: INV-13
-    statement: "The agent runner writes no file, starts the agent with read-only tools only (no shell, file-writing, web or MCP tools, no repository-controlled CLI settings), and treats its output as data that is schema-validated and never executed."
-    source: "Issue #69; #68 AC3–AC5; product brief R04, D14"
+    statement: "Neither agent runner writes a file; the `claude` runner starts the agent with read-only tools only (no shell, file-writing, web or MCP tools, no repository-controlled CLI settings), the `local` runner offers only its own read-only tools; both treat the output as data that is schema-validated and never executed."
+    source: "Issue #69; #68 AC3–AC5; .ai/specs/2026-12-15-local-runner.md; product brief R04, D14"
     rationale: "Agents run on repositories that may not be trusted before the sandbox exists; analyze and propose rely on the runner leaving the repository untouched."
     status: approved
     check: integration
-    components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/link.ts]
+    components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/link.ts, packages/cli/src/local-runner.ts, packages/cli/src/local-tools.ts]
   - id: INV-14
-    statement: "The agent runner runs one agent at a time by default and never more than two at once, and starts each agent at most once."
-    source: "Issue #69; #68 AC6; product brief R02, D31"
-    rationale: "Bounded, non-retrying use of the user's own CLI is part of the provider-terms reading D31 rests on."
+    statement: "The `claude` runner runs one agent at a time by default and never more than two at once, and starts each agent at most once; the `local` runner runs one job at a time and sends each request at most once."
+    source: "Issue #69; #68 AC6; .ai/specs/2026-12-15-local-runner.md; product brief R02, D31"
+    rationale: "Bounded, non-retrying use of the user's own CLI is part of the provider-terms reading D31 rests on; a local server on small hardware must not be flooded or hit twice with the same repository content."
     status: approved
     check: integration
-    components: [packages/cli/src/runner.ts]
+    components: [packages/cli/src/runner.ts, packages/cli/src/local-runner.ts]
   - id: INV-15
-    statement: "invariantly's docs, help text and CLI messages never promise, recommend or advertise subscription use of an agent CLI, and the README says the user is responsible for staying within their own agreement with the provider."
-    source: "Issue #69; product brief D31"
-    rationale: "D31 lets the runner start the user's CLI only on the condition that invariantly does not promote subscription use."
+    statement: "invariantly's docs, help text and CLI messages never promise, recommend or advertise subscription use of an agent CLI, and never name, recommend or rank a model or a model server, and the README says the user is responsible for staying within their own agreement with the provider."
+    source: "Issue #69; .ai/specs/2026-12-15-local-runner.md (Q4); product brief D31, D34"
+    rationale: "D31 lets the runner start the user's CLI only on the condition that invariantly does not promote subscription use; D34 allows a local runner only measured before it is recommended, and a measurement is about one model on one setup."
     status: approved
     check: example
-    components: [README.md, packages/cli/src/runner.ts, packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts]
+    components: [README.md, docs/agent-runner.md, packages/cli/src/runner.ts, packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts, packages/cli/src/local-runner.ts]
   - id: INV-16
-    statement: "The agent runner maps every outcome to exit 0 (candidates produced), 1 (the agent ran but its output is empty, invalid or used a refused tool) or 2 (usage or environment error, including a timeout), stops an agent at its timeout, and prints only its own failure messages, never the agent's text."
-    source: "Issue #69; #66 owner answers of 2026-12-10; #68 AC7, #70 AC7"
+    statement: "Each agent runner maps every outcome to exit 0 (candidates produced), 1 (the agent ran but its output is empty or invalid, the `claude` agent used a refused tool, or the `local` model made 10 refused tool calls) or 2 (usage or environment error, including a timeout), stops an agent at its timeout, and prints only its own failure messages, never the agent's or the server's text."
+    source: "Issue #69; #66 owner answers of 2026-12-10; #68 AC7, #70 AC7; .ai/specs/2026-12-15-local-runner.md (Q9)"
     rationale: "analyze and propose share these codes and the --json shape; scripts depend on them, and agent text printed raw could carry terminal escapes or injected instructions."
     status: approved
     check: example
-    components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts]
+    components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/local-runner.ts]
   # INV-17 and INV-18 guard analyze (issue #68, E03-S02; .ai/specs/2026-12-11-analyze.md).
   - id: INV-17
     statement: "The `invariantly analyze` process writes nothing: it creates, changes or deletes no file, the analysed repository is unchanged after every run, and it never opens a path named in the agent's output."
@@ -246,6 +248,31 @@ rules:
     check: integration
     components: [packages/cli/src/stamp.ts, packages/cli/src/report.ts, packages/cli/src/index.ts]
 
+  # INV-30 to INV-32 guard the experimental `local` runner (.ai/specs/2026-12-15-local-runner.md, phase 1;
+  # D34 step 2, D36). Added with their [INV-NN] tests in the phase-1 implementation PR, with local-http.ts,
+  # local-tools.ts and local-runner.ts in contract_paths; a maintainer approves them there.
+  - id: INV-30
+    statement: "With `--runner local`, invariantly connects only to the host and port of `--endpoint`, only when that host is a loopback address, resolves no host name, follows no redirect, uses no proxy from the environment, reads no credential but `INVARIANTLY_LOCAL_API_KEY` and sends it only as `Authorization: Bearer` to that endpoint when it is set and not empty, never prints, logs, writes or returns its value, sends each request at most once, opens no other network connection, and never starts an agent CLI; with the default runner it never contacts an endpoint."
+    source: ".ai/specs/2026-12-15-local-runner.md (Network boundary, API key, Q1, Q3, Q8); product brief D34, D36"
+    rationale: "The local runner exists so that repository content stays on a machine the user names; a redirect, a proxy, a name lookup, a fallback to another runner or a leaked key would send it, or the key, somewhere else without any sign."
+    status: approved
+    check: integration
+    components: [packages/cli/src/local-http.ts, packages/cli/src/local-runner.ts, packages/cli/src/analyze.ts, packages/cli/src/index.ts]
+  - id: INV-31
+    statement: "The local runner's tools read only regular files inside the work tree, never under a `.git` segment in any letter case, never through a symbolic link, never a binary file, within fixed per-call and per-job byte caps; they write, move or delete no file, start no process, and their results are sent only to the endpoint as data, never printed or used as a path invariantly opens."
+    source: ".ai/specs/2026-12-15-local-runner.md (The three tools, Q9); product brief R04, D14"
+    rationale: "Here invariantly itself executes every file read the model asks for; a path outside the tree, under .git (which can hold credentials in remote URLs) or behind a link would send content the user never meant to share."
+    status: approved
+    check: integration
+    components: [packages/cli/src/local-tools.ts, packages/cli/src/local-runner.ts]
+  - id: INV-32
+    statement: "The local runner stops a job at its timeout, ends exploration at its turn cap and read budget, and exits `2` without using any output when the server refuses a request for its length, an exploration reply ends because no room was left, or a request's estimated or reported size exceeds `--context`; a final answer cut off by the limit exits `1`; it never uses a truncated or repaired answer."
+    source: ".ai/specs/2026-12-15-local-runner.md (Limits and the context window, Q2)"
+    rationale: "Small local models have small windows and some servers drop content silently; a run that quietly lost part of the conversation, or an answer that was cut and repaired, would look like a result while being one."
+    status: approved
+    check: integration
+    components: [packages/cli/src/local-runner.ts]
+
 contract_paths:
   - invariants.yaml
   - schema/**
@@ -263,5 +290,8 @@ contract_paths:
   - packages/cli/src/merge.ts
   - packages/cli/src/init.ts
   - packages/cli/src/stamp.ts
+  - packages/cli/src/local-http.ts
+  - packages/cli/src/local-tools.ts
+  - packages/cli/src/local-runner.ts
   - action.yml
   - action/**
