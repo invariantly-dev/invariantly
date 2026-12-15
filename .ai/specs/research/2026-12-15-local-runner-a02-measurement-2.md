@@ -100,7 +100,7 @@ Attempt 1 would score the same: it produced no proposals either.
 - It is a statement about **one model on one 24 GB machine**, with one server at one context and in `plain` mode, not about local models in general, the server, or the runner on other hardware.
 - With this setup, exploration worked and was fast: attempt 2 used the whole read budget in under 90 s, and on a three-file repository the same setup returned valid candidates.
 - On the real repository the `plain` final answer was not valid JSON, twice.
-- The runner prints no model text, so the kind of fault (text around the JSON, a syntax error in a long list, or something else) is not known.
+- The server's log shows the kind of fault in attempt 2: in its reply to the final request, which declares no tools, the model tried to call a tool again (to read more lines for its evidence), and the server returned that attempt as plain text in `content`, which is not JSON. The model's reasoning in that reply already listed about ten candidate rules. The read budget had been used up, so the runner moved to the final request; the model was not told clearly that exploration was over. This points at the runner's hand-over to the final answer, not only at the model: in `schema` mode the server-enforced format hides the same situation.
 - Three models on one 24 GB machine have now failed, each for a different reason: memory (measurement 1, attempt 1), no tool use (measurement 1, attempt 2), an invalid final answer (this measurement).
 - Nothing here says a local model cannot pass. No model has passed yet.
 
@@ -109,5 +109,6 @@ Attempt 1 would score the same: it produced no proposals either.
 1. An opt-in way to save the raw final answer to a file the user names, for diagnosis, so that a refused answer can be inspected.
 2. Sending the text of the last exploration reply back in the final request (already an open question in the spec, *The agent loop*, step 6).
 3. A larger context on larger hardware.
+4. Make the hand-over to the final answer explicit: tell the model in the final request that tools are no longer available and it must answer now, and warn it before the read budget runs out. A spec change with a new system-message version (after `local-system-v1`) and its own measurement.
 
 Each would change what is measured; a next model or setup is a new, separately pre-registered measurement, not a repeat of this one.
