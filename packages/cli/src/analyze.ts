@@ -52,6 +52,8 @@ export interface AnalyzeDeps {
   timeoutMs?: number;
   /** Local runner seams (unit tests): the HTTP client, the tools' file system, the platform, the system prompt. */
   localClient?: (endpoint: LocalEndpoint, key: string | undefined) => LocalClient;
+  /** Unit seam: the local runner's clock. */
+  now?: () => number;
   toolFs?: ToolFs;
   platform?: string;
   systemPromptUrl?: URL;
@@ -305,7 +307,10 @@ async function analyzeLocal(
     platform: deps.platform,
     fs: deps.toolFs,
     client: deps.localClient,
+    now: deps.now,
     onReady: (facts) => say(MESSAGES.localNotice(root, facts)),
+    // Progress on stderr only, in invariantly's own words and numbers; stdout and --json are unchanged.
+    onProgress: (event) => say([runner.describeProgress(event)]),
   });
   if (!result.ok) return fail(runner.localExitCodeFor(result.failure as LocalFailure), runner.describeLocalFailure(result.failure));
 

@@ -321,6 +321,36 @@ describe("analyze --runner local: a run", () => {
     expect(claudeStarts(t.root)).toEqual([]);
   });
 
+  it("[INV-16] prints a progress line to stderr after every exploration reply and before the final request, without model or server text, paths or the key; stdout is unchanged", async () => {
+    const t = setup();
+    const hostile = (request: Parameters<Script>[0], i: number) => {
+      if (isFinal(request)) return finalAnswer();
+      if (i === 0) return toolCalls([{ name: "read_file", args: { path: "docs/guide.md" } }, { name: "read_file", args: { path: ".git/config" } }], { promptTokens: 8123, content: "SECRET-model-text", reasoning: "SECRET-reasoning" });
+      return { json: { choices: [{ finish_reason: "stop", message: { role: "assistant", content: "SECRET-model-text" } }], usage: { prompt_tokens: 9001 }, server_note: "SECRET-server-text" } };
+    };
+    const env = { INVARIANTLY_LOCAL_API_KEY: KEY };
+    const server = await fake(hostile);
+    const r = await run(t, local(server.url), env);
+    expect(r.status, r.stderr).toBe(0);
+    const stderr = r.stderr.split("\n");
+    const notice = stderr.findIndex((l) => l.startsWith(LOCAL_NOTICE));
+    expect(stderr.slice(notice + 6, notice + 9)).toEqual([
+      expect.stringMatching(/^ {2}turn 1: 2 tool calls \(1 refused\); \d+ of \d+ KiB read; server reported 8123 prompt tokens; \d+ s elapsed$/),
+      expect.stringMatching(/^ {2}turn 2: no tool calls; \d+ of \d+ KiB read; server reported 9001 prompt tokens; \d+ s elapsed$/),
+      expect.stringMatching(/^ {2}final answer requested; \d+ s elapsed$/),
+    ]);
+    expect(r.stderr).not.toMatch(new RegExp(`SECRET|guide\\.md|\\.git/config|read_file|${KEY}`));
+    // stdout is the same whatever the number of turns: progress never reaches it, with or without --json.
+    const oneTurn = await fake((request) => (isFinal(request) ? finalAnswer() : text("ready")));
+    for (const json of [[], ["--json"]]) {
+      const many = await run(t, [...local(server.url), ...json], env);
+      const one = await run(t, [...local(oneTurn.url), ...json], env);
+      expect(many.status).toBe(0);
+      expect(one.stdout).toBe(many.stdout);
+      expect(many.stdout).not.toMatch(/turn \d|elapsed|final answer requested/);
+    }
+  });
+
   it("[INV-18] --json prints exactly the E03 report, its promptVersion naming both prompts; a schema violation exits 1 with nothing on stdout", async () => {
     const t = setup();
     const server = await fake((request) => (isFinal(request) ? finalAnswer() : text("ready")));

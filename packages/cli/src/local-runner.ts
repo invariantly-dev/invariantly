@@ -85,6 +85,9 @@ export interface LocalFailure {
   context?: number;
   /** `bad-options`: the smallest `--context` that would work. */
   minContext?: number;
+  /** `timeout`: where the job was when it was stopped. */
+  stage?: "explore" | "final";
+  turn?: number;
   output?: "links";
   job?: number;
 }
@@ -260,6 +263,46 @@ export interface LocalRunnerDeps {
   onReady?: (facts: LocalNoticeFacts) => void;
   /** Unit seam: replaces the derived read budget, to exercise the guard before sending (check 3). */
   budgetOverride?: number;
+  /** Called after every exploration reply and before the final request; format with `describeProgress`. */
+  onProgress?: (event: LocalProgress) => void;
+  /** Unit seam: the clock for elapsed times, in milliseconds. */
+  now?: () => number;
+}
+
+/**
+ * One progress event: invariantly's own counts only. No field carries a tool argument, a path, model
+ * or server text, or the key.
+ */
+export type LocalProgress =
+  | {
+      phase: "turn";
+      turn: number;
+      /** Tool calls in this reply, and how many of them were refused. */
+      calls: number;
+      refused: number;
+      /** `E` and `B`, in bytes. */
+      readBytes: number;
+      budgetBytes: number;
+      /** Only when the server reported it for this request. */
+      promptTokens?: number;
+      elapsedMs: number;
+    }
+  | { phase: "final"; elapsedMs: number };
+
+/** `4 min 10 s`, `6 min 02 s`, `45 s`. */
+export function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return minutes === 0 ? `${seconds} s` : `${minutes} min ${String(seconds).padStart(2, "0")} s`;
+}
+
+/** The progress line for stderr, built from numbers only. */
+export function describeProgress(event: LocalProgress): string {
+  if (event.phase === "final") return `  final answer requested; ${formatElapsed(event.elapsedMs)} elapsed`;
+  const calls = event.calls === 0 ? "no tool calls" : `${event.calls} tool call${event.calls === 1 ? "" : "s"}${event.refused > 0 ? ` (${event.refused} refused)` : ""}`;
+  const tokens = event.promptTokens === undefined ? "" : `; server reported ${event.promptTokens} prompt tokens`;
+  return `  turn ${event.turn}: ${calls}; ${Math.floor(event.readBytes / 1024)} of ${Math.floor(event.budgetBytes / 1024)} KiB read${tokens}; ${formatElapsed(event.elapsedMs)} elapsed`;
 }
 
 export function runLocalAgents(jobs: readonly (AgentJob & { output?: "candidates" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult>;
@@ -305,7 +348,7 @@ export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRu
   const warnings: string[] = [];
   try {
     for (const [index, plan] of plans.entries()) {
-      const outcome = await runJob(plan, local, root, client, deps.fs ?? realToolFs());
+      const outcome = await runJob(plan, local, root, client, deps.fs ?? realToolFs(), deps);
       if (!outcome.ok) {
         const failure: LocalFailure = { ...outcome.failure, endpoint: local.endpoint.display, job: index };
         return fail(output === "links" ? { ...failure, output: "links" } : failure);
@@ -368,18 +411,28 @@ function classify(outcome: HttpOutcome, phase: "explore" | "final", local: Valid
 }
 
 /** One job: exploration turns with tools, then the final turn without them. */
-async function runJob(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs): Promise<JobOutcome> {
+async function runJob(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, deps: LocalRunnerDeps): Promise<JobOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), local.timeoutMs);
+  const where: Where = { stage: "explore", turn: 1 };
   try {
-    return await converse(plan, local, root, client, fs, controller.signal);
+    const outcome = await converse(plan, local, root, client, fs, controller.signal, deps, where);
+    // A timeout names where the job was: an exploration turn, or waiting for the final answer.
+    if (!outcome.ok && outcome.failure.kind === "timeout") {
+      return { ok: false, failure: { ...outcome.failure, stage: where.stage, ...(where.stage === "explore" ? { turn: where.turn } : {}) } };
+    }
+    return outcome;
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function converse(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, signal: AbortSignal): Promise<JobOutcome> {
+type Where = { stage: "explore" | "final"; turn: number };
+
+async function converse(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, signal: AbortSignal, deps: LocalRunnerDeps, where: Where): Promise<JobOutcome> {
   const fail = (failure: Omit<LocalFailure, "runner">): JobOutcome => ({ ok: false, failure: { runner: "local", ...failure } });
+  const now = deps.now ?? Date.now;
+  const started = now();
   const messages: Message[] = [...plan.base];
   const baseBytes = bytesOf(plan.base);
   const explored = () => bytesOf(messages) - baseBytes; // `E`
@@ -389,6 +442,7 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   let lastTokens: number | undefined;
 
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    where.turn = turn;
     // Check 3, before sending: the request's messages and tools ÷ 2.5 within the context minus the reserve.
     const estimate = Math.ceil((bytesOf(messages) + TOOLS_BYTES) / BYTES_PER_TOKEN);
     if (estimate > exploreLimit) return fail({ kind: "context-exhausted", cause: "estimate", tokens: estimate, context: local.context });
@@ -404,7 +458,22 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     lastTokens = reply.promptTokens ?? lastTokens;
     if (reply.finishReason === "length") return fail({ kind: "context-exhausted", cause: "length", tokens: lastTokens, context: local.context });
     const calls = Array.isArray(reply.message.tool_calls) ? (reply.message.tool_calls as unknown[]) : [];
-    if (calls.length === 0) break; // ready to answer; this reply's text is not kept
+    const progress = (callCount: number, refusedNow: number) =>
+      deps.onProgress?.({
+        phase: "turn",
+        turn,
+        calls: callCount,
+        refused: refusedNow,
+        readBytes: explored(),
+        budgetBytes: plan.budget,
+        ...(reply.promptTokens !== undefined ? { promptTokens: reply.promptTokens } : {}),
+        elapsedMs: now() - started,
+      });
+    if (calls.length === 0) {
+      progress(0, 0);
+      break; // ready to answer; this reply's text is not kept
+    }
+    const refusedBefore = refused;
 
     // The assistant message carries only the tool calls: the reply's text and reasoning are not sent back.
     const echoed = calls.slice(0, MAX_CALLS_ECHOED).map((call, i) => echoCall(call, turn, i));
@@ -422,7 +491,10 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
         if (result.refused) refused += 1;
         content = result.text;
       }
-      if (refused >= MAX_REFUSED) return fail({ kind: "denied-tool" });
+      if (refused >= MAX_REFUSED) {
+        progress(calls.length, refused - refusedBefore);
+        return fail({ kind: "denied-tool" });
+      }
       // Cut to the bytes left of the read budget; the cut is not a refusal.
       const message: Message = { role: "tool", tool_call_id: (entry.echo as { id: string }).id, content: "" };
       // The framing of this reply's later tool messages is reserved too, so they still fit after the cut.
@@ -446,8 +518,10 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
       // Even cut to nothing, this turn does not fit the read budget: it is dropped whole, so `E ≤ B`
       // holds after every turn and the final request passes check 3 (spec, *Read budget, derived*).
       messages.splice(messages.length - toolMessages.length - 1);
+      progress(calls.length, refused - refusedBefore);
       break;
     }
+    progress(calls.length, refused - refusedBefore);
     if (budgetUsed || explored() >= plan.budget) break;
   }
 
@@ -456,6 +530,8 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   const estimate = Math.ceil(bytesOf(finalMessages) / BYTES_PER_TOKEN);
   if (estimate > finalLimit) return fail({ kind: "context-exhausted", cause: "estimate", tokens: estimate, context: local.context });
   if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
+  where.stage = "final";
+  deps.onProgress?.({ phase: "final", elapsedMs: now() - started });
   const outcome = await client.post(
     "chat/completions",
     {
@@ -571,7 +647,12 @@ export function describeLocalFailure(failure: LocalFailure): string[] {
       ];
     }
     case "timeout":
-      return [`✖ local runner: no result within ${formatMinutes(failure.timeoutMs ?? DEFAULT_TIMEOUT_MINUTES * 60_000)}; the request was stopped.`, nothing];
+      return [
+        `✖ local runner: no result within ${formatMinutes(failure.timeoutMs ?? DEFAULT_TIMEOUT_MINUTES * 60_000)}; ${
+          failure.stage === "final" ? "stopped while waiting for the final answer" : failure.stage === "explore" ? `stopped during exploration turn ${failure.turn}` : "the request was stopped"
+        }.`,
+        nothing,
+      ];
     case "denied-tool":
       return [
         `✖ local runner: the model made ${MAX_REFUSED} refused tool calls (paths outside the work tree, under .git, through a symbolic link, binary files or invalid calls)`,

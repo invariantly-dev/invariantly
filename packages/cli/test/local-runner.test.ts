@@ -7,6 +7,8 @@ import { createClient, parseEndpoint, readApiKey } from "../dist/local-http.js";
 import {
   BYTES_PER_TOKEN,
   describeLocalFailure,
+  describeProgress,
+  formatElapsed,
   finalReserve,
   readBudget,
   loadSystemPrompt,
@@ -19,6 +21,7 @@ import {
   SYSTEM_MAX_BYTES,
   type LocalFailure,
   type LocalNoticeFacts,
+  type LocalProgress,
   type LocalRunnerDeps,
 } from "../dist/local-runner.js";
 import { CANDIDATE, closedPort, finalAnswer, isFinal, startFakeServer, startRecorder, text, toolCalls, type FakeServer, type Recorded, type Script } from "./local-fake-server.js";
@@ -468,6 +471,70 @@ describe("local runner: final answer and context", () => {
     expect(server.closedWhileHanging()).toBe(1);
     expect(server.requests).toHaveLength(1);
     expect(describeLocalFailure({ runner: "local", kind: "timeout", timeoutMs: 3_600_000 })[0]).toBe("✖ local runner: no result within 60 min; the request was stopped.");
+  });
+});
+
+describe("local runner: progress", () => {
+  it("[INV-16] reports each exploration reply and the final request in order, with its own numbers only", async () => {
+    let clock = 0;
+    const server = await fake((request, i) => {
+      clock += 65_000; // each request takes 65 s on the fake clock
+      if (isFinal(request)) return finalAnswer();
+      if (i === 0) return toolCalls([{ name: "read_file", args: { path: "README.md" } }, { name: "read_file", args: { path: ".git/config" } }], { promptTokens: 8123, content: "SECRET-model-text" });
+      return text("SECRET-model-text ready");
+    });
+    const events: LocalProgress[] = [];
+    const r = await run(server, { env: { INVARIANTLY_LOCAL_API_KEY: KEY }, deps: { onProgress: (e) => events.push(e), now: () => clock } });
+    expect(r.result.ok).toBe(true);
+    const [, second, final] = server.requests;
+    const readAfterTurn1 = bytes(second!.body.messages) - bytes(second!.body.messages.slice(0, 2));
+    const budget = r.notices[0]!.budgetBytes;
+    expect(events).toEqual([
+      { phase: "turn", turn: 1, calls: 2, refused: 1, readBytes: readAfterTurn1, budgetBytes: budget, promptTokens: 8123, elapsedMs: 65_000 },
+      { phase: "turn", turn: 2, calls: 0, refused: 0, readBytes: readAfterTurn1, budgetBytes: budget, elapsedMs: 130_000 },
+      { phase: "final", elapsedMs: 130_000 },
+    ]);
+    expect(isFinal(final!)).toBe(true);
+    const lines = events.map(describeProgress);
+    const kib = (n: number) => Math.floor(n / 1024);
+    expect(lines).toEqual([
+      `  turn 1: 2 tool calls (1 refused); ${kib(readAfterTurn1)} of ${kib(budget)} KiB read; server reported 8123 prompt tokens; 1 min 05 s elapsed`,
+      `  turn 2: no tool calls; ${kib(readAfterTurn1)} of ${kib(budget)} KiB read; 2 min 10 s elapsed`,
+      "  final answer requested; 2 min 10 s elapsed",
+    ]);
+    for (const line of lines) expect(line).not.toMatch(new RegExp(`SECRET|README|\\.git|read_file|${KEY}`));
+  });
+
+  it("[INV-16] formats elapsed time as minutes and zero-padded seconds, and a single call without a refusal", () => {
+    expect([0, 999, 45_000, 60_000, 250_000, 362_000, 3_600_000].map(formatElapsed)).toEqual(["0 s", "0 s", "45 s", "1 min 00 s", "4 min 10 s", "6 min 02 s", "60 min 00 s"]);
+    expect(describeProgress({ phase: "turn", turn: 3, calls: 1, refused: 0, readBytes: 12 * 1024 + 5, budgetBytes: 51 * 1024 + 900, elapsedMs: 250_000 })).toBe(
+      "  turn 3: 1 tool call; 12 of 51 KiB read; 4 min 10 s elapsed",
+    );
+  });
+
+  it("[INV-32] a timeout names where the job was: an exploration turn, or waiting for the final answer", async () => {
+    for (const [abortAt, expected, line] of [
+      [1, { stage: "explore", turn: 2 }, "✖ local runner: no result within 60 min; stopped during exploration turn 2."],
+      [2, { stage: "final" }, "✖ local runner: no result within 60 min; stopped while waiting for the final answer."],
+    ] as const) {
+      let n = 0;
+      const client = () => ({
+        close: () => {},
+        post: async (_route: string, body: unknown) => {
+          const index = n++;
+          if (index === abortAt) return { kind: "aborted" as const };
+          const reply = index === 0 ? toolCalls([{ name: "list_files", args: {} }]) : text("ready");
+          void body;
+          return { kind: "response" as const, status: 200, body: Buffer.from(JSON.stringify(reply.json)) };
+        },
+      });
+      const r = await runLocalAgents([{ prompt: PROMPT }], { cwd: repo(), selection: { endpoint: "http://127.0.0.1:9/v1", model: "m" }, system }, { env: {}, client });
+      expect(r).toMatchObject({ ok: false, failure: { kind: "timeout", ...expected } });
+      const failure = (r as { failure: LocalFailure }).failure;
+      if (expected.stage === "final") expect(failure.turn).toBeUndefined();
+      expect(describeLocalFailure(failure)[0]).toBe(line);
+      expect(localExitCodeFor(failure)).toBe(2);
+    }
   });
 });
 
