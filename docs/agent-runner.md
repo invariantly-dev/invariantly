@@ -1,6 +1,6 @@
 # How agent commands run `claude`, or a model server you name
 
-> `analyze` and `propose` (since 0.0.5) and `link` (since 0.0.7) use the `claude` runner. `analyze` can also use the experimental [`local` runner](#the-local-runner-experimental) (unreleased; in the release after 0.0.13).
+> `analyze` and `propose` (since 0.0.5) and `link` (since 0.0.7) use the `claude` runner. `analyze` can also use the experimental [`local` runner](#the-local-runner-experimental) (since 0.0.14).
 
 ## What leaves your machine
 
@@ -34,7 +34,7 @@ Exit codes for agent commands: `0` candidate rules produced (for `link`, any val
 
 ## The `local` runner (experimental)
 
-> Unreleased; in the release after 0.0.13. `analyze` only for now; `propose`, `link`, `init` and `doctor` follow after the measurement below. Design: `.ai/specs/2026-12-15-local-runner.md`.
+> Since 0.0.14. `analyze` only for now; `propose`, `link`, `init` and `doctor` follow after the measurement below. Design: `.ai/specs/2026-12-15-local-runner.md`.
 
 ```bash
 invariantly analyze [dir] --runner local --endpoint <url> --model <name> [--timeout <minutes>] [--context <tokens>] [--json]

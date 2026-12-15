@@ -2,7 +2,7 @@
 
 ## Status
 
-**Early (0.0.x).** The current CLI version is 0.0.13. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
+**Early (0.0.x).** The current CLI version is 0.0.14. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
 
 The idea comes from contracts in [Truss](https://github.com/finiteloop/truss): people read short, precise promises and machines check that the code keeps them. invariantly brings that way of working to existing Python and TypeScript projects, using ordinary tests.
 
@@ -40,7 +40,7 @@ Still planned, not shipped:
 
 Also planned, not shipped, for teams that must show evidence for a software release (starting with suppliers of dual-use software), in this order:
 
-1. **A local-model runner:** agent commands run on a model hosted on your own machine or network, so no repository content leaves it. The `claude` runner stays. A local model will be recommended only after it is measured the same way the `claude` runner's proposals were. In progress: the first part, `analyze --runner local` on a loopback endpoint, is implemented and labelled experimental (unreleased; [details](agent-runner.md#the-local-runner-experimental)); the measurement, the other agent commands and endpoints elsewhere on your network are still planned.
+1. **A local-model runner:** agent commands run on a model hosted on your own machine or network, so no repository content leaves it. The `claude` runner stays. A local model will be recommended only after it is measured the same way the `claude` runner's proposals were. In progress: the first part, `analyze --runner local` on a loopback endpoint, is available and labelled experimental (since 0.0.14; [details](agent-runner.md#the-local-runner-experimental)); the measurement, the other agent commands and endpoints elsewhere on your network are still planned.
 2. **Offline installation**, and a GitHub Action that does not download from npm.
 3. **A per-release evidence export:** a traceability file (CSV or JSON, with checksums) of rules, linked tests and runner reports for one release.
 4. **Verification:** the step above that runs each linked test against a planted violation.
