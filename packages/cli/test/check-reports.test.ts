@@ -725,3 +725,175 @@ describe("check --report with a partial report set", () => {
     }
   }, 60_000);
 });
+
+/** A vitest JSON report of `entries` (file, title, status), relative to the project. */
+const vitestReport = (entries: [string, string, string][]) => JSON.stringify({ testResults: [...new Set(entries.map(([file]) => file))].map((name) => ({
+  name, assertionResults: entries.filter(([file]) => file === name).map(([, title, status]) => ({ ancestorTitles: [], title, status })),
+})) });
+const junitReport = (cases: [string, string][]) => `<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" tests="${cases.length}">${
+  cases.map(([classname, name]) => `<testcase classname="${classname}" name="${name}" time="0.01"/>`).join("")}</testsuite></testsuites>`;
+
+describe("check --report --require-execution", () => {
+  it("[INV-08] fails with exit 1 for each linked rule of a family no supplied report covers (the scratch reproduction, A10)", () => {
+    const root = partialProject();
+    const human = checkIn(root, "--report", "vitest.json", "--require-execution");
+    expect(human.status, human.stderr).toBe(1);
+    expect(human.stdout).toBe("ℹ 3 of 3 rules are not approved yet (proposed 3, to-confirm 0)\n");
+    const lines = human.stderr.split("\n");
+    expect(lines.slice(0, 3)).toEqual([
+      "✖ invariants.yaml: 2 problem(s) (2 test file(s))",
+      "✖ INV-02: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_discount_limit",
+      "✖ INV-03: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_total_non_negative",
+    ]);
+    expect(lines[3]).toMatch(/^Executed: 1 of 3 linked rules; 0 not executed; 2 not covered by a report \(1 reports, /);
+    expect(lines.slice(4)).toEqual([
+      "Execution: required; 2 linked rules not covered by a report",
+      expect.stringMatching(/^Provenance: 1 of 1 reports match this commit \([0-9a-f]{7}\); run not compared$/),
+      "",
+    ]);
+    // A3: with --require-provenance too, on stamped reports: exit 1 and the document names every rule.
+    const json = checkIn(root, "--report", "vitest.json", "--require-provenance", "--require-execution", "--json");
+    expect(json.status).toBe(1);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      ok: false, executionRequired: true, provenance: { required: true }, notExecuted: [],
+      notCovered: [
+        { id: "INV-02", path: "/rules/1", reasons: ["no-report-for-family"] },
+        { id: "INV-03", path: "/rules/2", reasons: ["no-report-for-family"] },
+      ],
+    });
+  }, 60_000);
+
+  it("[INV-08] a provenance refusal comes first: exit 2, nothing on stdout, no coverage judged (A4)", () => {
+    const root = partialProject();
+    rmSync(join(root, "vitest.json.provenance.json"));
+    for (const json of [[], ["--json"]]) {
+      const run = checkIn(root, "--report", "vitest.json", "--require-provenance", "--require-execution", ...json);
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toMatch(/^✖ --require-provenance: 1 of 1 report refused; nothing was checked\n/);
+      expect(run.stderr).not.toMatch(/Executed:|Execution:|not covered|✔/);
+    }
+  }, 60_000);
+
+  it("[INV-08] passes when every linked rule ran in a supplied report (A5), and adds only notCovered and executionRequired to --json", () => {
+    const root = partialProject();
+    writeFileSync(join(root, "pytest.xml"), junitReport([["tests.test_price", "test_discount_limit"], ["tests.test_price", "test_total_non_negative"]]));
+    const human = checkIn(root, "--report", "vitest.json", "--report", "pytest.xml", "--require-execution");
+    expect(human.status, human.stderr).toBe(0);
+    expect(human.stdout).toMatch(/^Executed: 3 of 3 linked rules; 0 not executed; 0 not covered by a report .*\nExecution: required; every linked rule covered by a report\nProvenance: /m);
+    const json = JSON.parse(checkIn(root, "--report", "vitest.json", "--report", "pytest.xml", "--require-execution", "--json").stdout);
+    expect(json).toMatchObject({ ok: true, notCovered: [], executionRequired: true });
+    // Without the flag: the same exit code and human output as before, and the fields say the flag was off.
+    const off = JSON.parse(checkIn(root, "--report", "vitest.json", "--json").stdout);
+    expect(off).toMatchObject({ ok: true, executionRequired: false, notCovered: [{ id: "INV-02" }, { id: "INV-03" }] });
+    expect(checkIn(root, "--report", "vitest.json").stdout).not.toContain("Execution:");
+    // Without --report the document has neither field.
+    const plain = JSON.parse(checkIn(root, "--json").stdout);
+    expect(plain).not.toHaveProperty("notCovered");
+    expect(plain).not.toHaveProperty("executionRequired");
+  }, 60_000);
+
+  it("[INV-08] judges every row of the spec's table: out-of-scope, absent plus out-of-scope, unmatchable, templates, every status", () => {
+    const { root, file } = project(["INV-101", "INV-102", "INV-103", "INV-104", "INV-105", "INV-106"], {
+      "a.test.ts": [
+        'it("[INV-101] runs", () => {});',
+        'it("[INV-102] is absent", () => {});', // absent in a reported family, plus a pytest test below: mixed
+        'it.each([1, 2])("[INV-103] adds %i", () => {});', // only an unmatchable template in a reported family
+        'it("[INV-104] is skipped", () => {});', // not executed: unchanged, exit 1 with or without the flag
+      ].join("\n"),
+      "tests/test_more.py": [
+        "import pytest", "",
+        '@pytest.mark.invariant("INV-102")', "def test_mixed():", "    pass", "",
+        '@pytest.mark.invariant("INV-105")', "def test_only_python():", "    pass", "",
+        '@pytest.mark.invariant("INV-106")', '@pytest.mark.parametrize("n", [1, 2])', "def test_template(n):", "    pass", "",
+      ].join("\n"),
+    });
+    // INV-105 is `to-confirm` (Q3: every status counts).
+    writeFileSync(file, readFileSync(file, "utf8").replace(/(  - id: INV-105\n(?:    .*\n)*?    rationale: .*\n)/, "$1    status: to-confirm\n"));
+    writeFileSync(join(root, "run.json"), vitestReport([["a.test.ts", "[INV-101] runs", "passed"], ["a.test.ts", "[INV-104] is skipped", "skipped"]]));
+    const off = cli(root, "--report", "run.json", "--json");
+    expect(off.status, off.stderr).toBe(1); // INV-104 is not executed, as before
+    const on = cli(root, "--report", "run.json", "--require-execution", "--json");
+    expect(on.status).toBe(1);
+    const doc = JSON.parse(on.stdout);
+    expect(doc.notExecuted).toEqual([{ id: "INV-104", path: "/rules/3" }]);
+    expect(doc.notCovered).toEqual([
+      { id: "INV-102", path: "/rules/1", reasons: ["no-report-for-family"] },
+      { id: "INV-103", path: "/rules/2", reasons: ["unmatchable"] },
+      { id: "INV-105", path: "/rules/4", reasons: ["no-report-for-family"] },
+      { id: "INV-106", path: "/rules/5", reasons: ["no-report-for-family"] },
+    ]);
+    expect(JSON.parse(off.stdout).notCovered).toEqual(doc.notCovered);
+    const human = cli(root, "--report", "run.json", "--require-execution");
+    expect(human.stderr).toContain("✖ invariants.yaml: 5 problem(s) (2 test file(s))\n");
+    expect(human.stderr).toContain("✖ INV-102: linked but not covered by a report: no supplied report has python tests: tests/test_more.py::test_mixed\n");
+    expect(human.stderr).toContain("✖ INV-103: linked but not covered by a report: no report entry can be matched to its tests: a.test.ts::[INV-103] adds %i\n");
+    expect(human.stderr).toContain("Execution: required; 4 linked rules not covered by a report\n");
+    // The order of the lines: not executed, then not covered, then the summary.
+    expect(human.stderr.indexOf("INV-104: linked but not executed")).toBeLessThan(human.stderr.indexOf("INV-102: linked but not covered"));
+  });
+
+  it("[INV-08] a non-literal title leaves its file's entries ambiguous: the rule is not covered, reason unmatchable", () => {
+    const { root } = project(["INV-101", "INV-102"], {
+      "a.test.ts": 'it("[INV-101] runs", () => {});',
+      "b.test.ts": 'it("[INV-102] counts", () => {});\nit("x " + "dynamic", () => {});',
+    });
+    writeFileSync(join(root, "run.json"), vitestReport([["a.test.ts", "[INV-101] runs", "passed"], ["b.test.ts", "[INV-102] counts", "passed"]]));
+    const off = cli(root, "--report", "run.json", "--json");
+    expect(off.status).toBe(0);
+    expect(JSON.parse(off.stdout).warnings.map(({ code }: { code: string }) => code)).toContain("report-entry-ambiguous");
+    const on = cli(root, "--report", "run.json", "--require-execution", "--json");
+    expect(on.status).toBe(1);
+    expect(JSON.parse(on.stdout).notCovered).toEqual([{ id: "INV-102", path: "/rules/1", reasons: ["unmatchable"] }]);
+  });
+
+  it("[INV-08] a rule with tests in an unreported and an unmatchable state gets both reasons on one line", () => {
+    const { root } = project(["INV-101", "INV-102"], {
+      "a.test.ts": 'it("[INV-101] runs", () => {});\nit.each([1])("[INV-102] adds %i", () => {});',
+      "tests/test_x.py": 'import pytest\n\n@pytest.mark.invariant("INV-102")\ndef test_x():\n    pass\n',
+    });
+    writeFileSync(join(root, "run.json"), vitestReport([["a.test.ts", "[INV-101] runs", "passed"]]));
+    const human = cli(root, "--report", "run.json", "--require-execution");
+    expect(human.status).toBe(1);
+    expect(human.stderr).toContain("✖ INV-102: linked but not covered by a report: no supplied report has python tests: tests/test_x.py::test_x; no report entry can be matched to its tests: a.test.ts::[INV-102] adds %i\n");
+    expect(JSON.parse(cli(root, "--report", "run.json", "--require-execution", "--json").stdout).notCovered)
+      .toEqual([{ id: "INV-102", path: "/rules/1", reasons: ["no-report-for-family", "unmatchable"] }]);
+  });
+
+  it("[INV-08] a family whose only report has no entries is not covered, with the report-empty warning (A7)", () => {
+    const { root } = project(["INV-101", "INV-102"], {
+      "a.test.ts": 'it("[INV-101] runs", () => {});',
+      "tests/test_x.py": 'import pytest\n\n@pytest.mark.invariant("INV-102")\ndef test_x():\n    pass\n',
+    });
+    writeFileSync(join(root, "run.json"), vitestReport([["a.test.ts", "[INV-101] runs", "passed"]]));
+    writeFileSync(join(root, "empty.xml"), junitReport([]));
+    const off = cli(root, "--report", "run.json", "--report", "empty.xml");
+    expect(off.status).toBe(0);
+    const on = cli(root, "--report", "run.json", "--report", "empty.xml", "--require-execution");
+    expect(on.status).toBe(1);
+    expect(on.stderr).toContain("⚠ empty.xml: report has no entries\n");
+    expect(on.stderr).toContain("✖ INV-102: linked but not covered by a report: no supplied report has python tests: tests/test_x.py::test_x\n");
+  });
+
+  it("[INV-08] --require-execution without --report is a usage error, and other commands do not know it (A8)", () => {
+    const { root } = project(["INV-101"], { "a.test.ts": 'it("[INV-101] runs", () => {});' });
+    for (const args of [["--require-execution"], ["--require-execution", "--json"], ["--require-execution", "--report-root", "."]]) {
+      const run = cli(root, ...args);
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe("");
+    }
+    expect(cli(root, "--require-execution").stderr).toBe("--require-execution works only with --report\n");
+    const validate = spawnSync(process.execPath, [bin, "validate", "--require-execution"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    expect(validate.status).toBe(2);
+    expect(validate.stderr).toMatch(/^Unknown option '--require-execution'/);
+  });
+
+  it("[INV-08] an invalid registry is reported as before and judges no coverage", () => {
+    const { root, file } = project(["INV-101"], {});
+    writeFileSync(file, "invalid");
+    writeFileSync(join(root, "empty.json"), '{"testResults":[]}');
+    const run = cli(root, "--report", "empty.json", "--require-execution", "--json");
+    expect(run.status).toBe(1);
+    expect(JSON.parse(run.stdout)).toMatchObject({ notCovered: [], executionRequired: true, ruleFacts: [] });
+  });
+});

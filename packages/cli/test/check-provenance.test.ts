@@ -96,14 +96,18 @@ const CASES: { name: string; setup: () => string; args: string[] }[] = [
 
 /**
  * The output with the provenance additions of phase 2 taken out: the one `Provenance:` summary line and the
- * `provenance` fields of `--json`. Everything else must stay byte-identical to the output recorded before phase 2.
+ * `provenance` fields of `--json`; and the additive `--json` fields of `--require-execution` (`notCovered`,
+ * `executionRequired`; .ai/specs/2026-12-15-check-report-require-execution.md, asserted on their own below).
+ * Everything else must stay byte-identical to the output recorded before phase 2.
  */
 function withoutProvenance(output: { status: number | null; stdout: string; stderr: string }, root: string) {
   const strip = (text: string) => text.split("\n").filter((line) => !line.startsWith("Provenance: ")).join("\n");
   let stdout = output.stdout;
   if (stdout.startsWith("{")) {
-    const doc = JSON.parse(stdout) as { provenance?: unknown; reports?: { provenance?: unknown }[] };
+    const doc = JSON.parse(stdout) as { provenance?: unknown; reports?: { provenance?: unknown }[]; notCovered?: unknown; executionRequired?: unknown };
     delete doc.provenance;
+    delete doc.notCovered;
+    delete doc.executionRequired;
     for (const entry of doc.reports ?? []) delete entry.provenance;
     stdout = `${JSON.stringify(doc, null, 2)}\n`;
   }
@@ -132,6 +136,10 @@ describe("characterization: check --report without sidecars", () => {
       const doc = JSON.parse(raw[1]!.stdout) as { provenance: unknown; reports: { provenance: { status: string; olderThanCommit: null } }[] };
       expect(doc.provenance).toEqual({ required: false, commit: null, run: null });
       expect(doc.reports.map(({ provenance }) => [provenance.status, provenance.olderThanCommit])).toEqual(doc.reports.map(() => ["missing", null]));
+      // Without --require-execution: the not-covered rules are listed, the flag is reported off, and `ok` is unchanged.
+      const facts = doc as unknown as { executionRequired: boolean; notCovered: { id: string }[]; ruleFacts: { id: string; linked: boolean; executed: string }[] };
+      expect(facts.executionRequired).toBe(false);
+      expect(facts.notCovered.map(({ id }) => id)).toEqual(facts.ruleFacts.filter((rule) => rule.linked && rule.executed === "unknown").map(({ id }) => id));
     }
     // In a CI run (GITHUB_ACTIONS=true) outside a git repository nothing else changes either.
     expect([[], ["--json"]].map((flags) => withoutProvenance(run(root, [...args, ...flags], ciEnv), root))).toEqual(outputs);
