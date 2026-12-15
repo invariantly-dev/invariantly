@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CANDIDATES_SCHEMA, LINKS_SCHEMA } from "../dist/candidates.js";
 import { createClient, parseEndpoint, readApiKey } from "../dist/local-http.js";
 import {
-  ASSISTANT_MAX_BYTES,
   BYTES_PER_TOKEN,
   describeLocalFailure,
   finalReserve,
@@ -364,14 +363,45 @@ describe("local runner: final answer and context", () => {
       expect(estimate(final)).toBeLessThanOrEqual(context - finalReserve(context));
       for (const request of server.requests.slice(0, -1)) expect(estimate(request)).toBeLessThanOrEqual(context - R_EXPLORE);
       // The call that reached the budget was cut with a note; it is not a refused call.
-      expect(final.body.messages.at(-2).content).toMatch(/read budget used up/);
+      const lastTurn = final.body.messages.slice(final.body.messages.findLastIndex((m: { role: string }) => m.role === "assistant") + 1, -1);
+      expect(lastTurn.some((m: { content: string }) => /read budget used up/.test(m.content))).toBe(true);
       expect(r.result).toMatchObject({ warnings: [] });
       const explored = bytes(final.body.messages.slice(0, -1)) - bytes(final.body.messages.slice(0, 2));
-      // E stays within B plus at most one assistant message and its results' framing (A), so the final request fits.
-      expect(explored).toBeLessThanOrEqual(r.notices[0]!.budgetBytes + ASSISTANT_MAX_BYTES);
+      // E stays within B after every turn, so the final request fits.
+      expect(explored).toBeLessThanOrEqual(r.notices[0]!.budgetBytes);
       expect(r.notices[0]!.budgetBytes).toBeGreaterThan(8 * 1024);
     });
   }
+
+  it("[INV-32] arguments that grow when JSON-escaped, and calls beyond the fourth, never push a job past its read budget", async () => {
+    const tabs = "\t".repeat(1_000);
+    const server = await fake((request, i) =>
+      isFinal(request)
+        ? finalAnswer()
+        : i < 2
+          ? toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt`, start_line: 1 + i * 50 } })))
+          : toolCalls([0, 1, 2, 3, 4, 5, 6, 7].map(() => ({ name: "list_files", args: `{"path":"${tabs}"}` }))),
+    );
+    const r = await run(server, { context: "16384" });
+    expect(r.result.ok, JSON.stringify(r.result)).toBe(true);
+    const final = server.requests.at(-1)!;
+    expect(isFinal(final)).toBe(true);
+    expect(estimate(final)).toBeLessThanOrEqual(16_384 - finalReserve(16_384));
+    const explored = bytes(final.body.messages.slice(0, -1)) - bytes(final.body.messages.slice(0, 2));
+    expect(explored).toBeLessThanOrEqual(r.notices[0]!.budgetBytes);
+  });
+
+  it("[INV-30] a request started with an already-aborted signal settles as aborted and sends nothing", async () => {
+    const server = await fake(() => finalAnswer());
+    const parsed = parseEndpoint(server.url);
+    if (!parsed.ok) throw new Error("parse");
+    const client = createClient(parsed.endpoint, undefined);
+    const controller = new AbortController();
+    controller.abort();
+    expect(await client.post("chat/completions", {}, controller.signal)).toEqual({ kind: "aborted" });
+    client.close();
+    expect(server.connections()).toBe(0);
+  });
 
   it("[INV-32] a context too small for the job is bad-options before any connection, naming the smallest --context that works", async () => {
     const server = await fake(() => finalAnswer());

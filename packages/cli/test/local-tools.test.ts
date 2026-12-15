@@ -148,6 +148,41 @@ describe("local tools: confinement", () => {
     }
   });
 
+  it("[INV-31] a parent directory swapped for a symbolic link after its own check is refused, for each tool", async () => {
+    // O_NOFOLLOW guards only the last segment; the directories on the way are checked again after the open.
+    for (const [name, args] of [
+      ["read_file", { path: "docs/deep/deeper/note.md" }],
+      ["search", { query: "SECRET", path: "docs/deep" }],
+      ["list_files", { path: "docs/deep", depth: 2 }],
+    ] as const) {
+      const t = tree();
+      // Outside the tree, a copy of docs/ made of real directories, so every later segment passes its lstat.
+      const copy = join(t.base, "outside-docs");
+      mkdirSync(join(copy, "deep", "deeper"), { recursive: true });
+      writeFileSync(join(copy, "deep", "deeper", "note.md"), "SECRET-parent-swap\n");
+      writeFileSync(join(copy, "deep", "SECRET-name.md"), "SECRET-parent-swap\n");
+      const real = realToolFs();
+      let swapped = false;
+      const fs: ToolFs = {
+        lstat: async (path) => {
+          const stats = await real.lstat(path);
+          if (!swapped && path === join(t.root, "docs")) {
+            swapped = true;
+            renameSync(join(t.root, "docs"), join(t.base, "docs-moved"));
+            symlinkSync(copy, join(t.root, "docs"));
+          }
+          return stats;
+        },
+        open: (path, flags) => real.open(path, flags),
+        readdir: (path) => real.readdir(path),
+      };
+      const result = await call(t.root, fs, name, args);
+      expect(swapped, name).toBe(true);
+      expect(result.text, name).not.toContain("SECRET");
+      expect(result.refused || result.text.startsWith("error:"), `${name}: ${result.text}`).toBe(true);
+    }
+  });
+
   it("[INV-31] an unknown tool or arguments that are not a JSON object are refused", async () => {
     const t = tree();
     const fs = recordingFs().fs;

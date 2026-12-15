@@ -425,8 +425,11 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
       if (refused >= MAX_REFUSED) return fail({ kind: "denied-tool" });
       // Cut to the bytes left of the read budget; the cut is not a refusal.
       const message: Message = { role: "tool", tool_call_id: (entry.echo as { id: string }).id, content: "" };
-      const left = plan.budget - explored() - bytesOf([...toolMessages, message]) + 2 - 1;
-      if (budgetUsed || bytesOf(content) - 2 > left) {
+      // The framing of this reply's later tool messages is reserved too, so they still fit after the cut.
+      const later = echoed.slice(i + 1).reduce((sum, e) => sum + bytesOf({ role: "tool", tool_call_id: (e.echo as { id: string }).id, content: "" }) + 1, 0);
+      const left = plan.budget - explored() - bytesOf([...toolMessages, message]) + 2 - 1 - later;
+      if (budgetUsed) content = "";
+      else if (bytesOf(content) - 2 > left) {
         budgetUsed = true;
         content = fitJson(content, left - bytesOf(BUDGET_NOTE) + 2, BUDGET_NOTE);
       }
@@ -439,6 +442,12 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
       if (bytesOf(TURNS_NOTE) - 2 <= room) last.content = `${last.content as string}${TURNS_NOTE}`;
     }
     messages.push(...toolMessages);
+    if (explored() > plan.budget) {
+      // Even cut to nothing, this turn does not fit the read budget: it is dropped whole, so `E ≤ B`
+      // holds after every turn and the final request passes check 3 (spec, *Read budget, derived*).
+      messages.splice(messages.length - toolMessages.length - 1);
+      break;
+    }
     if (budgetUsed || explored() >= plan.budget) break;
   }
 
@@ -485,7 +494,8 @@ function echoCall(call: unknown, turn: number, index: number): { echo: Message; 
   const name = typeof fn.name === "string" && /^[\w.-]{1,64}$/.test(fn.name) ? fn.name : "invalid";
   // Some servers send the arguments as an object; they are compared and sent back as JSON text.
   const args = typeof fn.arguments === "string" ? fn.arguments : fn.arguments !== undefined && fn.arguments !== null && typeof fn.arguments === "object" ? JSON.stringify(fn.arguments) : "";
-  const oversized = Buffer.byteLength(args, "utf8") > MAX_ARGUMENT_BYTES;
+  // Measured as sent back (JSON-escaped), so one assistant message stays within ASSISTANT_MAX_BYTES.
+  const oversized = bytesOf(args) - 2 > MAX_ARGUMENT_BYTES;
   return {
     echo: { id, type: "function", function: { name, arguments: oversized || index >= MAX_CALLS_PER_REPLY ? "{}" : args } },
     name: name === "invalid" ? undefined : name,
@@ -496,7 +506,8 @@ function echoCall(call: unknown, turn: number, index: number): { echo: Message; 
 
 /** `text` cut so that its JSON form (without quotes) fits in `bytes`, followed by `note`. */
 function fitJson(text: string, bytes: number, note: string): string {
-  if (bytes <= 0) return note.trimStart();
+  if (bytes < 0) return "";
+  if (bytes === 0) return note;
   let cut = cutBytes(text, bytes);
   while (cut !== "" && bytesOf(cut) - 2 > bytes) cut = cutBytes(cut, Math.max(0, bytes - (bytesOf(cut) - 2 - bytes) - 1));
   return `${cut}${note}`;

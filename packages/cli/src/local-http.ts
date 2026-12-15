@@ -149,6 +149,7 @@ export function createClient(endpoint: LocalEndpoint, key: string | undefined): 
       if (key !== undefined) headers.Authorization = `Bearer ${key}`;
       return new Promise<HttpOutcome>((resolve) => {
         let settled = false;
+        let onAbort = () => {};
         const settle = (outcome: HttpOutcome) => {
           if (settled) return;
           settled = true;
@@ -167,7 +168,7 @@ export function createClient(endpoint: LocalEndpoint, key: string | undefined): 
           // A literal address needs no lookup; any lookup attempt is refused rather than made.
           lookup: (_host: string, _options: unknown, callback: (error: Error) => void) => callback(Object.assign(new Error("no lookup"), { code: "ENOLOOKUP" })),
         } as unknown as RequestOptions);
-        const onAbort = () => {
+        onAbort = () => {
           req.destroy();
           settle({ kind: "aborted" });
         };

@@ -147,11 +147,16 @@ export function pathSegments(path: string): string[] {
 
 const errno = (error: unknown) => (error as NodeJS.ErrnoException).code;
 
+/** A directory checked on the way to a path, re-checked after every open. */
+type Checked = { path: string; dev: number; ino: number };
+
 /** `lstat` of every segment from the root down: no symbolic link anywhere, directories on the way. */
-async function walkSegments(fs: ToolFs, root: string, segments: string[]): Promise<{ path: string; stats: ToolStats }> {
+async function walkSegments(fs: ToolFs, root: string, segments: string[]): Promise<{ path: string; stats: ToolStats; chain: Checked[] }> {
   let current = root;
   let stats = await fs.lstat(root);
+  const chain: Checked[] = [{ path: root, dev: stats.dev, ino: stats.ino }];
   for (const [i, segment] of segments.entries()) {
+    if (i > 0) chain.push({ path: current, dev: stats.dev, ino: stats.ino });
     current = join(current, segment);
     try {
       stats = await fs.lstat(current);
@@ -163,14 +168,31 @@ async function walkSegments(fs: ToolFs, root: string, segments: string[]): Promi
     if (stats.isSymbolicLink()) throw new Refused(REFUSAL.symlink);
     if (i < segments.length - 1 && !stats.isDirectory()) throw new Plain(`not a directory: ${segments.slice(0, i + 1).join("/")}`);
   }
-  return { path: current, stats };
+  return { path: current, stats, chain };
+}
+
+/**
+ * O_NOFOLLOW guards only the last segment: a parent directory swapped for a link after its check
+ * would be followed by the open. So after every open, every directory on the way is checked again
+ * (no link, same device and inode as when it was checked); any change refuses the call.
+ */
+async function recheckChain(fs: ToolFs, chain: readonly Checked[]): Promise<void> {
+  for (const dir of chain) {
+    let now: ToolStats;
+    try {
+      now = await fs.lstat(dir.path);
+    } catch {
+      throw new Refused(REFUSAL.symlink);
+    }
+    if (now.isSymbolicLink() || now.dev !== dir.dev || now.ino !== dir.ino) throw new Refused(REFUSAL.symlink);
+  }
 }
 
 /**
  * Opens what was checked, read-only with O_NOFOLLOW, and refuses it unless the handle's device and
  * inode are the ones `lstat` saw: a path swapped for a link between the check and the open is refused.
  */
-async function openChecked(fs: ToolFs, path: string, expected: ToolStats, kind: "file" | "dir"): Promise<ToolHandle> {
+async function openChecked(fs: ToolFs, path: string, expected: ToolStats, kind: "file" | "dir", chain: readonly Checked[]): Promise<ToolHandle> {
   let handle: ToolHandle;
   try {
     handle = await fs.open(path, kind === "dir" ? DIR_FLAGS : FILE_FLAGS);
@@ -183,6 +205,7 @@ async function openChecked(fs: ToolFs, path: string, expected: ToolStats, kind: 
     const actual = await handle.stat();
     if (actual.dev !== expected.dev || actual.ino !== expected.ino) throw new Refused(REFUSAL.symlink);
     if (kind === "file" ? !actual.isFile() : !actual.isDirectory()) throw new Plain(kind === "file" ? "not a regular file" : "not a directory");
+    await recheckChain(fs, chain);
     return handle;
   } catch (error) {
     await handle.close().catch(() => {});
@@ -191,12 +214,11 @@ async function openChecked(fs: ToolFs, path: string, expected: ToolStats, kind: 
 }
 
 /** A directory's entry names, read only after its handle matched what `lstat` saw, re-checked afterwards. */
-async function listDirectory(fs: ToolFs, path: string, expected: ToolStats): Promise<string[]> {
-  const handle = await openChecked(fs, path, expected, "dir");
+async function listDirectory(fs: ToolFs, path: string, expected: ToolStats, chain: readonly Checked[]): Promise<string[]> {
+  const handle = await openChecked(fs, path, expected, "dir", chain);
   try {
     const names = await fs.readdir(path);
-    const after = await fs.lstat(path);
-    if (after.isSymbolicLink() || after.dev !== expected.dev || after.ino !== expected.ino) throw new Refused(REFUSAL.symlink);
+    await recheckChain(fs, [...chain, { path, dev: expected.dev, ino: expected.ino }]);
     return names.sort();
   } finally {
     await handle.close().catch(() => {});
@@ -227,8 +249,8 @@ export function looksBinary(head: Buffer): boolean {
 }
 
 /** Reads up to `limit` bytes of a checked regular file as text, or refuses it as binary. */
-async function readText(fs: ToolFs, path: string, stats: ToolStats, limit: number): Promise<{ text: string; complete: boolean }> {
-  const handle = await openChecked(fs, path, stats, "file");
+async function readText(fs: ToolFs, path: string, stats: ToolStats, limit: number, chain: readonly Checked[]): Promise<{ text: string; complete: boolean }> {
+  const handle = await openChecked(fs, path, stats, "file", chain);
   try {
     const head = await readBytes(handle, 0, Math.min(BINARY_SNIFF_BYTES, limit));
     if (looksBinary(head)) throw new Refused(REFUSAL.binary);
@@ -273,9 +295,9 @@ async function readFileTool(fs: ToolFs, root: string, args: Args): Promise<strin
   const maxLines = optionalInt(args, "max_lines", 1, READ_MAX_LINES, READ_MAX_LINES);
   const segments = pathSegments(args.path);
   if (segments.length === 0) throw new Plain("not a regular file");
-  const { path, stats } = await walkSegments(fs, root, segments);
+  const { path, stats, chain } = await walkSegments(fs, root, segments);
   if (!stats.isFile()) throw new Plain("not a regular file");
-  const { text, complete } = await readText(fs, path, stats, READ_MAX_SCAN_BYTES);
+  const { text, complete } = await readText(fs, path, stats, READ_MAX_SCAN_BYTES, chain);
   const lines = text.split("\n");
   if (lines.length > 0 && lines[lines.length - 1] === "" && complete) lines.pop();
   if (start > lines.length) return lines.length === 0 ? "(empty file)" : `(the file has ${lines.length} lines; start_line ${start} is past the end)`;
@@ -305,7 +327,7 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
   const caseSensitive = args.case_sensitive === true;
   const needle = caseSensitive ? query : query.toLowerCase();
   const segments = pathSegments(optionalPath(args));
-  const { path, stats } = await walkSegments(fs, root, segments);
+  const { path, stats, chain: top } = await walkSegments(fs, root, segments);
   if (!stats.isDirectory()) throw new Plain("not a directory");
 
   const matches: string[] = [];
@@ -313,10 +335,10 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
   let visited = 0;
   let scanned = 0;
   let stoppedBy: string | undefined;
-  const walk = async (dir: string, rel: string[], dirStats: ToolStats): Promise<void> => {
+  const walk = async (dir: string, rel: string[], dirStats: ToolStats, chain: readonly Checked[]): Promise<void> => {
     let names: string[];
     try {
-      names = await listDirectory(fs, dir, dirStats);
+      names = await listDirectory(fs, dir, dirStats, chain);
     } catch (error) {
       // The directory the call named: its refusal is the call's. A directory found on the way: skipped.
       if (dir !== path) {
@@ -340,7 +362,7 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
       }
       if (childStats.isSymbolicLink()) continue;
       if (childStats.isDirectory()) {
-        if (!SKIPPED_DIRS.has(name)) await walk(child, [...rel, name], childStats);
+        if (!SKIPPED_DIRS.has(name)) await walk(child, [...rel, name], childStats, [...chain, { path: dir, dev: dirStats.dev, ino: dirStats.ino }]);
         continue;
       }
       if (!childStats.isFile()) continue;
@@ -351,7 +373,7 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
       }
       let text: string;
       try {
-        const read = await readText(fs, child, childStats, left);
+        const read = await readText(fs, child, childStats, left, [...chain, { path: dir, dev: dirStats.dev, ino: dirStats.ino }]);
         text = read.text;
         scanned += Buffer.byteLength(text, "utf8");
       } catch (error) {
@@ -370,7 +392,7 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
       }
     }
   };
-  await walk(path, segments, stats);
+  await walk(path, segments, stats, top);
   const out = matches.length === 0 ? ["(no matches)"] : matches;
   if (more) out.push(`[more than ${SEARCH_MAX_MATCHES} matches; narrow the query or the path]`);
   if (stoppedBy !== undefined) out.push(`[search stopped after ${stoppedBy}; narrow the path]`);
@@ -380,15 +402,15 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
 async function listFilesTool(fs: ToolFs, root: string, args: Args): Promise<string> {
   const depth = optionalInt(args, "depth", 1, LIST_MAX_DEPTH, 2);
   const segments = pathSegments(optionalPath(args));
-  const { path, stats } = await walkSegments(fs, root, segments);
+  const { path, stats, chain: top } = await walkSegments(fs, root, segments);
   if (!stats.isDirectory()) throw new Plain("not a directory");
   const entries: string[] = [];
   let visited = 0;
   let truncated = false;
-  const walk = async (dir: string, rel: string[], dirStats: ToolStats, level: number): Promise<void> => {
+  const walk = async (dir: string, rel: string[], dirStats: ToolStats, level: number, chain: readonly Checked[]): Promise<void> => {
     let names: string[];
     try {
-      names = await listDirectory(fs, dir, dirStats);
+      names = await listDirectory(fs, dir, dirStats, chain);
     } catch (error) {
       // The directory the call named: its refusal is the call's. A directory found on the way: skipped.
       if (dir !== path) {
@@ -416,13 +438,13 @@ async function listFilesTool(fs: ToolFs, root: string, args: Args): Promise<stri
       } else if (childStats.isDirectory()) {
         if (SKIPPED_DIRS.has(name)) continue;
         entries.push(`${relPath}/`);
-        if (level < depth) await walk(child, [...rel, name], childStats, level + 1);
+        if (level < depth) await walk(child, [...rel, name], childStats, level + 1, [...chain, { path: dir, dev: dirStats.dev, ino: dirStats.ino }]);
       } else {
         entries.push(relPath);
       }
     }
   };
-  await walk(path, segments, stats, 1);
+  await walk(path, segments, stats, 1, top);
   if (entries.length === 0) entries.push("(empty)");
   if (truncated) entries.push(`[listing stopped at ${entries.length} entries; list a subdirectory]`);
   return entries.join("\n");
