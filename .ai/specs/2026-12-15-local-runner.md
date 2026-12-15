@@ -603,8 +603,8 @@ New contract paths: `packages/cli/src/local-runner.ts`, `packages/cli/src/local-
 | Phase | PR | Content | Gate |
 |---|---|---|---|
 | 1 | PR 1 (`contract-change`) | `local-http.ts`, `local-tools.ts`, `local-runner.ts`, `--runner local` for `analyze` only, loopback only, `INVARIANTLY_LOCAL_API_KEY` (D36), notice, docs labelled experimental, `AGENTS.md` and `SECURITY.md` amended for D36, INV-30–INV-32 and re-wordings (INV-11 included) proposed | Q1–Q9 answered (2026-12-15, D36) |
-| 2 | measurement (no code; research note + docs numbers) | A02 on the blind copy of Pilot A with `analyze --runner local`; pre-registered | PR 1 released |
-| 3 | PR 2 (`contract-change`) | `propose`, `link`, `init` and `doctor` with `--runner local`; D32 measurement of `link` recorded afterwards | the phase-2 measurement recorded, pass or fail (under Q4 (a) a fail does not block, it sets the docs' numbers) |
+| 2 | measurement (no code; research note + docs numbers) | A02 on the blind copy of Pilot A with `analyze --runner local`; pre-registered | PR 1 released. **Recorded 2026-12-15: FAIL** (coverage 0%; #161; `.ai/specs/research/2026-12-15-local-runner-a02-measurement.md`) |
+| 3 | PR 2 (`contract-change`) | `propose`, `link`, `init` and `doctor` with `--runner local`; D32 measurement of `link` recorded afterwards | the phase-2 measurement recorded, pass or fail (under Q4 (a) a fail does not block, it sets the docs' numbers). **Met 2026-12-15:** no longer blocked (Q7) |
 
 Non-loopback endpoints are not a phase of this spec (Q3): they get a follow-up spec.
 
@@ -624,6 +624,7 @@ Non-loopback endpoints are not a phase of this spec (Q3): they get a follow-up s
 ### Phase 2: measurement
 
 7. Pre-register on the measuring issue; run `analyze --runner local` on the blind copy; score per the rubric; record in `.ai/specs/research/` with the fields listed above; update the docs' numbers (and the experimental line only on a pass).
+   - **Recorded (2026-12-15), FAIL:** [`.ai/specs/research/2026-12-15-local-runner-a02-measurement.md`](research/2026-12-15-local-runner-a02-measurement.md), pre-registered on #161. Attempt 1 (a 4-bit quantized Qwen-class model of about 27B parameters) was a technical failure: the server ran out of memory on the second request (exit `2`), so the one allowed repeat was used. Attempt 2 (a Qwen-class coder model of about 7B parameters) made no tool call and returned no candidates (exit `1`): coverage 0% (0 / 0 / 17), noise not defined, owner-added rule missed. The docs state the numbers; the experimental label stays. Phase 3 is no longer blocked (Q7: PR 2 starts after the measurement is recorded, whatever its result).
 
 ### Phase 3: the other commands and `doctor`
 
