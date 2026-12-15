@@ -69,7 +69,7 @@ pytest --junitxml=pytest.xml
 npx @invariantly/cli check --report pytest.xml
 ```
 
-Pass only reports produced by the same workflow run on the same commit. Evidence is combined across reports, so a stale report (from an earlier run or another commit) can hide a test that no longer runs; [`stamp`](#stamp-a-runner-report-stamp) the reports in the job that ran the tests and `check --report` warns about a report that belongs to another commit or run, or, with `--require-provenance`, refuses it (see *Report provenance* below). Write reports to a per-run location, for example `$RUNNER_TEMP`, and move them between jobs only as artifacts of the same run. For each family you include, pass every shard's report and every job's report. `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and the same path spelling is read once. Distinct spellings are read separately because symlinks can make them resolve to different files. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
+Pass only reports produced by the same workflow run on the same commit. Evidence is combined across reports, so a stale report (from an earlier run or another commit) can hide a test that no longer runs; [`stamp`](#stamp-a-runner-report-stamp) the reports in the job that ran the tests and `check --report` warns about a report that belongs to another commit or run, or, with `--require-provenance`, refuses it (see *Report provenance* below). Write reports to a per-run location, for example `$RUNNER_TEMP`, and move them between jobs only as artifacts of the same run. For each family you include, pass every shard's report and every job's report; a family whose reports are all left out is counted as *not covered by a report*, which fails only with [`--require-execution`](#require-execution---require-execution). `--report` is repeatable up to 32 times and accepts Vitest/Jest JSON or JUnit XML by content. Paths are relative to the current directory and the same path spelling is read once. Distinct spellings are read separately because symlinks can make them resolve to different files. Combine the flags with `--json` or `--base`. Report entries are evidence only. The CLI opens just the named report files and never runs a test or fetches a file.
 
 `--report-root <dir>` is repeatable and requires `--report`. Use a runner's absolute prefix (such as `/__w/repo/repo` or `C:\work\repo`) when its absolute paths start somewhere else, or a subdirectory of the registry's directory (such as `backend`) when it emits paths or pytest keys relative to that subdirectory. Roots match paths as strings. Each must be nonempty and contain no `..` segment.
 
@@ -78,10 +78,10 @@ A passing or failing linked test counts as executed. A failing linked test produ
 The human output ends with a summary line such as `Executed: 40 of 45 linked rules; 3 not executed; 2 not covered by a report (2 reports, 1,204 entries, 1,190 matched)`. When some active links cannot be matched to any report entry (execution `unmatchable`: a non-literal title, an `.each`/`.for` test none of whose entries can be attributed to its title template, or an ambiguous match), a second line (since 0.0.9) gives their number, for example `43 linked tests could not be matched to a report entry`. Such links are neither evidence nor a failure. *Amended 2026-12-13, external review (since 0.0.10):* a literal title no longer always wins over a template. When an `.each`/`.for` template, a test with a non-literal title, or a test in a helper or loop in the same file could also have produced an entry with a literal test's exact title, that entry is ambiguous: it counts for neither test, and a `report-entry-ambiguous` warning names both declarations (`file:line`). To avoid it, give the literal test a title no template in its file can render, or put the two tests in separate `describe` blocks. *Amended 2026-12-13, external review of 0.0.10 (since 0.0.11):* when one file record of a report holds more entries with a literal test's title than the scan has declarations for it, and some of those entries ran while others did not, none of them counts: a test registered outside the file, such as by an imported helper, may share the title, so a skipped test cannot take its twin's pass. The link becomes `unmatchable`, and one `report-entry-ambiguous` warning gives the numbers of entries and declarations. When all such entries ran, the pass still counts. *Amended 2026-12-13, external review of 0.0.11 (since 0.0.12):* the same holds for an `.each`/`.for` template, per exact rendered title within one file record: when the same rendered title was both run and not run, those entries count for nothing and one `report-entry-ambiguous` warning names the template's `file:line`; the template's other rendered titles keep their evidence. When some entries were dropped this way and none of the remaining ones ran, the link is `unmatchable` (exit `0`), not `skipped`. Each `report-entry-ambiguous` warning appears once per report, file, title and reason (compared in full, not by the shortened text shown), with the number of entries when there are several, for example `… :: "refund 1" (2 entries; could be any of test/orders.test.ts:3, test/orders.test.ts:4)`. The `report-entries-unmatched` warning gives the count and names the first five unmatched entries (file and title, JSON-quoted; a text longer than 160 characters is shown as its first 120, `…`, and its last 40, so case parameters at the end stay visible, also in `report-entry-ambiguous`), then `and N more`. See [Runner reports](format.md#runner-reports).
 
 - **Exit `0`** means the static check passed and there are no linked rules known to lack execution.
-- **Exit `1`** means the static check failed or a linked rule lacks execution.
-- **Exit `2`** covers usage or file errors, including any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file, and, with `--require-provenance`, any report whose provenance is not `match` (see [Require provenance](#require-provenance---require-provenance)). File errors do not print a JSON document.
+- **Exit `1`** means the static check failed or a linked rule lacks execution, and, with `--require-execution`, that a linked rule has no execution evidence in the supplied reports (see [Require execution](#require-execution---require-execution)).
+- **Exit `2`** covers usage or file errors, including `--require-execution` without `--report`, any report that is unreadable, malformed, over 64 MiB, or nonempty with no entry that maps to a scanned test file, and, with `--require-provenance`, any report whose provenance is not `match` (see [Require provenance](#require-provenance---require-provenance)). File errors do not print a JSON document.
 
-`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, since 0.0.13, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`) and, since 0.0.13, a top-level `provenance`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
+`check --json` adds `reports[]` (`path`, `format`, `families`, `entries`, `matched`, `ambiguous`, and, since 0.0.13, `provenance`), `notExecuted[]` (`id`, `path`), `ruleFacts[]` (`id`, `path`, `linked`, `executed`), since 0.0.13 a top-level `provenance`, and, in the next release, `notCovered[]` (`id`, `path`, `reasons`) and `executionRequired`. `executed` is `yes`, `no`, `unknown`, or `null` for an unlinked rule. Active `links[]` entries gain `execution`. Warnings stay in `warnings[]`. See [Runner reports](format.md#runner-reports) for mapping and known limits.
 
 ### Report provenance (advisory)
 
@@ -154,6 +154,42 @@ Three limits to plan for. Strict mode is a consistency check, not a proof of ori
 - **Locally, without `--run-id`, strict mode compares the file and the commit only.** There is no run to compare, so any report stamped for HEAD with the same bytes matches, however old the test run.
 
 Strict mode refuses mistakes it can see; it does not make a report genuine. A report and a sidecar written together by someone who means to deceive pass it, as the paragraph above says.
+
+A passing provenance check covers only the reports you pass to `check`: a test job whose report is not passed is not noticed. `--require-execution` (below) fails on the linked rules such a gap leaves without evidence.
+
+### Require execution: `--require-execution`
+
+> **In the next release (unreleased).** Earlier versions reject `--require-execution` as an unknown option (exit `2`).
+
+```bash
+npx @invariantly/cli check --report vitest.json --report pytest.xml --require-provenance --require-execution
+```
+
+Without the flag, a linked rule none of whose tests ran in the supplied reports is counted in the summary as *not covered by a report* and does not change the exit code. With `--require-execution`, every such rule is a problem and `check` exits `1`. A rule is *not covered* when it has at least one active linked test, none of its linked tests passed or failed in a report, and it is not already *not executed*. Each one is named with its reasons:
+
+| Reason | When | What to do |
+|---|---|---|
+| `no-report-for-family` | an active linked test belongs to a family (`javascript` or `python`) of which no supplied report has a matched entry, including a family whose only report has zero entries (an `.each` or `parametrize` test of such a family gets this reason, not `unmatchable`) | pass that family's reports, every shard and every job |
+| `unmatchable` | an active linked test in a reported family that no report entry can be matched to: a non-literal title, an `.each`/`.for` template none of whose entries can be attributed to it, or an ambiguous entry | link a test with a literal title that no template in its file can render, or rename the ambiguous tests |
+
+```text
+✖ invariants.yaml: 2 problem(s) (2 test file(s))
+✖ INV-02: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_discount_limit
+✖ INV-03: linked but not covered by a report: no supplied report has python tests: tests/test_price.py::test_total_non_negative
+Executed: 1 of 3 linked rules; 0 not executed; 2 not covered by a report (1 reports, 1 entries, 1 matched)
+Execution: required; 2 linked rules not covered by a report
+Provenance: required; 1 of 1 reports match this commit (a02bac3); run not compared
+```
+
+A rule with both reasons gets one line naming both, each with its tests. With the flag and no rule missing, the extra line reads `Execution: required; every linked rule covered by a report`. Every rule counts, whatever its `status`, as in the static check.
+
+- **Order.** Usage and report file errors (exit `2`) come first. With `--require-provenance`, a refused report exits `2` before anything is checked, so coverage is not judged and only the refusal is printed. Then the static check and execution are evaluated as without the flag, and the not-covered rules are added. Exit `1` when any problem exists.
+- **`--json`.** Whenever `--report` is given, the document has `notCovered[]` (`id`, `path`, `reasons`, in registry order; `reasons` is an open set: ignore values you do not know) and `executionRequired` (`true` with the flag). With the flag and a non-empty `notCovered`, `ok` is `false`. The tests behind each reason are in `links[]` (`execution`). Without `--report`, neither field is present.
+- **Without the flag** the exit code and the human output are those of 0.0.14; the `--json` document gains only the two fields above.
+- **Usage error (exit `2`):** `--require-execution` without `--report` (`--require-execution works only with --report`). Other commands reject it as an unknown option.
+- **Deliberately partial runs.** A local run of one family's tests leaves the flag off and gets the old result: the not-covered rules are counted, not failed. The flag is meant for the CI job that collects every report of the run.
+
+What a green result under the flag means: every rule has an active linked test, and every linked rule has at least one linked test that a supplied report shows as executed (passed or failed); with `--require-provenance` too, every supplied report is stamped for this commit, and for this run when a run identity is known. It does **not** mean that every test job of the run sent its report: a job whose rules each have another executed test elsewhere can still be missing unnoticed. A list of required jobs is planned. It is not a proof that the reports are genuine, and invariantly does not claim to meet any release-evidence or certification requirement.
 
 ## Report a contract change: `check --base`
 

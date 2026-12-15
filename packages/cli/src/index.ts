@@ -127,6 +127,10 @@ const HELP_STRICT = `    --require-provenance                 Refuse every repor
                                          by invariantly stamp) is missing, does not match HEAD and
                                          the CI run, or cannot be checked: exit 2, naming each
                                          refused report, no --json document. Requires --report.
+    --require-execution                  Exit 1 for every linked rule none of whose tests ran
+                                         in the supplied reports (no report of its test family,
+                                         or no report entry matches its tests). For the CI job
+                                         that collects every report of the run. Requires --report.
     --run-id <id>, --run-attempt <n>     The CI run to compare manifests with; overrides
                                          GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT (read when
                                          GITHUB_ACTIONS=true). Requires --report.`;
@@ -190,6 +194,7 @@ const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
 const CHECK_OPTIONS = {
   "require-provenance": { type: "boolean" },
+  "require-execution": { type: "boolean" },
   "run-id": { type: "string" },
   "run-attempt": { type: "string" },
 } as const;
@@ -220,7 +225,7 @@ async function main(argv: string[]): Promise<number> {
   }
   // Without `check`, the three strict-provenance keys are simply absent; without `analyze`, the local-runner keys.
   const { values, positionals } = parsed as typeof parsed & {
-    values: { "require-provenance"?: boolean; "run-id"?: string; "run-attempt"?: string } & { [K in keyof typeof ANALYZE_OPTIONS]?: string };
+    values: { "require-provenance"?: boolean; "require-execution"?: boolean; "run-id"?: string; "run-attempt"?: string } & { [K in keyof typeof ANALYZE_OPTIONS]?: string };
   };
 
   if (positionals[0] === "stamp") {
@@ -259,6 +264,12 @@ ${HELP_STRICT}
       console.error(message);
       return 2;
     }
+  }
+  // Required execution (.ai/specs/2026-12-15-check-report-require-execution.md). Only `check` gets here with it.
+  const requireExecution = values["require-execution"] === true;
+  if (values["require-execution"] !== undefined && !reportPaths.length) {
+    console.error("--require-execution works only with --report");
+    return 2;
   }
   // Strict provenance (phase 3). Only `check` gets here with these flags (see the parse above).
   const requireProvenance = values["require-provenance"] === true;
@@ -420,7 +431,7 @@ ${HELP_STRICT}
         reports: read.map(({ size, sha256, startTime }, index) => ({ sha256, bytes: size, startTime, sidecar: sidecars[index]! })),
       };
       const reports = read.map(({ report }) => report);
-      const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots, provenance } })).result;
+      const checked = (await checkRegistryText(text, file, schema, { runnerReports: { reports, roots, provenance, requireExecution } })).result;
       if (ref !== undefined) comparison = await compareWithBase(file, schema, ref);
       if (!values.json) for (const warning of checked.warnings) if (warning.code !== RULES_NOT_APPROVED) console.error(`⚠ ${warning.message}`);
       result = checked;
@@ -476,7 +487,8 @@ function printCheck(file: string, result: CheckResult): void {
     console.log(`✔ ${file}: ${result.ruleCount} rule(s), each with an active test (${scanned})`);
     return;
   }
-  const count = result.untested.length + result.unknownMarkers.length + result.linkProblems.length + (result.notExecuted?.length ?? 0);
+  const count = result.untested.length + result.unknownMarkers.length + result.linkProblems.length + (result.notExecuted?.length ?? 0)
+    + (result.executionRequired ? result.notCovered?.length ?? 0 : 0);
   console.error(`✖ ${file}: ${count} problem(s) (${scanned})`);
   for (const rule of result.untested) {
     const skipped = rule.skipped > 0 ? ` (${rule.skipped} skipped or todo)` : "";
@@ -499,6 +511,7 @@ function printExecutionSummary(result: CheckResult): void {
       .map((link) => `${link.ref ?? link.file + ":" + link.line} (${link.execution === "absent" ? "absent from reports" : "skipped in reports"})`));
     console.error(`✖ ${id}: linked but not executed: ${[...tests].join(", ")}`);
   }
+  if (result.executionRequired) for (const rule of result.notCovered ?? []) console.error(`✖ ${rule.id}: linked but not covered by a report: ${notCoveredDetail(result, rule.id)}`);
   const linked = result.ruleFacts.filter((rule) => rule.linked).length;
   const executed = result.ruleFacts.filter((rule) => rule.executed === "yes").length;
   const notExecuted = result.notExecuted.length;
@@ -510,8 +523,33 @@ function printExecutionSummary(result: CheckResult): void {
   // Amendment A2: links whose tests no report entry can match (parameterised titles, non-literal titles, ambiguity).
   const unmatchable = result.links.filter((link) => link.execution === "unmatchable").length;
   if (unmatchable) output(`${count(unmatchable)} linked ${unmatchable === 1 ? "test" : "tests"} could not be matched to a report entry`);
+  if (result.executionRequired) {
+    const missing = result.notCovered?.length ?? 0;
+    output(`Execution: required; ${missing ? `${count(missing)} linked ${missing === 1 ? "rule" : "rules"} not covered by a report` : "every linked rule covered by a report"}`);
+  }
   const provenance = provenanceSummary(result);
   if (provenance) output(provenance);
+}
+
+/**
+ * Why a not-covered rule has no execution evidence, with its tests: one part per test family without a supplied
+ * report, then one for tests in a reported family that no report entry can be matched to.
+ */
+function notCoveredDetail(result: CheckResult, id: string): string {
+  const reported = new Set(result.reports?.flatMap((report) => report.families) ?? []);
+  const groups = new Map<string, Set<string>>();
+  for (const link of result.links) {
+    if (link.id !== id || link.execution === undefined) continue;
+    const family = link.file.endsWith(".py") ? "python" : "javascript";
+    const reason = !reported.has(family) ? `no supplied report has ${family} tests`
+      : link.execution === "unmatchable" ? "no report entry can be matched to its tests" : undefined;
+    if (reason === undefined) continue;
+    let tests = groups.get(reason);
+    if (!tests) groups.set(reason, tests = new Set());
+    tests.add(link.ref ?? `${link.file}:${link.line}`);
+  }
+  return [...groups].sort(([a], [b]) => (a.startsWith("no supplied") === b.startsWith("no supplied") ? (a < b ? -1 : 1) : a.startsWith("no supplied") ? -1 : 1))
+    .map(([reason, tests]) => `${reason}: ${[...tests].join(", ")}`).join("; ");
 }
 
 /** The `Provenance:` summary line (advisory): how many reports' sidecars match the commit (and run) checked. */

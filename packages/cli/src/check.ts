@@ -66,9 +66,24 @@ export interface CheckResult {
   reports?: ReportSummary[];
   notExecuted?: RuleLocation[];
   ruleFacts?: RuleFact[];
+  /**
+   * With `--report`: rules with an active linked test and none executed in the supplied reports (`executed:
+   * "unknown"`), in registry order, with why. They fail the check only with `--require-execution`.
+   */
+  notCovered?: NotCoveredRule[];
+  /** With `--report`: whether `--require-execution` was given. */
+  executionRequired?: boolean;
   /** With `--report` and provenance input: the identity the sidecars were compared with. */
   provenance?: ExpectedProvenance;
 }
+
+/**
+ * Why a linked rule has no execution evidence in the supplied reports. An open enum: `no-report-for-family` (an
+ * active linked test belongs to a family, `javascript` or `python`, of which no supplied report has a matched
+ * entry) and `unmatchable` (an active linked test in a reported family that no report entry can be matched to).
+ */
+export type NotCoveredReason = "no-report-for-family" | "unmatchable";
+export interface NotCoveredRule { id: string; path: string; reasons: NotCoveredReason[] }
 
 type TestExecution = "passed" | "failed" | "skipped" | "absent" | "out-of-scope" | "unmatchable";
 interface RuleLocation { id: string; path: string }
@@ -162,7 +177,8 @@ const MARKER = /\[(INV-[0-9]{2,})\]/g;
 export interface CheckOptions {
   /** Receives diagnostics that do not change the result: lexical faults, configuration problems, `skipif` coverage. */
   warn?: (message: string) => void;
-  runnerReports?: { reports: RunnerReport[]; roots: string[]; provenance?: ProvenanceInput };
+  /** `requireExecution` (`--require-execution`): a linked rule without execution evidence fails the check. */
+  runnerReports?: { reports: RunnerReport[]; roots: string[]; provenance?: ProvenanceInput; requireExecution?: boolean };
 }
 
 /**
@@ -214,7 +230,8 @@ export async function checkRegistryText(
       return { path: report.path, format: report.format, entries: report.entries.length, families: [], matched: 0, ambiguous: 0 };
     });
     const provenance = reports && options.runnerReports?.provenance ? compareProvenance(reports, options.runnerReports.provenance, warn) : undefined;
-    return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [], ...provenance } : {}) } };
+    const executionRequired = options.runnerReports?.requireExecution === true;
+    return { result: { ...registry, ...empty, ...(reports ? { reports, notExecuted: [], ruleFacts: [], notCovered: [], executionRequired, ...provenance } : {}) } };
   }
 
   const rules = (parse(text) as { rules: { id: string; tests?: string[]; status?: string }[] }).rules;
@@ -362,6 +379,8 @@ export async function checkRegistryText(
     ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn)
     : undefined;
   const reportFacts = evidence ? applyRunnerEvidence(evidence, rules, index, knownLinks, warn) : undefined;
+  // `--require-execution` only reads the facts above: a linked rule none of whose tests ran in a supplied report.
+  const executionRequired = options.runnerReports?.requireExecution === true;
   // After every evidence warning: provenance never changes evidence, `ok` or the exit code (phase 2, advisory).
   const provenance = reportFacts && options.runnerReports?.provenance
     ? compareProvenance(reportFacts.reports, options.runnerReports.provenance, warn)
@@ -372,7 +391,8 @@ export async function checkRegistryText(
   return {
     result: {
       ...registry,
-      ok: untested.length === 0 && unknownMarkers.length === 0 && linkProblems.length === 0 && !reportFacts?.notExecuted.length,
+      ok: untested.length === 0 && unknownMarkers.length === 0 && linkProblems.length === 0 && !reportFacts?.notExecuted.length
+        && !(executionRequired && reportFacts?.notCovered.length),
       testFileCount: found.js.length + pyFiles.length,
       untested,
       unknownMarkers,
@@ -381,6 +401,7 @@ export async function checkRegistryText(
       warnings,
       linkNotes,
       ...reportFacts,
+      ...(reportFacts ? { executionRequired } : {}),
       ...provenance,
     },
     scan: { index, inTestSet, faulted },
@@ -1345,8 +1366,11 @@ interface ReportOutcomes { passed: Set<string>; failed: Set<string> }
 function applyRunnerEvidence(
   evidence: ReturnType<typeof matchRunnerReports>, rules: readonly { id: string }[], index: TestIndex,
   links: TestLink[], warn: (warning: Warning) => void,
-): { reports: ReportSummary[]; ruleFacts: RuleFact[]; notExecuted: RuleLocation[] } {
+): { reports: ReportSummary[]; ruleFacts: RuleFact[]; notExecuted: RuleLocation[]; notCovered: NotCoveredRule[] } {
   const testsByRule = new Map<string, Set<TestExecution>>();
+  // Per rule, why an active link gives no evidence: its family has no supplied report (whatever its execution,
+  // which is `unmatchable` for a template before the family's scope is looked at), or it cannot be matched.
+  const reasonsByRule = new Map<string, Set<NotCoveredReason>>();
   const warned = new Set<string>();
   for (const link of links) {
     const tests = link.ref === undefined ? [] : index.tests(link.ref);
@@ -1386,6 +1410,13 @@ function applyRunnerEvidence(
       execution = evidence.families.has(family) ? "absent" : "out-of-scope";
     }
     link.execution = execution;
+    const reason: NotCoveredReason | undefined = !evidence.families.has(family) ? "no-report-for-family"
+      : execution === "unmatchable" ? "unmatchable" : undefined;
+    if (reason) {
+      let reasons = reasonsByRule.get(link.id);
+      if (!reasons) reasonsByRule.set(link.id, reasons = new Set());
+      reasons.add(reason);
+    }
     let states = testsByRule.get(link.id);
     if (!states) testsByRule.set(link.id, states = new Set());
     states.add(execution);
@@ -1399,7 +1430,12 @@ function applyRunnerEvidence(
     return { id, path: `/rules/${index}`, linked: states !== undefined, executed };
   });
   const notExecuted = ruleFacts.filter((fact) => fact.executed === "no").map(({ id, path }) => ({ id, path }));
-  return { reports: evidence.summaries, ruleFacts, notExecuted };
+  const order: NotCoveredReason[] = ["no-report-for-family", "unmatchable"];
+  const notCovered = ruleFacts.filter((fact) => fact.linked && fact.executed === "unknown").map(({ id, path }) => {
+    const reasons = reasonsByRule.get(id);
+    return { id, path, reasons: order.filter((reason) => reasons?.has(reason)) };
+  });
+  return { reports: evidence.summaries, ruleFacts, notExecuted, notCovered };
 }
 
 export function isJsxPath(path: string): boolean {
