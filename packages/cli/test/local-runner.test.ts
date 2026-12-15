@@ -1,0 +1,593 @@
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { CANDIDATES_SCHEMA, LINKS_SCHEMA } from "../dist/candidates.js";
+import { createClient, parseEndpoint, readApiKey } from "../dist/local-http.js";
+import {
+  BYTES_PER_TOKEN,
+  describeLocalFailure,
+  describeProgress,
+  formatElapsed,
+  finalReserve,
+  readBudget,
+  loadSystemPrompt,
+  LOCAL_FAILURE_KINDS,
+  localExitCodeFor,
+  MAX_TURNS,
+  planJob,
+  R_EXPLORE,
+  runLocalAgents,
+  SYSTEM_MAX_BYTES,
+  type LocalFailure,
+  type LocalNoticeFacts,
+  type LocalProgress,
+  type LocalRunnerDeps,
+} from "../dist/local-runner.js";
+import { CANDIDATE, closedPort, finalAnswer, isFinal, startFakeServer, startRecorder, text, toolCalls, type FakeServer, type Recorded, type Script } from "./local-fake-server.js";
+
+// Unit tests of the local runner (local-runner.ts) and its network module (local-http.ts) against a
+// fake OpenAI-compatible server in this process (loopback, random port). No model, no `claude`.
+
+const servers: Array<{ close(): Promise<void> }> = [];
+afterEach(async () => {
+  while (servers.length) await servers.pop()!.close();
+});
+async function fake(script: Script): Promise<FakeServer> {
+  const server = await startFakeServer(script);
+  servers.push(server);
+  return server;
+}
+
+const system = await loadSystemPrompt();
+const PROMPT = "Find the promises of this repository.";
+const KEY = "sentinel-local-7f3a";
+
+function repo() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "invariantly-local-")));
+  mkdirSync(join(root, "src"));
+  mkdirSync(join(root, ".git"));
+  writeFileSync(join(root, ".git", "config"), "SECRET-git-config\n");
+  writeFileSync(join(root, "README.md"), "# demo\nRefunds never exceed the charge.\n");
+  writeFileSync(join(root, "src", "refund.ts"), "export const refund = (a: number) => a;\n");
+  for (let i = 0; i < 6; i++) writeFileSync(join(root, `big${i}.txt`), `${"lorem ipsum dolor sit amet ".repeat(4)}\n`.repeat(4_000));
+  return root;
+}
+
+async function run(server: { url: string }, extra: { env?: Record<string, string | undefined>; context?: string; timeout?: string; output?: "links"; deps?: Partial<LocalRunnerDeps>; root?: string } = {}) {
+  const notices: LocalNoticeFacts[] = [];
+  const result = await runLocalAgents(
+    [{ prompt: PROMPT, ...(extra.output ? { output: extra.output } : {}) }] as never,
+    { cwd: extra.root ?? repo(), selection: { endpoint: server.url, model: "test-model", context: extra.context, timeout: extra.timeout }, system },
+    { env: extra.env ?? {}, onReady: (facts) => notices.push(facts), ...(extra.deps ?? {}) },
+  );
+  return { result: result as { ok: true; candidates: unknown[]; links?: unknown[]; warnings: string[] } | { ok: false; failure: LocalFailure }, notices };
+}
+const failureOf = (r: Awaited<ReturnType<typeof run>>) => {
+  expect(r.result.ok).toBe(false);
+  return (r.result as { failure: LocalFailure }).failure;
+};
+const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
+/** check 3's estimate of a recorded request: its messages and tools ÷ 2.5. */
+const estimate = (request: Recorded) => (bytes(request.body.messages) + (request.body.tools ? bytes(request.body.tools) : 0)) / BYTES_PER_TOKEN;
+
+describe("local runner: the loop", () => {
+  it("[INV-13] runs read-only tools for the model, sends back only the tool calls, then asks for the final answer without tools and with the schema", async () => {
+    const server = await fake((request, i) =>
+      isFinal(request) ? finalAnswer() : i === 0 ? toolCalls([{ name: "read_file", args: { path: "README.md" } }, { name: "list_files", args: {} }], { content: "thinking aloud", reasoning: "SECRET-reasoning" }) : text("ready"),
+    );
+    const r = await run(server);
+    expect(r.result).toEqual({ ok: true, candidates: [CANDIDATE], warnings: [] });
+    expect(server.requests).toHaveLength(3);
+    const [first, second, final] = server.requests;
+    expect(first!.body).toEqual({
+      model: "test-model",
+      messages: [
+        { role: "system", content: system.system },
+        { role: "user", content: PROMPT },
+      ],
+      tools: expect.any(Array),
+      tool_choice: "auto",
+      parallel_tool_calls: false,
+      stream: false,
+    });
+    // The assistant message carries only the tool calls: no text, no reasoning.
+    const assistant = second!.body.messages[2];
+    expect(Object.keys(assistant).sort()).toEqual(["role", "tool_calls"]);
+    expect(JSON.stringify(second!.body)).not.toMatch(/thinking aloud|SECRET-reasoning/);
+    const tool = second!.body.messages[3];
+    expect(tool).toMatchObject({ role: "tool", tool_call_id: assistant.tool_calls[0].id });
+    expect(tool.content).toBe("1: # demo\n2: Refunds never exceed the charge.");
+    // The final request: no tools, response_format with CANDIDATES_SCHEMA byte for byte, the schema also as text.
+    expect(final!.body.tools).toBeUndefined();
+    expect(final!.body.tool_choice).toBeUndefined();
+    expect(JSON.stringify(final!.body.response_format)).toBe(JSON.stringify({ type: "json_schema", json_schema: { name: "candidates", strict: true, schema: CANDIDATES_SCHEMA } }));
+    expect(final!.body.messages.at(-1)).toEqual({ role: "user", content: `${system.finalPrefix}\n${JSON.stringify(CANDIDATES_SCHEMA)}` });
+    expect(final!.body.messages.at(-2).content).not.toBe("ready"); // the no-tool reply's text is not kept
+    expect(final!.body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user", "assistant", "tool", "tool", "user"]);
+    for (const request of server.requests) {
+      expect(request.body).not.toHaveProperty("max_tokens");
+      expect(request.body).not.toHaveProperty("max_completion_tokens");
+      expect(request.body).not.toHaveProperty("temperature");
+    }
+  });
+
+  it("[INV-13] a link job's final request carries LINKS_SCHEMA byte for byte", async () => {
+    const server = await fake((request) => (isFinal(request) ? text(JSON.stringify({ links: [] })) : text("none")));
+    const r = await run(server, { output: "links" });
+    expect(r.result).toEqual({ ok: true, links: [], warnings: [] });
+    expect(JSON.stringify(server.requests[1]!.body.response_format.json_schema.schema)).toBe(JSON.stringify(LINKS_SCHEMA));
+  });
+
+  it("[INV-14] sends each request once, one connection per request, and never retries a failed one", async () => {
+    const ok = await fake((request, i) => (isFinal(request) ? finalAnswer() : i < 2 ? toolCalls([{ name: "list_files", args: {} }]) : text("done")));
+    await run(ok);
+    expect(ok.requests).toHaveLength(4);
+    expect(ok.connections()).toBe(4);
+    const failing = await fake(() => ({ status: 500, json: { error: "boom" } }));
+    const r = await run(failing);
+    expect(failureOf(r)).toMatchObject({ kind: "server-error", status: 500 });
+    expect(failing.requests).toHaveLength(1);
+  });
+
+  it("[INV-16] answers a reply's calls beyond the fourth with an error result, refuses malformed or oversized arguments, and warns with the count", async () => {
+    const server = await fake((request, i) => {
+      if (isFinal(request)) return finalAnswer();
+      if (i === 0) return toolCalls([1, 2, 3, 4, 5, 6].map(() => ({ name: "list_files", args: {} })));
+      if (i === 1) return toolCalls([{ name: "read_file", args: "{not json" }, { name: "read_file", args: { path: "x".repeat(2_000) } }, { name: "rm_rf", args: {} }]);
+      return text("done");
+    });
+    const r = await run(server);
+    expect(r.result).toMatchObject({ ok: true, warnings: ["refused-tool-calls: job 1: the model made 3 refused tool call(s); each got an error result and the run continued"] });
+    const second = server.requests[1]!.body.messages;
+    const results = second.filter((m: { role: string }) => m.role === "tool").map((m: { content: string }) => m.content);
+    expect(results.slice(4)).toEqual(["error: at most 4 tool calls per reply; this call was not run", "error: at most 4 tool calls per reply; this call was not run"]);
+    const third = server.requests[2]!.body.messages;
+    const echoed = third.filter((m: { role: string }) => m.role === "assistant").at(-1).tool_calls;
+    expect(echoed[1].function.arguments).toBe("{}"); // the oversized arguments are not sent back
+    expect(third.filter((m: { role: string }) => m.role === "tool").slice(-3).map((m: { content: string }) => m.content)).toEqual([
+      "error: refused (invalid arguments)",
+      "error: refused (invalid arguments)",
+      "error: refused (unknown tool)",
+    ]);
+  });
+
+  it("[INV-16] stops with denied-tool (exit 1) after 10 refused calls in one job, and never sends the final request", async () => {
+    const server = await fake((request) => (isFinal(request) ? finalAnswer() : toolCalls([{ name: "read_file", args: { path: ".git/config" } }, { name: "read_file", args: { path: "../x" } }, { name: "read_file", args: { path: "/etc/hosts" } }])));
+    const failure = failureOf(await run(server));
+    expect(failure.kind).toBe("denied-tool");
+    expect(localExitCodeFor(failure)).toBe(1);
+    expect(server.requests.some(isFinal)).toBe(false);
+    expect(server.requests).toHaveLength(4);
+    expect(JSON.stringify(server.requests)).not.toContain("SECRET-git-config");
+  });
+
+  it("[INV-32] ends exploration after 24 turns, says so in the last tool result, and then asks for the final answer", async () => {
+    const server = await fake((request) => (isFinal(request) ? finalAnswer() : toolCalls([{ name: "search", args: { query: "zz-nothing" } }])));
+    const r = await run(server);
+    expect(r.result.ok).toBe(true);
+    expect(server.requests).toHaveLength(MAX_TURNS + 1);
+    const final = server.requests.at(-1)!;
+    expect(isFinal(final)).toBe(true);
+    expect(final.body.messages.at(-2).content).toMatch(/turn limit reached/);
+  });
+
+  it("[INV-30] sends Authorization: Bearer only from INVARIANTLY_LOCAL_API_KEY, reads no other credential, and no failure message carries the key", async () => {
+    const server = await fake((request) => (isFinal(request) ? finalAnswer() : text("done")));
+    const r = await run(server, { env: { INVARIANTLY_LOCAL_API_KEY: KEY, OPENAI_API_KEY: "sentinel-openai", ANTHROPIC_API_KEY: "sentinel-anthropic" } });
+    expect(r.result.ok).toBe(true);
+    expect(r.notices[0]!.keySent).toBe(true);
+    expect(JSON.stringify(r)).not.toContain(KEY);
+    for (const request of server.requests) {
+      expect(request.headers.authorization).toBe(`Bearer ${KEY}`);
+      expect(JSON.stringify(request)).not.toMatch(/sentinel-openai|sentinel-anthropic/);
+    }
+    for (const env of [{}, { INVARIANTLY_LOCAL_API_KEY: "" }]) {
+      const none = await fake((request) => (isFinal(request) ? finalAnswer() : text("done")));
+      const n = await run(none, { env: { ...env, OPENAI_API_KEY: "sentinel-openai" } });
+      expect(n.notices[0]!.keySent).toBe(false);
+      for (const request of none.requests) expect(request.headers.authorization).toBeUndefined();
+    }
+    // An environment that throws on any other key: only CI and INVARIANTLY_LOCAL_API_KEY are read.
+    const read: string[] = [];
+    const env = new Proxy({ INVARIANTLY_LOCAL_API_KEY: KEY } as Record<string, string>, {
+      get(target, key) {
+        read.push(String(key));
+        return target[key as string];
+      },
+    });
+    const watched = await fake((request) => (isFinal(request) ? finalAnswer() : text("done")));
+    await run(watched, { env });
+    expect(new Set(read)).toEqual(new Set(["CI", "INVARIANTLY_LOCAL_API_KEY"]));
+  });
+
+  it("[INV-30] a 401 or 403 is refused-auth (exit 2), names the variable, never the key or the server's text, and is not retried", async () => {
+    for (const status of [401, 403]) {
+      for (const env of [{}, { INVARIANTLY_LOCAL_API_KEY: KEY }]) {
+        const server = await fake(() => ({ status, json: { error: `bad key ${KEY} SERVER-TEXT` } }));
+        const failure = failureOf(await run(server, { env }));
+        expect(failure).toMatchObject({ kind: "refused-auth", status, keySent: "INVARIANTLY_LOCAL_API_KEY" in env });
+        const lines = describeLocalFailure(failure).join("\n");
+        expect(lines).toContain("INVARIANTLY_LOCAL_API_KEY");
+        expect(lines).not.toMatch(new RegExp(`${KEY}|SERVER-TEXT`));
+        expect(localExitCodeFor(failure)).toBe(2);
+        expect(server.requests).toHaveLength(1);
+      }
+    }
+  });
+
+  it("[INV-30] a key with a line break or another control character is bad-options before any connection, and the message does not show it", async () => {
+    const server = await fake(() => finalAnswer());
+    for (const value of [`${KEY}\r\nX-Evil: 1`, `${KEY}\n`, `${KEY}\u0000`, `${KEY}\u007f`, `${KEY}€`]) {
+      const failure = failureOf(await run(server, { env: { INVARIANTLY_LOCAL_API_KEY: value } }));
+      expect(failure.kind).toBe("bad-options");
+      const lines = describeLocalFailure(failure).join("\n");
+      expect(lines).toContain("INVARIANTLY_LOCAL_API_KEY");
+      expect(lines).not.toContain(KEY);
+    }
+    expect(server.connections()).toBe(0);
+    expect(readApiKey({ INVARIANTLY_LOCAL_API_KEY: "é-latin1" })).toEqual({ ok: true, key: "é-latin1" });
+  });
+
+  it("[INV-30] a redirect is never followed: exit 2, and the server it points to sees no connection", async () => {
+    const elsewhere = await startRecorder();
+    servers.push(elsewhere);
+    for (const status of [301, 302, 307, 308]) {
+      const server = await fake(() => ({ status, headers: { Location: `${elsewhere.url}/v1/chat/completions` }, raw: "" }));
+      const failure = failureOf(await run(server));
+      expect(failure).toMatchObject({ kind: "redirect", status });
+      expect(server.requests).toHaveLength(1);
+    }
+    expect(elsewhere.connections()).toBe(0);
+  });
+
+  it("[INV-30] a closed port is unreachable (exit 2), tried once", async () => {
+    const port = await closedPort();
+    const failure = failureOf(await run({ url: `http://127.0.0.1:${port}/v1` }));
+    expect(failure).toMatchObject({ kind: "unreachable", code: "ECONNREFUSED" });
+    expect(describeLocalFailure(failure)[0]).toBe(`✖ local runner: nothing answers at http://127.0.0.1:${port}/v1 (ECONNREFUSED)`);
+  });
+
+  it("[INV-30] the endpoint policy accepts only loopback literals and localhost, and refuses credentials, queries and fragments", () => {
+    for (const ok of ["http://127.0.0.1:8080/v1", "http://localhost:11434/v1", "http://[::1]:8080/v1", "https://localhost/v1", "http://127.4.5.6/v1/"]) {
+      expect(parseEndpoint(ok).ok, ok).toBe(true);
+    }
+    expect(parseEndpoint("http://localhost:11434/v1")).toMatchObject({ ok: true, endpoint: { address: "127.0.0.1", port: 11434, basePath: "/v1", hostHeader: "localhost:11434" } });
+    for (const bad of [
+      "ftp://127.0.0.1/v1",
+      "file:///etc/hosts",
+      "http://user:secret@127.0.0.1:8080/v1",
+      "http://:secret@127.0.0.1/v1",
+      "http://127.0.0.1:8080/v1?x=1",
+      "http://127.0.0.1:8080/v1#frag",
+      "http://192.0.2.10:8080/v1",
+      "http://example.com/v1",
+      "http://localhost./v1",
+      "http://LOCALHOST/v1",
+      "http://localhost.localdomain/v1",
+      "http://0.0.0.0/v1",
+      "http://[::ffff:127.0.0.1]/v1",
+      "http://127.0.0.1 /v1",
+      "",
+    ]) {
+      const parsed = parseEndpoint(bad);
+      expect(parsed.ok, bad).toBe(false);
+      expect(JSON.stringify(parsed)).not.toContain("secret");
+    }
+  });
+
+  it("[INV-30] a response over 4 MiB aborts the request: invalid-response in exploration, invalid-output for the final answer", async () => {
+    const huge = "x".repeat(4 * 1024 * 1024 + 10);
+    const exploring = await fake(() => ({ raw: huge }));
+    expect(failureOf(await run(exploring))).toMatchObject({ kind: "invalid-response", detail: "too-large" });
+    const finalHuge = await fake((request) => (isFinal(request) ? { raw: huge } : text("done")));
+    const failure = failureOf(await run(finalHuge));
+    expect(failure).toMatchObject({ kind: "invalid-output", detail: "too-large" });
+    expect(localExitCodeFor(failure)).toBe(1);
+  });
+
+  it("[INV-30] the client connects to the endpoint's literal address with Host from the URL and a dedicated agent", async () => {
+    const server = await fake(() => text("{}"));
+    const parsed = parseEndpoint(`http://localhost:${server.port}/v1`);
+    if (!parsed.ok) throw new Error("parse");
+    const client = createClient(parsed.endpoint, undefined);
+    const outcome = await client.post("chat/completions", { a: 1 }, new AbortController().signal);
+    client.close();
+    expect(outcome).toMatchObject({ kind: "response", status: 200 });
+    expect(server.requests[0]).toMatchObject({ method: "POST", url: "/v1/chat/completions", headers: { host: `localhost:${server.port}` } });
+    expect(server.requests[0]!.headers.authorization).toBeUndefined();
+  });
+});
+
+describe("local runner: final answer and context", () => {
+  it("[INV-32] uses JSON after a leading <think> block and ignores reasoning_content", async () => {
+    const server = await fake((request) => (isFinal(request) ? text(`<think>SECRET-thinking {"candidates":[]}</think>\n${JSON.stringify({ candidates: [CANDIDATE] })}`, { reasoning: "SECRET-reasoning" }) : text("done")));
+    const r = await run(server);
+    expect(r.result).toEqual({ ok: true, candidates: [CANDIDATE], warnings: [] });
+    expect(JSON.stringify(r)).not.toMatch(/SECRET/);
+  });
+
+  it("[INV-16] a final answer that is not JSON, violates the schema, or is empty: exit 1, nothing used", async () => {
+    const cases: Array<[string, Partial<LocalFailure>]> = [
+      ["Here are the rules: …", { kind: "invalid-output", detail: "not-json" }],
+      [JSON.stringify({ candidates: [{ statement: "x" }] }), { kind: "invalid-output", detail: "schema" }],
+      [JSON.stringify({ candidates: [] }), { kind: "empty" }],
+    ];
+    for (const [content, expected] of cases) {
+      const server = await fake((request) => (isFinal(request) ? text(content) : text("done")));
+      const failure = failureOf(await run(server));
+      expect(failure).toMatchObject(expected);
+      expect(localExitCodeFor(failure)).toBe(1);
+      expect(describeLocalFailure(failure).join("\n")).not.toContain("Here are the rules");
+    }
+  });
+
+  it("[INV-32] finish_reason length: context-exhausted (exit 2) in exploration, invalid-output truncated (exit 1) in the final turn", async () => {
+    const exploring = await fake(() => toolCalls([{ name: "list_files", args: {} }], { finish: "length", promptTokens: 30_000 }));
+    const e = failureOf(await run(exploring));
+    expect(e).toMatchObject({ kind: "context-exhausted", cause: "length", tokens: 30_000, context: 32_768 });
+    expect(localExitCodeFor(e)).toBe(2);
+    expect(describeLocalFailure(e)[0]).toMatch(/the context is full or the server limits the length of a reply.*30000 tokens.*--context 32768/);
+    expect(exploring.requests).toHaveLength(1);
+    const final = await fake((request) => (isFinal(request) ? text(`{"candidates":[${JSON.stringify(CANDIDATE)}`, { finish: "length" }) : text("done")));
+    const f = failureOf(await run(final));
+    expect(f).toMatchObject({ kind: "invalid-output", detail: "truncated" });
+    expect(localExitCodeFor(f)).toBe(1);
+  });
+
+  it("[INV-32] reported prompt_tokens over --context and a 4xx naming the context: context-exhausted, exit 2, server text never printed", async () => {
+    const reported = await fake(() => text("done", { promptTokens: 40_000 }));
+    expect(failureOf(await run(reported))).toMatchObject({ kind: "context-exhausted", cause: "reported", tokens: 40_000 });
+    const refused = await fake(() => ({ status: 400, json: { error: { message: "SERVER-TEXT: the request exceeds the available context size (n_ctx 4096)" } } }));
+    const failure = failureOf(await run(refused));
+    expect(failure).toMatchObject({ kind: "context-exhausted", cause: "refused" });
+    expect(describeLocalFailure(failure).join("\n")).not.toContain("SERVER-TEXT");
+    const notFound = await fake(() => ({ status: 404, json: { error: "SERVER-TEXT model not found" } }));
+    const nf = failureOf(await run(notFound));
+    expect(nf).toMatchObject({ kind: "server-error", status: 404 });
+    expect(describeLocalFailure(nf).join("\n")).toMatch(/usually ends in \/v1/);
+  });
+
+  it("[INV-32] the reply reserves and the read budget, pinned with literal numbers", async () => {
+    // Literals, not finalReserve() itself: a mutant reserve must fail here.
+    expect(finalReserve(16_384)).toBe(8_192);
+    expect(finalReserve(32_768)).toBe(8_192);
+    expect(finalReserve(131_072)).toBe(32_768);
+    expect(R_EXPLORE).toBe(2_048);
+    // The candidates-v3 job at --context 32768: B = 2.5 × (32768 − 8192) − F − 5120 = 61440 − F − 5120,
+    // about 50 KiB as the spec's table states (≈ 50,856 bytes).
+    const { prompt } = await import("../dist/analyze.js").then((m) => m.loadPrompt());
+    const planned = planJob({ prompt }, "candidates", system, 32_768);
+    if (!planned.ok) throw new Error("plan");
+    expect(planned.plan.budget).toBe(61_440 - planned.plan.fixedBytes - 5_120);
+    expect(planned.plan.budget).toBeGreaterThanOrEqual(48 * 1024);
+    expect(planned.plan.budget).toBeLessThanOrEqual(52 * 1024);
+    expect(readBudget(32_768, planned.plan.fixedBytes)).toBe(planned.plan.budget);
+    expect(readBudget(1_048_576, 0)).toBe(1024 * 1024);
+  });
+
+  it("[INV-32] at --context 32768 a final request over 2.5 × (32768 − 8192) bytes of messages is never sent", async () => {
+    // A read budget the arithmetic would not allow (unit seam): the final messages land between
+    // 61,440 and 76,800 bytes, so only the 8,192-token final reserve keeps the request from being sent.
+    const server = await fake((request, i) => (isFinal(request) ? finalAnswer() : i < 30 ? toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt`, start_line: 1 + i * 50 } }))) : text("done")));
+    const failure = failureOf(await run(server, { deps: { budgetOverride: 66_000 } }));
+    expect(failure).toMatchObject({ kind: "context-exhausted", cause: "estimate", context: 32_768 });
+    expect(failure.tokens).toBeGreaterThan(24_576);
+    expect(failure.tokens).toBeLessThanOrEqual(30_720);
+    expect(server.requests.some(isFinal)).toBe(false);
+    for (const request of server.requests) expect(estimate(request)).toBeLessThanOrEqual(30_720);
+  });
+
+  it("[INV-32] the guard before sending: a request whose estimate exceeds --context minus its reserve is never sent", async () => {
+    // A read budget far beyond what the arithmetic allows (unit seam), so the final request would not fit.
+    const server = await fake((request, i) => (isFinal(request) ? finalAnswer() : i < 30 ? toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt` } }))) : text("done")));
+    const failure = failureOf(await run(server, { deps: { budgetOverride: 400_000 } }));
+    expect(failure).toMatchObject({ kind: "context-exhausted", cause: "estimate" });
+    expect(server.requests.some(isFinal)).toBe(false);
+    for (const request of server.requests) expect(estimate(request)).toBeLessThanOrEqual(32_768 - R_EXPLORE);
+  });
+
+  for (const context of [16_384, 32_768, 131_072]) {
+    it(`[INV-32] a job that uses its whole read budget reaches the final request within the limits (--context ${context})`, async () => {
+      const server = await fake((request, i) => (isFinal(request) ? finalAnswer() : toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${(n + i) % 6}.txt`, start_line: 1 + i * 10 } })))));
+      const r = await run(server, { context: String(context) });
+      expect(r.result.ok, JSON.stringify(r.result)).toBe(true);
+      const final = server.requests.at(-1)!;
+      expect(isFinal(final)).toBe(true);
+      expect(estimate(final)).toBeLessThanOrEqual(context - finalReserve(context));
+      for (const request of server.requests.slice(0, -1)) expect(estimate(request)).toBeLessThanOrEqual(context - R_EXPLORE);
+      // The call that reached the budget was cut with a note; it is not a refused call.
+      const lastTurn = final.body.messages.slice(final.body.messages.findLastIndex((m: { role: string }) => m.role === "assistant") + 1, -1);
+      expect(lastTurn.some((m: { content: string }) => /read budget used up/.test(m.content))).toBe(true);
+      expect(r.result).toMatchObject({ warnings: [] });
+      const explored = bytes(final.body.messages.slice(0, -1)) - bytes(final.body.messages.slice(0, 2));
+      // E stays within B after every turn, so the final request fits.
+      expect(explored).toBeLessThanOrEqual(r.notices[0]!.budgetBytes);
+      expect(r.notices[0]!.budgetBytes).toBeGreaterThan(8 * 1024);
+    });
+  }
+
+  it("[INV-32] arguments that grow when JSON-escaped, and calls beyond the fourth, never push a job past its read budget", async () => {
+    const tabs = "\t".repeat(1_000);
+    const server = await fake((request, i) =>
+      isFinal(request)
+        ? finalAnswer()
+        : i < 2
+          ? toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt`, start_line: 1 + i * 50 } })))
+          : toolCalls([0, 1, 2, 3, 4, 5, 6, 7].map(() => ({ name: "list_files", args: `{"path":"${tabs}"}` }))),
+    );
+    const r = await run(server, { context: "16384" });
+    expect(r.result.ok, JSON.stringify(r.result)).toBe(true);
+    const final = server.requests.at(-1)!;
+    expect(isFinal(final)).toBe(true);
+    expect(estimate(final)).toBeLessThanOrEqual(16_384 - finalReserve(16_384));
+    const explored = bytes(final.body.messages.slice(0, -1)) - bytes(final.body.messages.slice(0, 2));
+    expect(explored).toBeLessThanOrEqual(r.notices[0]!.budgetBytes);
+  });
+
+  it("[INV-30] a request started with an already-aborted signal settles as aborted and sends nothing", async () => {
+    const server = await fake(() => finalAnswer());
+    const parsed = parseEndpoint(server.url);
+    if (!parsed.ok) throw new Error("parse");
+    const client = createClient(parsed.endpoint, undefined);
+    const controller = new AbortController();
+    controller.abort();
+    expect(await client.post("chat/completions", {}, controller.signal)).toEqual({ kind: "aborted" });
+    client.close();
+    expect(server.connections()).toBe(0);
+  });
+
+  it("[INV-32] a context too small for the job is bad-options before any connection, naming the smallest --context that works", async () => {
+    const server = await fake(() => finalAnswer());
+    const long = `${PROMPT}\n${"rule ".repeat(9_000)}`;
+    const planned = planJob({ prompt: long }, "links", system, 16_384);
+    expect(planned.ok).toBe(false);
+    const failure = (planned as { failure: LocalFailure }).failure;
+    expect(failure.kind).toBe("bad-options");
+    expect(failure.minContext).toBeGreaterThan(16_384);
+    expect(planJob({ prompt: long }, "links", system, failure.minContext!).ok).toBe(true);
+    expect(planJob({ prompt: long }, "links", system, failure.minContext! - 1).ok).toBe(false);
+    expect(describeLocalFailure(failure)[0]).toContain(`use --context ${failure.minContext} or more`);
+    const r = await runLocalAgents([{ prompt: long }], { cwd: repo(), selection: { endpoint: server.url, model: "m", context: "16384" }, system }, { env: {} });
+    expect(r).toMatchObject({ ok: false, failure: { kind: "bad-options" } });
+    expect(server.connections()).toBe(0);
+  });
+
+  it("[INV-32] stops a job at its timeout: the socket is destroyed, exit 2, nothing retried", async () => {
+    const server = await fake(() => ({ hang: true }));
+    // --timeout takes whole minutes; the unit seam replaces the client's signal timing through a short timeout value.
+    const { validateLocalOptions } = await import("../dist/local-runner.js");
+    expect(validateLocalOptions({ endpoint: server.url, model: "m", timeout: "0" }, {}).ok).toBe(false);
+    expect(validateLocalOptions({ endpoint: server.url, model: "m", timeout: "481" }, {}).ok).toBe(false);
+    const parsed = parseEndpoint(server.url);
+    if (!parsed.ok) throw new Error("parse");
+    const client = createClient(parsed.endpoint, undefined);
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const outcome = await client.post("chat/completions", {}, controller.signal);
+    client.close();
+    expect(outcome).toEqual({ kind: "aborted" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(server.closedWhileHanging()).toBe(1);
+    expect(server.requests).toHaveLength(1);
+    expect(describeLocalFailure({ runner: "local", kind: "timeout", timeoutMs: 3_600_000 })[0]).toBe("✖ local runner: no result within 60 min; the request was stopped.");
+  });
+});
+
+describe("local runner: progress", () => {
+  it("[INV-16] reports each exploration reply and the final request in order, with its own numbers only", async () => {
+    let clock = 0;
+    const server = await fake((request, i) => {
+      clock += 65_000; // each request takes 65 s on the fake clock
+      if (isFinal(request)) return finalAnswer();
+      if (i === 0) return toolCalls([{ name: "read_file", args: { path: "README.md" } }, { name: "read_file", args: { path: ".git/config" } }], { promptTokens: 8123, content: "SECRET-model-text" });
+      return text("SECRET-model-text ready");
+    });
+    const events: LocalProgress[] = [];
+    const r = await run(server, { env: { INVARIANTLY_LOCAL_API_KEY: KEY }, deps: { onProgress: (e) => events.push(e), now: () => clock } });
+    expect(r.result.ok).toBe(true);
+    const [, second, final] = server.requests;
+    const readAfterTurn1 = bytes(second!.body.messages) - bytes(second!.body.messages.slice(0, 2));
+    const budget = r.notices[0]!.budgetBytes;
+    expect(events).toEqual([
+      { phase: "turn", turn: 1, calls: 2, refused: 1, readBytes: readAfterTurn1, budgetBytes: budget, promptTokens: 8123, elapsedMs: 65_000 },
+      { phase: "turn", turn: 2, calls: 0, refused: 0, readBytes: readAfterTurn1, budgetBytes: budget, elapsedMs: 130_000 },
+      { phase: "final", elapsedMs: 130_000 },
+    ]);
+    expect(isFinal(final!)).toBe(true);
+    const lines = events.map(describeProgress);
+    const kib = (n: number) => Math.floor(n / 1024);
+    expect(lines).toEqual([
+      `  turn 1: 2 tool calls (1 refused); ${kib(readAfterTurn1)} of ${kib(budget)} KiB read; server reported 8123 prompt tokens; 1 min 05 s elapsed`,
+      `  turn 2: no tool calls; ${kib(readAfterTurn1)} of ${kib(budget)} KiB read; 2 min 10 s elapsed`,
+      "  final answer requested; 2 min 10 s elapsed",
+    ]);
+    for (const line of lines) expect(line).not.toMatch(new RegExp(`SECRET|README|\\.git|read_file|${KEY}`));
+  });
+
+  it("[INV-16] formats elapsed time as minutes and zero-padded seconds, and a single call without a refusal", () => {
+    expect([0, 999, 45_000, 60_000, 250_000, 362_000, 3_600_000].map(formatElapsed)).toEqual(["0 s", "0 s", "45 s", "1 min 00 s", "4 min 10 s", "6 min 02 s", "60 min 00 s"]);
+    expect(describeProgress({ phase: "turn", turn: 3, calls: 1, refused: 0, readBytes: 12 * 1024 + 5, budgetBytes: 51 * 1024 + 900, elapsedMs: 250_000 })).toBe(
+      "  turn 3: 1 tool call; 12 of 51 KiB read; 4 min 10 s elapsed",
+    );
+  });
+
+  it("[INV-32] a timeout names where the job was: an exploration turn, or waiting for the final answer", async () => {
+    for (const [abortAt, expected, line] of [
+      [1, { stage: "explore", turn: 2 }, "✖ local runner: no result within 60 min; stopped during exploration turn 2."],
+      [2, { stage: "final" }, "✖ local runner: no result within 60 min; stopped while waiting for the final answer."],
+    ] as const) {
+      let n = 0;
+      const client = () => ({
+        close: () => {},
+        post: async (_route: string, body: unknown) => {
+          const index = n++;
+          if (index === abortAt) return { kind: "aborted" as const };
+          const reply = index === 0 ? toolCalls([{ name: "list_files", args: {} }]) : text("ready");
+          void body;
+          return { kind: "response" as const, status: 200, body: Buffer.from(JSON.stringify(reply.json)) };
+        },
+      });
+      const r = await runLocalAgents([{ prompt: PROMPT }], { cwd: repo(), selection: { endpoint: "http://127.0.0.1:9/v1", model: "m" }, system }, { env: {}, client });
+      expect(r).toMatchObject({ ok: false, failure: { kind: "timeout", ...expected } });
+      const failure = (r as { failure: LocalFailure }).failure;
+      if (expected.stage === "final") expect(failure.turn).toBeUndefined();
+      expect(describeLocalFailure(failure)[0]).toBe(line);
+      expect(localExitCodeFor(failure)).toBe(2);
+    }
+  });
+});
+
+describe("local runner: options and messages", () => {
+  it("[INV-12] with CI set, stops before any connection (exit 2)", async () => {
+    const server = await fake(() => finalAnswer());
+    for (const ci of ["true", "1", "yes"]) {
+      const failure = failureOf(await run(server, { env: { CI: ci } }));
+      expect(failure).toMatchObject({ kind: "ci", ci });
+    }
+    expect(server.connections()).toBe(0);
+  });
+
+  it("[INV-16] refuses a bad model, --timeout or --context, and native Windows, before any connection", async () => {
+    const server = await fake(() => finalAnswer());
+    const bad = [
+      { model: "" },
+      { model: "a\u0007b" },
+      { model: "m".repeat(201) },
+      { timeout: "0" },
+      { timeout: "1.5" },
+      { context: "16383" },
+      { context: "1048577" },
+      { context: "32k" },
+    ];
+    for (const change of bad) {
+      const r = await runLocalAgents([{ prompt: PROMPT }], { cwd: repo(), selection: { endpoint: server.url, model: "m", ...change }, system }, { env: {} });
+      expect(r, JSON.stringify(change)).toMatchObject({ ok: false, failure: { kind: "bad-options" } });
+    }
+    const win = await runLocalAgents([{ prompt: PROMPT }], { cwd: repo(), selection: { endpoint: server.url, model: "m" }, system }, { env: {}, platform: "win32" });
+    expect(win).toMatchObject({ ok: false, failure: { kind: "unsupported-platform" } });
+    expect(server.connections()).toBe(0);
+  });
+
+  it("[INV-16] every failure message is invariantly's own, starts with ✖ local runner:, and maps to exit 1 or 2 by the claude runner's rule", () => {
+    for (const kind of LOCAL_FAILURE_KINDS) {
+      const lines = describeLocalFailure({ runner: "local", kind, endpoint: "http://127.0.0.1:8080/v1\u001b[31m", status: 500, reason: "x", ci: "true", context: 32_768, tokens: 1 });
+      expect(lines[0]!.startsWith("✖ local runner: "), kind).toBe(true);
+      expect(lines.join("\n")).not.toContain("\u001b");
+      expect(localExitCodeFor({ runner: "local", kind })).toBe(["invalid-output", "empty", "denied-tool"].includes(kind) ? 1 : 2);
+    }
+  });
+
+  it("[INV-15] the local runner's messages and its system prompt name, recommend or rank no model or server product", () => {
+    const products = /llama|ollama|lm ?studio|vllm|qwen|mistral|gemma|deepseek|gpt|claude (pro|max)|recommend|best model/i;
+    const texts = [
+      ...LOCAL_FAILURE_KINDS.flatMap((kind) => describeLocalFailure({ runner: "local", kind, endpoint: "http://127.0.0.1:8080/v1", status: 404 })),
+      system.system,
+      system.finalPrefix,
+    ];
+    for (const line of texts) expect(line).not.toMatch(products);
+    expect(Buffer.byteLength(system.system)).toBeLessThanOrEqual(SYSTEM_MAX_BYTES);
+    expect(system.version).toMatch(/^local-system-v1\+[0-9a-f]{12}$/);
+    expect(readFileSync(new URL("../prompts/local-system-v1.md", import.meta.url), "utf8")).toContain("<!-- final-turn -->");
+  });
+});

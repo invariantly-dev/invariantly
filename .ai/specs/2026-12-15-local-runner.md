@@ -314,7 +314,7 @@ The `local` runner adds failure kinds to `RunnerFailure`; `exitCodeFor` keeps it
 | `server-error` | 2 | any other non-`2xx`, including an unknown model (`404`) |
 | `invalid-response` | 2 | a `2xx` body that is not the chat-completion JSON, or an exploration response over 4 MiB: the server, not the model, misbehaved |
 | `context-exhausted` | 2 | cases 1, 3 and 4 in any request; case 2 in exploration only |
-| `timeout` | 2 | as for `claude` |
+| `timeout` | 2 | as for `claude`; the message says where the job was: `stopped during exploration turn N` or `stopped while waiting for the final answer` (added in PR #152 after the maintainer's by-hand run) |
 | `denied-tool` | 1 | 10 refused tool calls (Q9) |
 | `invalid-output` | 1 | the final content is not JSON, does not match the schema, was cut off (`finish_reason: "length"`: context full or the server's own output cap), or the final response is over 4 MiB |
 | `empty` | 1 | no candidate (candidate jobs), as today |
@@ -333,6 +333,16 @@ Messages are invariantly's own (INV-16): they start `✖ local runner:` and neve
 ```
 
 The API-key line names the variable only, never the value or its length. The context line shows `--context` and the job's read budget, so a user sees how much of the repository a run can cover. The endpoint and model are printed after removing control and bidirectional characters, as other user-supplied paths are. The `Experimental` line names no model and stays until a measurement passes (Q4); after that it is replaced by a line pointing to the measured results, still naming no model as recommended. `propose`, `link` and `init` adapt the last line as their `claude` notices do today. The `claude` runner's notice is unchanged.
+
+**Progress lines** (added in PR #152 after the maintainer's by-hand run, in which a job hit `--timeout 30` with no sign of what happened). After every exploration reply, and once before the final request, the runner prints one line to stderr, built from invariantly's own counts only:
+
+```text
+  turn 3: 2 tool calls (1 refused); 12 of 51 KiB read; server reported 8123 prompt tokens; 4 min 10 s elapsed
+  turn 4: no tool calls; 12 of 51 KiB read; 4 min 31 s elapsed
+  final answer requested; 4 min 31 s elapsed
+```
+
+The line counts the reply's tool calls and how many were refused, the bytes the job has explored (`E`) against its read budget (`B`), the prompt tokens only when the server reported them for that request, and the time since the job started. It never contains a tool name's arguments, a path, model text, server text or the API key. stdout and `--json` are unchanged. A `timeout` message names where the job was (*Failure kinds*).
 
 ### Prompt and `promptVersion` (Q6)
 
@@ -515,7 +525,7 @@ Re-worded (the `claude` runner's meaning unchanged):
 - **INV-13:** "Neither agent runner writes a file; the `claude` runner starts the agent with read-only tools only (…as today…), the `local` runner offers only its own read-only tools; both treat the output as data that is schema-validated and never executed." + `local-runner.ts`, `local-tools.ts`.
 - **INV-14:** "The `claude` runner runs one agent at a time by default and never more than two at once, and starts each agent at most once; the `local` runner runs one job at a time and sends each request at most once." + `local-runner.ts`.
 - **INV-15:** add "and never name, recommend or rank a model or a model server" + `local-runner.ts`, `doctor.ts`, `docs/agent-runner.md`.
-- **INV-16:** "…`1` (the agent ran but its output is empty or invalid, the `claude` agent used a refused tool, or the `local` model made 10 refused tool calls)…; prints only its own failure messages, never the agent's or the server's text." + `local-runner.ts`.
+- **INV-16:** "…`1` (the agent ran but its output is empty or invalid, the `claude` agent used a refused tool, or the `local` model made 10 refused tool calls)…; prints only its own failure messages, never the agent's or the server's text." + `local-runner.ts`. "Its own messages" includes the `local` runner's progress lines on stderr (*The notice*): counts and elapsed time only, never a tool argument, a path, model or server text, or the key.
 - **INV-11 (re-worded, Q8 (b), D36):** "invariantly never opens, reads, prints or copies an agent CLI's credential or session files, never adds credentials to an agent CLI's environment or arguments, and never starts a sign-in of its own. The only credential it reads is `INVARIANTLY_LOCAL_API_KEY`, only with `--runner local`, which it sends only as `Authorization: Bearer` to the configured endpoint and never prints, logs, writes or puts in any output; it reads no other credential variable." + `local-http.ts`, `local-runner.ts`.
 
 New contract paths: `packages/cli/src/local-runner.ts`, `packages/cli/src/local-tools.ts`, `packages/cli/src/local-http.ts` (and the AGENTS.md Task Router row for them). The `AGENTS.md` *Never* rule and the `SECURITY.md` threat model are amended for D36 in the same PR 1.

@@ -67,6 +67,12 @@ describe("no subscription advertising", () => {
     expect(hits).toEqual([]);
   });
 
+  it("[INV-15] no doc, help text or message names, recommends or ranks a model or a model server product", () => {
+    const PRODUCTS = /llama|ollama|lm ?studio|vllm|qwen|mistral|mixtral|gemma|deepseek|\bgpt-?\d|\bphi-?\d|recommended model|best model/i;
+    const hits = scannedTexts().filter(({ line }) => PRODUCTS.test(line)).map(({ origin, line }) => `${origin}: ${line}`);
+    expect(hits).toEqual([]);
+  });
+
   it("[INV-15] the analyze notice and every analyze message match no deny-list pattern", () => {
     const root = "/home/user/repo";
     const texts = [
@@ -84,8 +90,10 @@ describe("no subscription advertising", () => {
       MESSAGES.sourceMissing(2, "docs/gone.md"),
       MESSAGES.sourceSymlink(3, "link/file.md"),
       MESSAGES.sourceUnchecked(4, "locked/y", "EACCES"),
+      ...MESSAGES.localNotice(root, { endpoint: "http://127.0.0.1:8080/v1", model: "local-model", keySent: true, context: 32768, budgetBytes: 50_856, timeoutMs: 3_600_000 }),
+      ...MESSAGES.localNotice(root, { endpoint: "http://localhost:11434/v1", model: "local-model", keySent: false, context: 16384, budgetBytes: 9_000, timeoutMs: 60_000 }),
     ];
-    expect(Object.keys(MESSAGES)).toHaveLength(14);
+    expect(Object.keys(MESSAGES)).toHaveLength(15);
     expect(texts.length).toBeGreaterThan(14);
     expect(texts.filter((line) => DENY.test(line))).toEqual([]);
     expect(MESSAGES.notice(root).join(" ")).toMatch(/you are responsible for staying within your own agreement with the provider/i);

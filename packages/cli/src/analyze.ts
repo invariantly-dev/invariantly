@@ -4,6 +4,9 @@ import { join, posix, resolve } from "node:path";
 import { toJsonReport, type Candidate } from "./candidates.js";
 import { isCi, type Probe } from "./doctor.js";
 import { GitError, openRepo } from "./git.js";
+import type { LocalClient, LocalEndpoint } from "./local-http.js";
+import type { LocalFailure, LocalNoticeFacts, LocalSelection } from "./local-runner.js";
+import type { ToolFs } from "./local-tools.js";
 import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner } from "./runner.js";
 
 // `invariantly analyze [dir] [--json]` (issue #68, E03-S02; .ai/specs/2026-12-11-analyze.md).
@@ -14,6 +17,10 @@ import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner 
 // INV-11 and INV-15 (through the runner and its own messages).
 // File-system use: `stat` of [dir], `openRepo` (read-only), `readdir` of the root, a read of the
 // package's own prompt file, and `lstat` of the segments of in-repository sources. Nothing else.
+// With `--runner local` (experimental; .ai/specs/2026-12-15-local-runner.md, phase 1) the job runs
+// through local-runner.ts instead of the `claude` runner, loaded only then: it also reads the
+// package's `local-system-v1` prompt, and the local runner's own read-only tools read files of the
+// work tree (INV-31). Never a fallback from one runner to the other (INV-30).
 
 export const PROMPT_NAME = "candidates-v3";
 export const DEFAULT_PROMPT_URL = new URL("./prompts/candidates-v3.md", import.meta.url);
@@ -41,8 +48,21 @@ export interface AnalyzeDeps {
   stderr?: (line: string) => void;
   /** Unit seam: where the prompt is read from. The command uses `dist/prompts/candidates-v3.md`. */
   promptUrl?: URL;
-  /** Unit seam only; the command has no timeout flag and uses the runner's default. */
+  /** Unit seam only; the command has no timeout flag for the `claude` runner and uses its default. */
   timeoutMs?: number;
+  /** Local runner seams (unit tests): the HTTP client, the tools' file system, the platform, the system prompt. */
+  localClient?: (endpoint: LocalEndpoint, key: string | undefined) => LocalClient;
+  /** Unit seam: the local runner's clock. */
+  now?: () => number;
+  toolFs?: ToolFs;
+  platform?: string;
+  systemPromptUrl?: URL;
+}
+
+export interface AnalyzeOptions {
+  json: boolean;
+  /** `--runner local` and its flags; absent means the default `claude` runner, unchanged. */
+  local?: LocalSelection;
 }
 
 export interface AnalyzeResult {
@@ -67,6 +87,14 @@ export const MESSAGES = {
     "  It reads files in this repository and sends their content to the model provider through that CLI.",
     "  You are responsible for staying within your own agreement with the provider.",
     "  One agent, no retries, stopped after 15 min. Nothing is written.",
+  ],
+  localNotice: (root: string, facts: LocalNoticeFacts) => [
+    `ℹ analyze: sending content of ${printable(root, MAX_PRINTED)} to the model server you named: ${printable(facts.endpoint, MAX_PRINTED)}, model ${printable(facts.model, 200)}`,
+    "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+    facts.keySent ? "  API key: sent (from INVARIANTLY_LOCAL_API_KEY)" : "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
+    `  Context: ${facts.context} tokens (--context; set it to the context your server loaded); about ${Math.floor(facts.budgetBytes / 1024)} KiB of the repository can be read in this run.`,
+    "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+    `  One agent, no retries, stopped after ${facts.timeoutMs / 60_000} min. Nothing is written.`,
   ],
   noneUsed: () => ["✖ analyze: every candidate named a source outside the repository; none was used"],
   header: (root: string) => [`Candidate rules for ${printable(root, MAX_PRINTED)}: a draft to review; nothing was written`],
@@ -182,7 +210,7 @@ function runnerDeps(deps: AnalyzeDeps): RunnerDeps | undefined {
 }
 
 /** The whole command. Writes stderr through `deps.stderr`; returns stdout and the exit code. */
-export async function analyze(dir: string, options: { json: boolean }, deps: AnalyzeDeps = {}): Promise<AnalyzeResult> {
+export async function analyze(dir: string, options: AnalyzeOptions, deps: AnalyzeDeps = {}): Promise<AnalyzeResult> {
   const say = (lines: string[]) => {
     for (const line of lines) (deps.stderr ?? ((l: string) => process.stderr.write(`${l}\n`)))(line);
   };
@@ -190,11 +218,19 @@ export async function analyze(dir: string, options: { json: boolean }, deps: Ana
     say(lines);
     return { exitCode, stdout: [] };
   };
-  const seams = runnerDeps(deps);
-  const env = seams?.env ?? process.env;
+  const local = options.local;
+  const seams = local === undefined ? runnerDeps(deps) : undefined;
+  const env = seams?.env ?? deps.env ?? process.env;
 
-  // 1. CI first: nothing is stat'ed, read or started, and no notice is printed (INV-12).
-  if (isCi(env.CI)) return fail(2, describeFailure({ kind: "ci", ci: env.CI }));
+  // 1. CI first: nothing is stat'ed, read, started or contacted, and no notice is printed (INV-12).
+  // With --runner local, the runner's own options come right after (endpoint policy, model,
+  // --timeout, --context, the INVARIANTLY_LOCAL_API_KEY check), before anything else happens.
+  let localRunner: typeof import("./local-runner.js") | undefined;
+  if (local !== undefined) {
+    localRunner = await import("./local-runner.js");
+    const checked = localRunner.validateLocalOptions(local, env, deps.platform ?? process.platform);
+    if (!checked.ok) return fail(localRunner.localExitCodeFor(checked.failure), localRunner.describeLocalFailure(checked.failure));
+  } else if (isCi(env.CI)) return fail(2, describeFailure({ kind: "ci", ci: env.CI }));
 
   // 2. The directory, then the work-tree root that contains it.
   const target = resolve(dir);
@@ -228,6 +264,8 @@ export async function analyze(dir: string, options: { json: boolean }, deps: Ana
     return fail(2, MESSAGES.brokenInstall(promptUrl.protocol === "file:" ? decodeURIComponent(promptUrl.pathname) : String(promptUrl)));
   }
 
+  if (localRunner !== undefined && local !== undefined) return analyzeLocal(localRunner, root, prompt, promptVersion, local, options, deps, say, fail, env);
+
   // 4. The notice, then one agent job with the runner's defaults.
   say(MESSAGES.notice(root));
   const runOptions = deps.timeoutMs === undefined ? { cwd: root } : { cwd: root, timeoutMs: deps.timeoutMs };
@@ -242,4 +280,45 @@ export async function analyze(dir: string, options: { json: boolean }, deps: Ana
   if (options.json) return { exitCode: 0, stdout: [JSON.stringify(toJsonReport({ promptVersion, candidates: kept, warnings }), null, 2)] };
   say(warnings.map((w) => `⚠ ${w}`));
   return { exitCode: 0, stdout: humanReport(root, promptVersion, kept) };
+}
+
+/** Steps 4–6 with `--runner local`: the same job, sources check and output; only the runner differs. */
+async function analyzeLocal(
+  runner: typeof import("./local-runner.js"),
+  root: string,
+  prompt: string,
+  promptVersion: string,
+  local: LocalSelection,
+  options: AnalyzeOptions,
+  deps: AnalyzeDeps,
+  say: (lines: string[]) => void,
+  fail: (exitCode: 1 | 2, lines: string[]) => AnalyzeResult,
+  env: Record<string, string | undefined>,
+): Promise<AnalyzeResult> {
+  const systemUrl = deps.systemPromptUrl ?? runner.DEFAULT_SYSTEM_URL;
+  let system: Awaited<ReturnType<typeof runner.loadSystemPrompt>>;
+  try {
+    system = await runner.loadSystemPrompt(systemUrl);
+  } catch {
+    return fail(2, MESSAGES.brokenInstall(systemUrl.protocol === "file:" ? decodeURIComponent(systemUrl.pathname) : String(systemUrl)));
+  }
+  const result = await runner.runLocalAgents([{ prompt }], { cwd: root, selection: local, system }, {
+    env,
+    platform: deps.platform,
+    fs: deps.toolFs,
+    client: deps.localClient,
+    now: deps.now,
+    onReady: (facts) => say(MESSAGES.localNotice(root, facts)),
+    // Progress on stderr only, in invariantly's own words and numbers; stdout and --json are unchanged.
+    onProgress: (event) => say([runner.describeProgress(event)]),
+  });
+  if (!result.ok) return fail(runner.localExitCodeFor(result.failure as LocalFailure), runner.describeLocalFailure(result.failure));
+
+  const version = `${promptVersion}+${system.version}`;
+  const { kept, warnings } = await checkSources(root, result.candidates, { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
+  const all = [...result.warnings, ...warnings];
+  if (kept.length === 0) return fail(1, [...all.map((w) => `⚠ ${w}`), ...MESSAGES.noneUsed()]);
+  if (options.json) return { exitCode: 0, stdout: [JSON.stringify(toJsonReport({ promptVersion: version, candidates: kept, warnings: all }), null, 2)] };
+  say(all.map((w) => `⚠ ${w}`));
+  return { exitCode: 0, stdout: humanReport(root, version, kept) };
 }
