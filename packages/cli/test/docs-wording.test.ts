@@ -90,8 +90,8 @@ describe("no subscription advertising", () => {
       MESSAGES.sourceMissing(2, "docs/gone.md"),
       MESSAGES.sourceSymlink(3, "link/file.md"),
       MESSAGES.sourceUnchecked(4, "locked/y", "EACCES"),
-      ...MESSAGES.localNotice(root, { endpoint: "http://127.0.0.1:8080/v1", model: "local-model", keySent: true, context: 32768, budgetBytes: 50_856, timeoutMs: 3_600_000 }),
-      ...MESSAGES.localNotice(root, { endpoint: "http://localhost:11434/v1", model: "local-model", keySent: false, context: 16384, budgetBytes: 9_000, timeoutMs: 60_000 }),
+      ...MESSAGES.localNotice(root, { endpoint: "http://127.0.0.1:8080/v1", model: "local-model", keySent: true, context: 32768, budgetBytes: 50_856, timeoutMs: 3_600_000, finalAnswer: "schema" }),
+      ...MESSAGES.localNotice(root, { endpoint: "http://localhost:11434/v1", model: "local-model", keySent: false, context: 16384, budgetBytes: 9_000, timeoutMs: 60_000, finalAnswer: "plain" }),
     ];
     expect(Object.keys(MESSAGES)).toHaveLength(15);
     expect(texts.length).toBeGreaterThan(14);

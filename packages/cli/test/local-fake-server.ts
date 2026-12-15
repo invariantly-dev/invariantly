@@ -162,6 +162,5 @@ export const CANDIDATE = {
 /** A valid final answer with one candidate. */
 export const finalAnswer = (candidates: unknown[] = [CANDIDATE]) => text(JSON.stringify({ candidates }));
 
-/** True when the request is the final turn: no tools, a response_format. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const isFinal = (request: Recorded) => request.body !== undefined && !("tools" in request.body) && "response_format" in (request.body as any);
+/** True when the request is the final turn: no tools (with a response_format, or without it under `--final-answer plain`). */
+export const isFinal = (request: Recorded) => request.body !== undefined && !("tools" in request.body);

@@ -139,6 +139,15 @@ describe("analyze --runner local: selection, never a fallback", () => {
       expect(r.net).toEqual([]);
     }
     expect(claudeStarts(t.root)).toEqual([]);
+    // --final-answer has its own message, so the one above keeps its text.
+    for (const args of [["analyze", ".", "--final-answer", "plain"], ["analyze", ".", "--runner", "claude", "--final-answer", "schema"]]) {
+      const r = await run(t, args);
+      expect(r.status, args.join(" ")).toBe(2);
+      expect(r.stdout).toBe("");
+      expect(r.stderr.trim()).toBe("--final-answer works only with --runner local");
+      expect(r.net).toEqual([]);
+    }
+    expect(claudeStarts(t.root)).toEqual([]);
     // The local-runner flags belong to analyze only: other commands keep their parse errors.
     const other = await run(t, ["check", "--model", "m"]);
     expect(other.status).toBe(2);
@@ -381,6 +390,57 @@ describe("analyze --runner local: a run", () => {
     expect(prose.stdout).toBe("");
     expect(prose.stderr).not.toContain("reasoning field");
     expect(prose.stdout + prose.stderr).not.toMatch(/SECRET/);
+  }, 30_000);
+
+  it("[INV-32] --final-answer plain: one notice line states the mode, the final request has no response_format, stdout and --json are unchanged; the default notice is unchanged; an invalid value exits 2 before any connection", async () => {
+    const t = setup();
+    const PLAIN_LINE = "  Final answer: plain (no server-enforced schema; validated by invariantly)";
+    const fenced = (request: Parameters<Script>[0]) => (isFinal(request) ? ("response_format" in request.body ? finalAnswer() : text("```json\n" + (finalAnswer().json as { choices: Array<{ message: { content: string } }> }).choices[0]!.message.content + "\n```")) : text("ready"));
+    const notice = (stderr: string) => {
+      const lines = stderr.split("\n");
+      const at = lines.findIndex((l) => l.startsWith(LOCAL_NOTICE));
+      return lines.slice(at, lines.findIndex((l, i) => i > at && l.startsWith("  One agent")) + 1);
+    };
+    for (const json of [[], ["--json"]]) {
+      const byDefault = await fake(fenced);
+      const schema = await fake(fenced);
+      const plain = await fake(fenced);
+      const d = await run(t, [...local(byDefault.url), ...json]);
+      const s = await run(t, [...local(schema.url), "--final-answer", "schema", ...json]);
+      const p = await run(t, [...local(plain.url), "--final-answer", "plain", ...json]);
+      for (const r of [d, s, p]) expect(r.status, r.stderr).toBe(0);
+      expect(s.stdout).toBe(d.stdout);
+      expect(p.stdout).toBe(d.stdout);
+      // The schema notice is the default notice, without the mode line; plain adds exactly that line after the context line.
+      const dn = notice(d.stderr).map((l) => l.replace(byDefault.url, "URL"));
+      expect(notice(s.stderr).map((l) => l.replace(schema.url, "URL"))).toEqual(dn);
+      expect(dn).toHaveLength(6);
+      expect(d.stderr).not.toContain("Final answer:");
+      expect(notice(p.stderr).map((l) => l.replace(plain.url, "URL"))).toEqual([...dn.slice(0, 4), PLAIN_LINE, ...dn.slice(4)]);
+      expect(p.stderr.split("\n").filter((l) => l === PLAIN_LINE)).toHaveLength(1);
+      expect(byDefault.requests.at(-1)!.body).toHaveProperty("response_format");
+      expect(schema.requests.at(-1)!.body).toHaveProperty("response_format");
+      expect(plain.requests.at(-1)!.body).not.toHaveProperty("response_format");
+      expect(plain.requests.at(-1)!.body).not.toHaveProperty("tools");
+    }
+    // Schema mode does not unwrap a fence: the same fenced answer exits 1 there, nothing on stdout.
+    const always = await fake((request) => (isFinal(request) ? text("```json\n" + JSON.stringify({ candidates: [CANDIDATE] }) + "\n```") : text("ready")));
+    const f = await run(t, local(always.url));
+    expect(f.status).toBe(1);
+    expect(f.stdout).toBe("");
+    expect(f.stderr).toContain("✖ local runner: the model's answer could not be used (not valid JSON)");
+    // An invalid value: exit 2, before any connection.
+    const server = await fake(() => finalAnswer());
+    for (const value of ["json", "PLAIN", ""]) {
+      const r = await run(t, [...local(server.url), "--final-answer", value]);
+      expect(r.status, value).toBe(2);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toContain("✖ local runner: invalid options — --final-answer must be schema or plain");
+      expect(r.stderr).not.toContain(LOCAL_NOTICE);
+      expect(r.net.filter((e) => e.kind === "connect")).toEqual([]);
+    }
+    expect(server.connections()).toBe(0);
+    expect(claudeStarts(t.root)).toEqual([]);
   }, 30_000);
 
   it("[INV-18] --json prints exactly the E03 report, its promptVersion naming both prompts; a schema violation exits 1 with nothing on stdout", async () => {

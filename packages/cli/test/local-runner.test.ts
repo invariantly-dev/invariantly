@@ -19,6 +19,8 @@ import {
   R_EXPLORE,
   runLocalAgents,
   SYSTEM_MAX_BYTES,
+  unwrapFence,
+  validateLocalOptions,
   type LocalFailure,
   type LocalNoticeFacts,
   type LocalProgress,
@@ -54,11 +56,12 @@ function repo() {
   return root;
 }
 
-async function run(server: { url: string }, extra: { env?: Record<string, string | undefined>; context?: string; timeout?: string; output?: "links"; deps?: Partial<LocalRunnerDeps>; root?: string } = {}) {
+async function run(server: { url: string }, extra: { env?: Record<string, string | undefined>; context?: string; timeout?: string; finalAnswer?: string; output?: "links"; deps?: Partial<LocalRunnerDeps>; root?: string } = {}) {
   const notices: LocalNoticeFacts[] = [];
+  const selection = { endpoint: server.url, model: "test-model", context: extra.context, timeout: extra.timeout, ...(extra.finalAnswer !== undefined ? { finalAnswer: extra.finalAnswer } : {}) };
   const result = await runLocalAgents(
     [{ prompt: PROMPT, ...(extra.output ? { output: extra.output } : {}) }] as never,
-    { cwd: extra.root ?? repo(), selection: { endpoint: server.url, model: "test-model", context: extra.context, timeout: extra.timeout }, system },
+    { cwd: extra.root ?? repo(), selection, system },
     { env: extra.env ?? {}, onReady: (facts) => notices.push(facts), ...(extra.deps ?? {}) },
   );
   return { result: result as { ok: true; candidates: unknown[]; links?: unknown[]; warnings: string[] } | { ok: false; failure: LocalFailure }, notices };
@@ -670,5 +673,177 @@ describe("local runner: options and messages", () => {
     expect(Buffer.byteLength(system.system)).toBeLessThanOrEqual(SYSTEM_MAX_BYTES);
     expect(system.version).toMatch(/^local-system-v1\+[0-9a-f]{12}$/);
     expect(readFileSync(new URL("../prompts/local-system-v1.md", import.meta.url), "utf8")).toContain("<!-- final-turn -->");
+  });
+});
+
+describe("local runner: --final-answer", () => {
+  const ANSWER = JSON.stringify({ candidates: [CANDIDATE] });
+  const PRETTY = JSON.stringify({ candidates: [CANDIDATE] }, null, 2);
+  const SCHEMA_FORMAT = JSON.stringify({ type: "json_schema", json_schema: { name: "candidates", strict: true, schema: CANDIDATES_SCHEMA } });
+  const reply = (message: { content?: unknown; reasoning?: string }, finish = "stop") => ({
+    json: {
+      choices: [
+        {
+          index: 0,
+          finish_reason: finish,
+          message: { role: "assistant", ...(message.content !== undefined ? { content: message.content } : {}), ...(message.reasoning !== undefined ? { reasoning_content: message.reasoning } : {}) },
+        },
+      ],
+    },
+  });
+  async function answerWith(finalAnswer: string | undefined, message: { content?: unknown; reasoning?: string }, finish?: string) {
+    const events: LocalProgress[] = [];
+    const server = await fake((request, i) => (isFinal(request) ? reply(message, finish) : i === 0 ? toolCalls([{ name: "read_file", args: { path: "README.md" } }]) : text("ready")));
+    const r = await run(server, { ...(finalAnswer !== undefined ? { finalAnswer } : {}), deps: { onProgress: (event) => events.push(event) } });
+    return { ...r, server, fallback: events.filter((e) => e.phase === "final-from-reasoning").length };
+  }
+  const OK = { ok: true, candidates: [CANDIDATE], warnings: [] };
+
+  it("[INV-32] plain sends the final request without response_format and otherwise unchanged; schema (the default) still sends it byte for byte", async () => {
+    const byDefault = await answerWith(undefined, { content: ANSWER });
+    const schema = await answerWith("schema", { content: ANSWER });
+    const plain = await answerWith("plain", { content: ANSWER });
+    for (const r of [byDefault, schema, plain]) expect(r.result).toEqual(OK);
+    for (const r of [byDefault, schema]) {
+      const final = r.server.requests.at(-1)!;
+      expect(Object.keys(final.body)).toEqual(["model", "messages", "stream", "response_format"]);
+      expect(JSON.stringify(final.body.response_format)).toBe(SCHEMA_FORMAT);
+    }
+    const final = plain.server.requests.at(-1)!;
+    expect(final.body).not.toHaveProperty("response_format");
+    expect(final.body).not.toHaveProperty("tools");
+    expect(final.body).not.toHaveProperty("tool_choice");
+    expect(Object.keys(final.body)).toEqual(["model", "messages", "stream"]);
+    // The same final message with the schema as text, the same conversation, the same exploration requests.
+    expect(final.body.messages.at(-1)).toEqual({ role: "user", content: `${system.finalPrefix}\n${JSON.stringify(CANDIDATES_SCHEMA)}` });
+    const { response_format: _, ...schemaFinal } = schema.server.requests.at(-1)!.body;
+    expect(JSON.stringify(final.body).replace(/call_\d+/g, "call")).toBe(JSON.stringify(schemaFinal).replace(/call_\d+/g, "call"));
+    expect(plain.server.requests).toHaveLength(schema.server.requests.length);
+    for (const [i, request] of plain.server.requests.slice(0, -1).entries()) {
+      expect(JSON.stringify(request.body).replace(/call_\d+/g, "call")).toBe(JSON.stringify(schema.server.requests[i]!.body).replace(/call_\d+/g, "call"));
+    }
+  });
+
+  it("[INV-32] the default is schema; only schema and plain are accepted, before any connection", async () => {
+    const server = await fake(() => finalAnswer());
+    const checked = (finalAnswer?: unknown) => validateLocalOptions({ endpoint: server.url, model: "m", ...(finalAnswer !== undefined ? { finalAnswer } : {}) }, {});
+    expect(checked()).toMatchObject({ ok: true, options: { finalAnswer: "schema" } });
+    expect(checked("schema")).toMatchObject({ ok: true, options: { finalAnswer: "schema" } });
+    expect(checked("plain")).toMatchObject({ ok: true, options: { finalAnswer: "plain" } });
+    for (const bad of ["", "Plain", "PLAIN", "json", "none", "text", " plain", "plain ", 1]) {
+      expect(checked(bad), String(bad)).toEqual({ ok: false, failure: { runner: "local", kind: "bad-options", reason: "--final-answer must be schema or plain" } });
+      const r = await run(server, { finalAnswer: bad as string });
+      expect(failureOf(r)).toMatchObject({ kind: "bad-options" });
+      expect(localExitCodeFor(failureOf(r))).toBe(2);
+    }
+    expect(describeLocalFailure({ runner: "local", kind: "bad-options", reason: "--final-answer must be schema or plain" })).toEqual(["✖ local runner: invalid options — --final-answer must be schema or plain"]);
+    expect(server.connections()).toBe(0);
+    // The notice facts carry the mode.
+    const ok = await fake((request) => (isFinal(request) ? finalAnswer() : text("ready")));
+    expect((await run(ok)).notices[0]).toMatchObject({ finalAnswer: "schema" });
+    expect((await run(ok, { finalAnswer: "plain" })).notices[0]).toMatchObject({ finalAnswer: "plain" });
+  });
+
+  it("[INV-32] plain accepts plain JSON, pretty-printed JSON, and one whole-answer code fence with or without the json tag", async () => {
+    const accepted = [
+      ANSWER,
+      PRETTY,
+      `\n  ${ANSWER}\n\n`,
+      "```json\n" + ANSWER + "\n```",
+      "```\n" + ANSWER + "\n```",
+      "```json\n" + PRETTY + "\n```",
+      "\n\n```json\n" + PRETTY + "\n```\n  ",
+      "```json \r\n" + PRETTY.replace(/\n/g, "\r\n") + "\r\n```\r\n",
+      "<think>SECRET-thinking</think>\n```json\n" + ANSWER + "\n```",
+    ];
+    for (const content of accepted) {
+      const r = await answerWith("plain", { content });
+      expect(r.result, content).toEqual(OK);
+      expect(r.fallback).toBe(0);
+      expect(r.server.requests.filter(isFinal)).toHaveLength(1);
+    }
+  });
+
+  it("[INV-32] plain rejects prose before or after a fence, two fences, an unclosed fence, another tag and JSON inside prose: not valid JSON, exit 1, one final request", async () => {
+    const rejected = [
+      "Here is the answer:\n```json\n" + ANSWER + "\n```",
+      "```json\n" + ANSWER + "\n```\nHope this helps.",
+      "```json\n" + ANSWER + "\n```\n```json\n" + ANSWER + "\n```",
+      "```json\n" + ANSWER + "\n```\n\n```\n{}\n```",
+      "```json\n" + ANSWER,
+      "```json\n" + ANSWER + "\n``",
+      ANSWER + "\n```",
+      "```javascript\n" + ANSWER + "\n```",
+      "```JSON\n" + ANSWER + "\n```",
+      "~~~json\n" + ANSWER + "\n~~~",
+      "```json " + ANSWER + " ```",
+      "```json\n```",
+      `The rules are ${ANSWER} as requested.`,
+      `Sure! ${ANSWER}`,
+      `${ANSWER}\nDone.`,
+    ];
+    for (const content of rejected) {
+      const r = await answerWith("plain", { content, reasoning: ANSWER });
+      const failure = failureOf(r);
+      expect(failure, content).toMatchObject({ kind: "invalid-output", detail: "not-json" });
+      expect(localExitCodeFor(failure)).toBe(1);
+      expect(r.fallback).toBe(0); // a non-empty content is the answer; reasoning_content is not read
+      expect(r.server.requests.filter(isFinal)).toHaveLength(1); // no second attempt, no other mode
+      expect(r.server.requests.at(-1)!.body).not.toHaveProperty("response_format"); // the run was in plain mode
+      expect(describeLocalFailure(failure).join("\n")).not.toMatch(/Here is|Hope|Sure|Done/);
+    }
+  });
+
+  it("[INV-32] schema mode rejects a fenced answer, as before: the fence is unwrapped only in plain", async () => {
+    for (const finalAnswer of [undefined, "schema"]) {
+      for (const content of ["```json\n" + ANSWER + "\n```", "```\n" + ANSWER + "\n```"]) {
+        const r = await answerWith(finalAnswer, { content });
+        expect(failureOf(r), `${finalAnswer} ${content}`).toMatchObject({ kind: "invalid-output", detail: "not-json" });
+        const fromReasoning = await answerWith(finalAnswer, { content: "", reasoning: content });
+        expect(failureOf(fromReasoning)).toMatchObject({ kind: "invalid-output", detail: "not-json" });
+        expect(fromReasoning.fallback).toBe(1);
+        // The same answer is accepted in plain: the difference is the mode, nothing else.
+        expect((await answerWith("plain", { content })).result).toEqual(OK);
+      }
+    }
+  });
+
+  it("[INV-32] the reasoning_content fallback works the same in both modes; in plain a fenced reasoning_content is unwrapped too", async () => {
+    for (const finalAnswer of ["schema", "plain"]) {
+      for (const content of ["", "  ", undefined, "<think>SECRET</think>"]) {
+        const r = await answerWith(finalAnswer, { content, reasoning: ANSWER });
+        expect(r.result, `${finalAnswer} ${String(content)}`).toEqual(OK);
+        expect(r.fallback).toBe(1);
+      }
+    }
+    const fenced = await answerWith("plain", { content: "", reasoning: "```json\n" + PRETTY + "\n```" });
+    expect(fenced.result).toEqual(OK);
+    expect(fenced.fallback).toBe(1);
+  });
+
+  it("[INV-32] in plain, a cut-off answer exits 1 (truncated), and an invalid or schema-violating one exits 1 with today's failures; nothing is retried", async () => {
+    const truncated = await answerWith("plain", { content: "```json\n" + ANSWER + "\n```" }, "length");
+    expect(failureOf(truncated)).toMatchObject({ kind: "invalid-output", detail: "truncated" });
+    expect(localExitCodeFor(failureOf(truncated))).toBe(1);
+    expect(truncated.server.requests.filter(isFinal)).toHaveLength(1);
+    const cases: Array<[string, Partial<LocalFailure>]> = [
+      ['{"candidates":', { kind: "invalid-output", detail: "not-json" }],
+      ["```json\n" + JSON.stringify({ candidates: [{ statement: "x" }] }) + "\n```", { kind: "invalid-output", detail: "schema" }],
+      ["```json\n" + JSON.stringify({ candidates: [] }) + "\n```", { kind: "empty" }],
+    ];
+    for (const [content, expected] of cases) {
+      const r = await answerWith("plain", { content });
+      expect(failureOf(r)).toMatchObject(expected);
+      expect(localExitCodeFor(failureOf(r))).toBe(1);
+      expect(r.server.requests.filter(isFinal)).toHaveLength(1);
+    }
+  });
+
+  it("[INV-32] unwrapFence removes only the two fence lines and returns the lines between them byte for byte; anything else is returned unchanged", () => {
+    expect(unwrapFence("```json\n{\n  \"a\": \"```\"\n}\n```")).toBe('{\n  "a": "```"\n}');
+    expect(unwrapFence("  ```\n[1, 2]\r\n```  ")).toBe("[1, 2]\r");
+    for (const unchanged of ["```json\n{}", "x\n```\n{}\n```", "```\n{}\n```\ny", "```json\n```x\n```", "{}", "```", "```json```"]) {
+      expect(unwrapFence(unchanged)).toBe(unchanged);
+    }
   });
 });
