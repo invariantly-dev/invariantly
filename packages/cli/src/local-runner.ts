@@ -18,9 +18,10 @@ import type { AgentJob, OutputKind } from "./runner.js";
 // codes; prints only its own messages, never server or model text, a tool result or the key).
 // File-system use: `realpath` of the work-tree root and the tools' read-only calls. Nothing else.
 
-export const LOCAL_SYSTEM_NAME = "local-system-v2";
-export const DEFAULT_SYSTEM_URL = new URL("./prompts/local-system-v2.md", import.meta.url);
+export const LOCAL_SYSTEM_NAME = "local-system-v3";
+export const DEFAULT_SYSTEM_URL = new URL("./prompts/local-system-v3.md", import.meta.url);
 export const SYSTEM_MAX_BYTES = 2_048;
+const CORRECTION_MARKER = "\n<!-- correction -->\n";
 const FINAL_MARKER = "\n<!-- final-turn -->\n";
 
 export const DEFAULT_TIMEOUT_MINUTES = 60;
@@ -132,21 +133,25 @@ export interface SystemPrompt {
   system: string;
   /** The final turn's text, followed by the schema. */
   finalPrefix: string;
-  /** `local-system-v2+<first 12 hex digits of the file's SHA-256>`. */
+  correction: string;
+  /** `local-system-v3+<first 12 hex digits of the file's SHA-256>`. */
   version: string;
 }
 
-/** Reads `prompts/local-system-v2.md`: the system message, then the final-turn text after the marker. */
+/** Reads `prompts/local-system-v3.md`: the system message, then the final instructions and correction. */
 export async function loadSystemPrompt(url: URL = DEFAULT_SYSTEM_URL): Promise<SystemPrompt> {
   const bytes = await readFile(url);
   const text = bytes.toString("utf8");
   const at = text.indexOf(FINAL_MARKER);
   if (at < 0) throw new Error("local-system prompt has no final-turn marker");
+  const correctionAt = text.indexOf(CORRECTION_MARKER, at + FINAL_MARKER.length);
+  if (correctionAt < 0) throw new Error("local-system prompt has no correction marker");
   const system = text.slice(0, at);
   if (Buffer.byteLength(system, "utf8") > SYSTEM_MAX_BYTES) throw new Error("local-system prompt is over 2 KiB");
   return {
     system,
-    finalPrefix: text.slice(at + FINAL_MARKER.length).trimEnd(),
+    finalPrefix: text.slice(at + FINAL_MARKER.length, correctionAt).trimEnd(),
+    correction: text.slice(correctionAt + CORRECTION_MARKER.length).trimEnd(),
     version: `${LOCAL_SYSTEM_NAME}+${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}`,
   };
 }
@@ -223,6 +228,7 @@ type Message = Record<string, unknown>;
 export interface JobPlan {
   base: Message[];
   final: Message;
+  correction: Message;
   schemaName: OutputKind;
   schema: object;
   /** `F`: bytes of the final request's messages with nothing explored. */
@@ -247,7 +253,7 @@ export function planJob(job: AgentJob, output: OutputKind, system: SystemPrompt,
       min === undefined ? {} : { minContext: min },
     );
   }
-  return { ok: true, plan: { base, final, schemaName: output, schema, fixedBytes, budget } };
+  return { ok: true, plan: { base, final, correction: { role: "user", content: system.correction }, schemaName: output, schema, fixedBytes, budget } };
 }
 
 /** What the notice shows; no field is the key or its length. */
@@ -279,7 +285,7 @@ export interface LocalRunnerDeps {
   onReady?: (facts: LocalNoticeFacts) => void;
   /** Unit seam: replaces the derived read budget, to exercise the guard before sending (check 3). */
   budgetOverride?: number;
-  /** Called after every exploration reply, before the final request, and when the final answer is read from the reasoning field; format with `describeProgress`. */
+  /** Called after every exploration reply, at each final request or format correction, and when the final answer is read from the reasoning field; format with `describeProgress`. */
   onProgress?: (event: LocalProgress) => void;
   /** Unit seam: the clock for elapsed times, in milliseconds. */
   now?: () => number;
@@ -303,6 +309,7 @@ export type LocalProgress =
       promptTokens?: number;
       elapsedMs: number;
     }
+  | { phase: "refused"; reason: "not valid JSON" | "schema-invalid" }
   | { phase: "final"; elapsedMs: number }
   /** The final answer was read from the reply's reasoning field because its `content` was empty. */
   | { phase: "final-from-reasoning" };
@@ -318,6 +325,7 @@ export function formatElapsed(ms: number): string {
 /** The progress line for stderr, built from numbers only. */
 export function describeProgress(event: LocalProgress): string {
   if (event.phase === "final-from-reasoning") return "  final answer read from the reasoning field (content was empty)";
+  if (event.phase === "refused") return `  final answer refused (${event.reason}); asking once more`;
   if (event.phase === "final") return `  final answer requested; ${formatElapsed(event.elapsedMs)} elapsed`;
   const calls = event.calls === 0 ? "no tool calls" : `${event.calls} tool call${event.calls === 1 ? "" : "s"}${event.refused > 0 ? ` (${event.refused} refused)` : ""}`;
   const tokens = event.promptTokens === undefined ? "" : `; server reported ${event.promptTokens} prompt tokens`;
@@ -592,58 +600,73 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     withText.push(plan.final);
     if (Math.ceil(bytesOf(withText) / BYTES_PER_TOKEN) <= finalLimit) finalMessages = withText;
   }
-  const estimate = Math.ceil(bytesOf(finalMessages) / BYTES_PER_TOKEN);
+  const estimateFinal = (batch: Message[]) => Math.ceil(bytesOf(batch) / BYTES_PER_TOKEN);
+  const estimate = estimateFinal(finalMessages);
   if (estimate > finalLimit) return fail({ kind: "context-exhausted", cause: "estimate", tokens: estimate, context: local.context });
-  if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
-  where.stage = "final";
-  deps.onProgress?.({ phase: "final", elapsedMs: now() - started });
-  // `schema` (the default): the server is asked to constrain the answer to the schema. `plain`: the
-  // same request without `response_format`; the schema is still in the final message's text, and
-  // the answer is validated by invariantly exactly the same way.
-  const outcome = await client.post(
-    "chat/completions",
-    local.finalAnswer === "plain"
-      ? { model: local.model, messages: finalMessages, stream: false }
-      : {
-          model: local.model,
-          messages: finalMessages,
-          stream: false,
-          response_format: { type: "json_schema", json_schema: { name: plan.schemaName, strict: true, schema: plan.schema } },
-        },
-    signal,
-  );
-  const classified = classify(outcome, "final", local, lastTokens);
-  if (!classified.ok) return { ok: false, failure: classified.failure };
-  const { reply } = classified;
-  if (reply.finishReason === "length") return fail({ kind: "invalid-output", detail: "truncated" });
-  // The answer is read from `content`. Only when `content` is missing, not text, or empty after the
-  // leading <think> block is stripped, and the server put a non-empty `reasoning_content` beside it,
-  // that field is read instead, with exactly the same steps. A non-empty `content` is always the answer,
-  // even when it is not JSON; the two fields are never merged.
-  const strip = stripThink;
-  const content = reply.message.content;
-  const reasoning = reply.message.reasoning_content;
-  let answer: string;
-  if (typeof content === "string" && strip(content).trim() !== "") answer = strip(content);
-  else if (typeof reasoning === "string" && reasoning !== "") {
-    answer = strip(reasoning);
-    deps.onProgress?.({ phase: "final-from-reasoning" });
-  } else if (typeof content === "string") answer = strip(content);
-  else return fail({ kind: "invalid-output", detail: "not-json" });
-  // `plain` only: an answer that is, as a whole, one Markdown code fence is unwrapped (never in `schema`).
-  if (local.finalAnswer === "plain") answer = unwrapFence(answer);
-  let value: unknown;
-  try {
-    value = JSON.parse(answer);
-  } catch {
-    return fail({ kind: "invalid-output", detail: "not-json" });
+
+  const first = await requestFinal(finalMessages);
+  if (first.ok || first.failure.kind !== "invalid-output") return first;
+  const { detail } = first.failure;
+  if (detail !== "not-json" && detail !== "schema") return first;
+
+  // Preserve the first refusal if the correction would displace any of the original conversation.
+  const corrected = [...finalMessages, plan.correction];
+  if (estimateFinal(corrected) > finalLimit) return first;
+  deps.onProgress?.({ phase: "refused", reason: detail === "not-json" ? "not valid JSON" : "schema-invalid" });
+  return requestFinal(corrected);
+
+  async function requestFinal(finalMessages: Message[]): Promise<JobOutcome> {
+    if (signal.aborted) return fail({ kind: "timeout", timeoutMs: local.timeoutMs });
+    where.stage = "final";
+    deps.onProgress?.({ phase: "final", elapsedMs: now() - started });
+    // `schema` (the default): the server is asked to constrain the answer to the schema. `plain`: the
+    // same request without `response_format`; the schema is still in the final message's text, and
+    // the answer is validated by invariantly exactly the same way.
+    const outcome = await client.post(
+      "chat/completions",
+      local.finalAnswer === "plain"
+        ? { model: local.model, messages: finalMessages, stream: false }
+        : {
+            model: local.model,
+            messages: finalMessages,
+            stream: false,
+            response_format: { type: "json_schema", json_schema: { name: plan.schemaName, strict: true, schema: plan.schema } },
+          },
+      signal,
+    );
+    const classified = classify(outcome, "final", local, lastTokens);
+    if (!classified.ok) return { ok: false, failure: classified.failure };
+    const { reply } = classified;
+    if (reply.finishReason === "length") return fail({ kind: "invalid-output", detail: "truncated" });
+    // The answer is read from `content`. Only when `content` is missing, not text, or empty after the
+    // leading <think> block is stripped, and the server put a non-empty `reasoning_content` beside it,
+    // that field is read instead, with exactly the same steps. A non-empty `content` is always the answer,
+    // even when it is not JSON; the two fields are never merged.
+    const strip = stripThink;
+    const content = reply.message.content;
+    const reasoning = reply.message.reasoning_content;
+    let answer: string;
+    if (typeof content === "string" && strip(content).trim() !== "") answer = strip(content);
+    else if (typeof reasoning === "string" && reasoning !== "") {
+      answer = strip(reasoning);
+      deps.onProgress?.({ phase: "final-from-reasoning" });
+    } else if (typeof content === "string") answer = strip(content);
+    else return fail({ kind: "invalid-output", detail: "not-json" });
+    // `plain` only: an answer that is, as a whole, one Markdown code fence is unwrapped (never in `schema`).
+    if (local.finalAnswer === "plain") answer = unwrapFence(answer);
+    let value: unknown;
+    try {
+      value = JSON.parse(answer);
+    } catch {
+      return fail({ kind: "invalid-output", detail: "not-json" });
+    }
+    if (plan.schemaName === "links") {
+      if (!isLinksOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
+      return { ok: true, items: value.links, refused };
+    }
+    if (!isAgentOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
+    return { ok: true, items: value.candidates, refused };
   }
-  if (plan.schemaName === "links") {
-    if (!isLinksOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
-    return { ok: true, items: value.links, refused };
-  }
-  if (!isAgentOutput(value)) return fail({ kind: "invalid-output", detail: "schema" });
-  return { ok: true, items: value.candidates, refused };
 }
 
 const FENCE_OPEN = /^```(?:json)?[ \t\r]*$/;

@@ -114,7 +114,7 @@ describe("local runner: the loop", () => {
     expect(final!.body.tool_choice).toBeUndefined();
     expect(JSON.stringify(final!.body.response_format)).toBe(JSON.stringify({ type: "json_schema", json_schema: { name: "candidates", strict: true, schema: CANDIDATES_SCHEMA } }));
     expect(final!.body.messages.at(-1)).toEqual({ role: "user", content: `${system.finalPrefix}\n${JSON.stringify(CANDIDATES_SCHEMA)}` });
-    // local-system-v2: the last exploration reply's text (here the reply without tool calls) is sent back in the final request only.
+    // local-system-v3: the last exploration reply's text (here the reply without tool calls) is sent back in the final request only.
     expect(final!.body.messages.at(-2)).toEqual({ role: "assistant", content: "ready" });
     expect(final!.body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user", "assistant", "tool", "tool", "assistant", "user"]);
     expect(Object.keys(final!.body.messages[2]).sort()).toEqual(["role", "tool_calls"]); // an earlier reply: tool calls only
@@ -142,6 +142,10 @@ describe("local runner: the loop", () => {
     const r = await run(failing);
     expect(failureOf(r)).toMatchObject({ kind: "server-error", status: 500 });
     expect(failing.requests).toHaveLength(1);
+    const refused = await fake((request) => isFinal(request) ? text("invalid") : text("ready"));
+    await run(refused);
+    expect(refused.requests.map(isFinal)).toEqual([false, true, true]);
+    expect(refused.connections()).toBe(3);
   });
 
   it("[INV-16] answers a reply's calls beyond the fourth with an error result, refuses malformed or oversized arguments, and warns with the count", async () => {
@@ -381,8 +385,8 @@ describe("local runner: final answer and context", () => {
 
   it("[INV-32] an empty content and an unusable reasoning_content fail as before: not JSON, schema, empty; the reasoning text is never in the failure", async () => {
     const cases: Array<[{ content?: unknown; reasoning?: string }, Partial<LocalFailure>, number]> = [
-      [{ content: "", reasoning: "SECRET-reasoning, not JSON" }, { kind: "invalid-output", detail: "not-json" }, 1],
-      [{ content: "", reasoning: JSON.stringify({ candidates: [{ statement: "SECRET-reasoning" }] }) }, { kind: "invalid-output", detail: "schema" }, 1],
+      [{ content: "", reasoning: "SECRET-reasoning, not JSON" }, { kind: "invalid-output", detail: "not-json" }, 2],
+      [{ content: "", reasoning: JSON.stringify({ candidates: [{ statement: "SECRET-reasoning" }] }) }, { kind: "invalid-output", detail: "schema" }, 2],
       [{ content: "", reasoning: JSON.stringify({ candidates: [] }) }, { kind: "empty" }, 1],
       [{ content: "", reasoning: "" }, { kind: "invalid-output", detail: "not-json" }, 0],
       [{ content: "" }, { kind: "invalid-output", detail: "not-json" }, 0],
@@ -459,6 +463,26 @@ describe("local runner: final answer and context", () => {
     expect(planned.plan.budget).toBeLessThanOrEqual(52 * 1024);
     expect(readBudget(32_768, planned.plan.fixedBytes)).toBe(planned.plan.budget);
     expect(readBudget(1_048_576, 0)).toBe(1024 * 1024);
+  });
+
+  it("[INV-32] preserves the refusal when adding the correction exceeds the final context limit", async () => {
+    const server = await fake((request) => isFinal(request) ? text("bad") : text("ready"));
+    const result = await runLocalAgents([{ prompt: PROMPT }], {
+      cwd: repo(),
+      selection: { endpoint: server.url, model: "m", context: "32768" },
+      system: { ...system, correction: "x".repeat(61_440) },
+    }, { env: {} });
+    expect(result).toMatchObject({ ok: false, failure: { kind: "invalid-output", detail: "not-json" } });
+    expect(server.requests.filter(isFinal)).toHaveLength(1);
+  });
+
+  it("[INV-32] sends one final request for a valid answer or an HTTP error", async () => {
+    for (const status of [200, 500]) {
+      const server = await fake((request) => !isFinal(request) ? text("ready") : status === 200 ? finalAnswer() : { status, json: {} });
+      const { result } = await run(server);
+      expect(result.ok).toBe(status === 200);
+      expect(server.requests.filter(isFinal)).toHaveLength(1);
+    }
   });
 
   it("[INV-32] at --context 32768 a final request over 2.5 × (32768 − 8192) bytes of messages is never sent", async () => {
@@ -624,6 +648,7 @@ describe("local runner: progress", () => {
         },
       });
       const r = await runLocalAgents([{ prompt: PROMPT }], { cwd: repo(), selection: { endpoint: "http://127.0.0.1:9/v1", model: "m" }, system }, { env: {}, client });
+      expect(n).toBe(abortAt + 1);
       expect(r).toMatchObject({ ok: false, failure: { kind: "timeout", ...expected } });
       const failure = (r as { failure: LocalFailure }).failure;
       if (expected.stage === "final") expect(failure.turn).toBeUndefined();
@@ -682,8 +707,8 @@ describe("local runner: options and messages", () => {
     ];
     for (const line of texts) expect(line).not.toMatch(products);
     expect(Buffer.byteLength(system.system)).toBeLessThanOrEqual(SYSTEM_MAX_BYTES);
-    expect(system.version).toMatch(/^local-system-v2\+[0-9a-f]{12}$/);
-    expect(readFileSync(new URL("../prompts/local-system-v2.md", import.meta.url), "utf8")).toContain("<!-- final-turn -->");
+    expect(system.version).toMatch(/^local-system-v3\+[0-9a-f]{12}$/);
+    expect(readFileSync(new URL("../prompts/local-system-v3.md", import.meta.url), "utf8")).toContain("<!-- final-turn -->");
   });
 });
 
@@ -775,7 +800,7 @@ describe("local runner: --final-answer", () => {
     }
   });
 
-  it("[INV-32] plain rejects prose before or after a fence, two fences, an unclosed fence, another tag and JSON inside prose: not valid JSON, exit 1, one final request", async () => {
+  it("[INV-32] plain rejects prose before or after a fence, two fences, an unclosed fence, another tag and JSON inside prose: not valid JSON, exit 1 after two refusals", async () => {
     const rejected = [
       "Here is the answer:\n```json\n" + ANSWER + "\n```",
       "```json\n" + ANSWER + "\n```\nHope this helps.",
@@ -799,7 +824,7 @@ describe("local runner: --final-answer", () => {
       expect(failure, content).toMatchObject({ kind: "invalid-output", detail: "not-json" });
       expect(localExitCodeFor(failure)).toBe(1);
       expect(r.fallback).toBe(0); // a non-empty content is the answer; reasoning_content is not read
-      expect(r.server.requests.filter(isFinal)).toHaveLength(1); // no second attempt, no other mode
+      expect(r.server.requests.filter(isFinal)).toHaveLength(2); // both refused in the same mode
       expect(r.server.requests.at(-1)!.body).not.toHaveProperty("response_format"); // the run was in plain mode
       expect(describeLocalFailure(failure).join("\n")).not.toMatch(/Here is|Hope|Sure|Done/);
     }
@@ -812,7 +837,7 @@ describe("local runner: --final-answer", () => {
         expect(failureOf(r), `${finalAnswer} ${content}`).toMatchObject({ kind: "invalid-output", detail: "not-json" });
         const fromReasoning = await answerWith(finalAnswer, { content: "", reasoning: content });
         expect(failureOf(fromReasoning)).toMatchObject({ kind: "invalid-output", detail: "not-json" });
-        expect(fromReasoning.fallback).toBe(1);
+        expect(fromReasoning.fallback).toBe(2);
         // The same answer is accepted in plain: the difference is the mode, nothing else.
         expect((await answerWith("plain", { content })).result).toEqual(OK);
       }
@@ -832,7 +857,7 @@ describe("local runner: --final-answer", () => {
     expect(fenced.fallback).toBe(1);
   });
 
-  it("[INV-32] in plain, a cut-off answer exits 1 (truncated), and an invalid or schema-violating one exits 1 with today's failures; nothing is retried", async () => {
+  it("[INV-32] in plain, a cut-off answer exits 1 (truncated), and an invalid or schema-violating one exits 1 with today's failures; only format refusals get a second request", async () => {
     const truncated = await answerWith("plain", { content: "```json\n" + ANSWER + "\n```" }, "length");
     expect(failureOf(truncated)).toMatchObject({ kind: "invalid-output", detail: "truncated" });
     expect(localExitCodeFor(failureOf(truncated))).toBe(1);
@@ -846,7 +871,7 @@ describe("local runner: --final-answer", () => {
       const r = await answerWith("plain", { content });
       expect(failureOf(r)).toMatchObject(expected);
       expect(localExitCodeFor(failureOf(r))).toBe(1);
-      expect(r.server.requests.filter(isFinal)).toHaveLength(1);
+      expect(r.server.requests.filter(isFinal)).toHaveLength(expected.kind === "empty" ? 1 : 2);
     }
   });
 
@@ -859,7 +884,7 @@ describe("local runner: --final-answer", () => {
   });
 });
 
-describe("local runner: hand-over to the final answer (local-system-v2)", () => {
+describe("local runner: hand-over to the final answer (local-system-v3)", () => {
   type Msg = { role: string; content?: string; tool_calls?: unknown[] };
   const roles = (messages: Msg[]) => messages.map((m) => m.role);
   const SCHEMA_TEXT = JSON.stringify(CANDIDATES_SCHEMA);
@@ -1094,13 +1119,14 @@ describe("local runner: hand-over to the final answer (local-system-v2)", () => 
     expect(JSON.stringify(final)).not.toMatch(/big\d\.txt/);
   });
 
-  it("[INV-32] the final message and the system message are the local-system-v2 texts; promptVersion names v2; v1 is no longer shipped", () => {
-    expect(system.version).toMatch(/^local-system-v2\+[0-9a-f]{12}$/);
+  it("[INV-32] the final message and the system message are the local-system-v3 texts; promptVersion names v3; v1 is no longer shipped", () => {
+    expect(system.version).toMatch(/^local-system-v3\+[0-9a-f]{12}$/);
+    expect(existsSync(new URL("../dist/prompts/local-system-v2.md", import.meta.url))).toBe(false);
     expect(existsSync(new URL("../prompts/local-system-v1.md", import.meta.url))).toBe(false);
     for (const sentence of [
       "Reading is limited: you have a read budget in KiB and a turn limit.",
       "Every tool result ends with one line that says how much of both is left, for example: [read budget: 18 of 51 KiB left; 9 of 24 turns left].",
-      "Then one final request follows. In it, tools are NOT available",
+      "Then a final request follows. In it, tools are NOT available",
     ]) expect(system.system).toContain(sentence);
     expect(system.finalPrefix).toBe(
       "Exploration is over. No tool is available any more: do not call a tool, do not mention a tool, and do not ask for more files. Answer only from what you have already read in this conversation. Cite as evidence only lines you have seen in a tool result. If you could not confirm something, leave it out.\n\nReturn the final answer now, as one JSON value that matches this JSON Schema:",
