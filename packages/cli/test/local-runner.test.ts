@@ -1064,6 +1064,36 @@ describe("local runner: hand-over to the final answer (local-system-v2)", () => 
     expect(JSON.stringify(final)).not.toContain("DROPPED-notes");
   });
 
+  it("[INV-32] a later turn with text and tool calls that does not fit even cut to nothing is dropped whole: no text of any reply is sent, the answer is used as usual", async () => {
+    // Turn 1 reads one small file and fits; turn 2 asks for four files, and its framing alone exceeds
+    // what is left of the read budget (unit seam), so `messages.splice(...)` drops turn 2 whole. The
+    // text kept from turn 1 must be forgotten with it: otherwise the final request would carry turn 1's
+    // text, and the request would no longer be the one without the dropped turn.
+    const server = await fake((request, i) =>
+      isFinal(request)
+        ? finalAnswer()
+        : i === 0
+          ? toolCalls([{ name: "read_file", args: { path: "README.md" } }], { content: "EARLIER-notes" })
+          : toolCalls([0, 1, 2, 3].map((n) => ({ name: "read_file", args: { path: `big${n}.txt` } })), { content: "DROPPED-notes" }),
+    );
+    const r = await run(server, { deps: { budgetOverride: 600 } });
+    expect(r.result).toEqual({ ok: true, candidates: [CANDIDATE], warnings: [] });
+    expect(server.requests).toHaveLength(3);
+    const [, second, last] = server.requests;
+    // Turn 2 was sent with turn 1 kept, and its reply is the one that is dropped.
+    expect(isFinal(second!)).toBe(false);
+    expect(isFinal(last!)).toBe(true);
+    const final = last!.body.messages as Msg[];
+    // Only turn 1's assistant and tool message remain; turn 2's assistant message is gone.
+    expect(roles(final)).toEqual(["system", "user", "assistant", "tool", "user"]);
+    expect(final[2]).toEqual(second!.body.messages[2]);
+    expect(Object.keys(final[2]!).sort()).toEqual(["role", "tool_calls"]);
+    expect(final[2]!.tool_calls).toHaveLength(1);
+    expect(JSON.stringify(final)).not.toContain("DROPPED-notes");
+    expect(JSON.stringify(final)).not.toContain("EARLIER-notes");
+    expect(JSON.stringify(final)).not.toMatch(/big\d\.txt/);
+  });
+
   it("[INV-32] the final message and the system message are the local-system-v2 texts; promptVersion names v2; v1 is no longer shipped", () => {
     expect(system.version).toMatch(/^local-system-v2\+[0-9a-f]{12}$/);
     expect(existsSync(new URL("../prompts/local-system-v1.md", import.meta.url))).toBe(false);
