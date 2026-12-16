@@ -4,6 +4,15 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+## 0.0.17 — 2026-12-16
+
+**The experimental `analyze --runner local` gains directed passes (`--passes <n>`, `--plan-only`); `check --report` no longer makes literal-titled tests `unmatchable` next to a template-literal title.** The local runner and directed passes stay experimental: measured six times, none passed.
+
+- **Experimental: `analyze --runner local --passes <n>` and `--plan-only`** (#177, #178, D39, D40). Without `--passes`, nothing changes byte for byte.
+- **`check --report`: template-literal titles no longer make their literal neighbours `unmatchable`** (#182, fixed in #183 and #184).
+- **Docs: the README and the green-check guide show `--require-execution`** (#181).
+- **Docs: the sixth measurement of the `local` runner, the first with directed passes: fail** (#180).
+
 ### Fixed
 
 - **`check --report`: a templated test title no longer makes its literal-titled neighbours `unmatchable`** (#182, external review of 0.0.16). A test whose title is a whole template literal with an interpolation (``it(`… (--context ${context})`, …)`` in a loop) was read as a title the scan cannot read, which fitted every title in its `describe` block, so every report entry of a literal-titled test there was ambiguous and its link ended `unmatchable`; with `--require-execution` such a rule failed although its tests ran. The scan now keeps the template literal's text, each `${…}` standing for any text: an entry is ambiguous only when the template can render the literal test's exact title, so a skipped test still never takes a neighbour's pass. A template literal with an escape or a carriage return is still read as unknown, and the template-literal test itself stays `unmatchable`. On invariantly's own suite: 753 `passed` and 31 `unmatchable` before, 0 `unmatchable` from this cause after (the two templated tests themselves remain `unmatchable`). No change to exit codes, `--json` field names or report formats. See [Runner reports](docs/format.md#runner-reports).
@@ -11,6 +20,11 @@ All notable changes to `@invariantly/cli` are recorded here.
 ### Added
 
 - **Experimental: `analyze --runner local --passes <n>` and `--plan-only`** (directed passes; .ai/specs/2026-12-16-local-runner-directed-passes.md, phase 1; owner decision D39). invariantly derives a plan (`plan-v1`) from the work tree without a model or a connection: documentation first, then the source tree by directory, packed into at most `n` (2–12) passes, with lockfiles, generated, large (over 256 KiB), binary and history files and symbolic links counted and skipped. The walk enters no directory whose name starts with a dot (such as `.github`, `.venv` or agent tooling; owner decision D40), lists those directories in the plan, and still plans dot-files; in passes mode the tools refuse files under them as out of scope, so documentation or source kept under a dot-directory is not read. The passes run one after another, each a new conversation with its own read budget, turn cap, timeout and at most one correction, and a second user message (`local-pass-v1`) naming its scope; the tools refuse every path outside the pass's files before looking it up, without counting it as a refused call. Candidates are merged in pass order and exact duplicates are dropped with `statement-repeated`. A model-side failure of one pass is a `pass-failed` warning and the run goes on; a server or context failure, or a timeout before any reply, stops the run (exit `2`). `--json` adds `passes[]`; `promptVersion` adds `+local-pass-v1+<12 hex>+plan-v1+<12 hex>`. `--plan-only` prints the plan and connects nowhere. Without `--passes`, requests, notice, progress, stdout and `--json` are unchanged byte for byte. Not measured yet. INV-14, INV-16, INV-18 and INV-32 re-worded; INV-33 added; `local-plan.ts` is a contract path. See [the local runner](docs/agent-runner.md#directed-passes---passes-experimental).
+
+### Changed
+
+- **Docs: the `local` runner's sixth measurement, the first with directed passes, is recorded: fail** (#180; .ai/specs/2026-12-16-local-runner-directed-passes.md, phase 2). `--final-answer plain --context 32768 --timeout 30 --passes 12`, with the same setup as the fourth and fifth measurements: 12 passes (10 with candidates, 2 `empty`), 44 proposals, 1 and partly 6 of 17 baseline rules found (coverage 23.5%), 20 of 44 proposals noise (45.5%); the D38 correction was used in 2 passes and succeeded in both. The runner and directed passes stay experimental; no model has passed yet. See [docs/agent-runner.md](docs/agent-runner.md#directed-passes---passes-experimental) and `.ai/specs/research/2026-12-16-local-runner-a02-measurement-6.md`.
+- **Docs: the README and the green-check guide show `check --require-execution`** (#181), so a linked rule that no supplied report covers fails instead of being only counted.
 
 ## 0.0.16 — 2026-12-16
 
