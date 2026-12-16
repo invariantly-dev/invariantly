@@ -92,8 +92,13 @@ describe("no subscription advertising", () => {
       MESSAGES.sourceUnchecked(4, "locked/y", "EACCES"),
       ...MESSAGES.localNotice(root, { endpoint: "http://127.0.0.1:8080/v1", model: "local-model", keySent: true, context: 32768, budgetBytes: 50_856, timeoutMs: 3_600_000, finalAnswer: "schema" }),
       ...MESSAGES.localNotice(root, { endpoint: "http://localhost:11434/v1", model: "local-model", keySent: false, context: 16384, budgetBytes: 9_000, timeoutMs: 60_000, finalAnswer: "plain" }),
+      ...MESSAGES.localPassesNotice(root, { endpoint: "http://127.0.0.1:8080/v1", model: "local-model", keySent: false, context: 32768, budgetBytes: 50_000, timeoutMs: 3_600_000, finalAnswer: "plain", passBudgets: [50_000, 49_000] }, {
+        budgets: "47–48 KiB", passes: "2 (fewer than --passes 4: the tree is small)", hash: "plan-v1+3f2a9c41b0de", total: "97 KiB", skipped: "1 lockfile, 2 binary", timeoutTotal: "2 h",
+      }),
+      ...MESSAGES.noPassUsable(2, 3),
+      MESSAGES.statementRepeated(3, 1),
     ];
-    expect(Object.keys(MESSAGES)).toHaveLength(15);
+    expect(Object.keys(MESSAGES)).toHaveLength(18);
     expect(texts.length).toBeGreaterThan(14);
     expect(texts.filter((line) => DENY.test(line))).toEqual([]);
     expect(MESSAGES.notice(root).join(" ")).toMatch(/you are responsible for staying within your own agreement with the provider/i);

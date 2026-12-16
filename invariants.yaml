@@ -124,8 +124,8 @@ rules:
     components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/link.ts, packages/cli/src/local-runner.ts, packages/cli/src/local-tools.ts]
   # D38 permits one correction under INV-32 within the original local job.
   - id: INV-14
-    statement: "The `claude` runner runs one agent at a time by default and never more than two at once, and starts each agent at most once; the `local` runner runs one job at a time, never repeats exploration or retries failed HTTP requests, and asks for the final answer once more only after a format refusal under INV-32."
-    source: "Issue #69; #68 AC6; .ai/specs/2026-12-15-local-runner.md; product brief R02, D31"
+    statement: "The `claude` runner runs one agent at a time by default and never more than two at once, and starts each agent at most once; the `local` runner runs one job at a time — with `--passes`, the passes of one run strictly one after another, each a new conversation started at most once —, never repeats exploration or a pass, never retries failed HTTP requests, and asks for a job's final answer once more only after a format refusal under INV-32."
+    source: "Issue #69; #68 AC6; .ai/specs/2026-12-15-local-runner.md; .ai/specs/2026-12-16-local-runner-directed-passes.md (Q7, D39); product brief R02, D31"
     rationale: "Bounded, non-retrying use of the user's own CLI is part of the provider-terms reading D31 rests on; repeating exploration could overload a small local server. D38 allows the same conversation to be sent once more with a fixed correction after a refused final answer."
     status: approved
     check: integration
@@ -138,12 +138,12 @@ rules:
     check: example
     components: [README.md, docs/agent-runner.md, packages/cli/src/runner.ts, packages/cli/src/doctor.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts, packages/cli/src/local-runner.ts]
   - id: INV-16
-    statement: "Each agent runner maps every outcome to exit 0 (candidates produced), 1 (the agent ran but its output is empty or invalid, the `claude` agent used a refused tool, or the `local` model made 10 refused tool calls) or 2 (usage or environment error, including a timeout), stops an agent at its timeout, and prints only its own failure messages, never the agent's or the server's text."
-    source: "Issue #69; #66 owner answers of 2026-12-10; #68 AC7, #70 AC7; .ai/specs/2026-12-15-local-runner.md (Q9)"
+    statement: "Each agent runner maps every outcome to exit 0 (candidates produced), 1 (the agent ran but its output is empty or invalid, the `claude` agent used a refused tool, or the `local` model made 10 refused tool calls) or 2 (usage or environment error, including a timeout); with `--passes`, an invalid, empty or refused-tools outcome of one pass, or its timeout after a reply, ends only that pass and is reported as a warning, any other failure ends the run with exit 2, and a run that keeps no candidate exits 2 if a pass timed out, else 1; it stops an agent at its timeout, and prints only its own failure messages, never the agent's or the server's text."
+    source: "Issue #69; #66 owner answers of 2026-12-10; #68 AC7, #70 AC7; .ai/specs/2026-12-15-local-runner.md (Q9); .ai/specs/2026-12-16-local-runner-directed-passes.md (Q7, Q13, Q14, D39)"
     rationale: "analyze and propose share these codes and the --json shape; scripts depend on them, and agent text printed raw could carry terminal escapes or injected instructions."
     status: approved
     check: example
-    components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/local-runner.ts]
+    components: [packages/cli/src/runner.ts, packages/cli/src/candidates.ts, packages/cli/src/local-runner.ts, packages/cli/src/analyze.ts]
   # INV-17 and INV-18 guard analyze (issue #68, E03-S02; .ai/specs/2026-12-11-analyze.md).
   - id: INV-17
     statement: "The `invariantly analyze` process writes nothing: it creates, changes or deletes no file, the analysed repository is unchanged after every run, and it never opens a path named in the agent's final output; with `--runner local`, the only files opened at the model's request are opened by the runner's confined read-only tools (INV-31)."
@@ -153,8 +153,8 @@ rules:
     check: integration
     components: [packages/cli/src/analyze.ts, packages/cli/src/index.ts, packages/cli/src/local-tools.ts]
   - id: INV-18
-    statement: "`invariantly analyze` exits 0 when at least one candidate is kept, 1 when the agent ran but its output is empty, invalid, used a refused tool or named only sources outside the repository, and 2 for a usage, repository or environment error; on failure it prints nothing to stdout, and with --json stdout is exactly the E03 report."
-    source: "Issue #68 AC1, AC7; #66 owner answers of 2026-12-10"
+    statement: "`invariantly analyze` exits 0 when at least one candidate is kept (with `--passes`, also when other passes failed on the model side; with `--plan-only`, after printing the plan), 1 when the agent ran but its output is empty, invalid, used a refused tool or named only sources outside the repository, and 2 for a usage, repository or environment error; on failure it prints nothing to stdout, and with --json stdout is exactly the E03 report, plus `passes[]` with `--passes`."
+    source: "Issue #68 AC1, AC7; #66 owner answers of 2026-12-10; .ai/specs/2026-12-16-local-runner-directed-passes.md (Q9, Q11, D39)"
     rationale: "Scripts branch on these codes and parse the --json report; a partial or mixed stdout would be read as a result."
     status: approved
     check: integration
@@ -277,12 +277,23 @@ rules:
     check: integration
     components: [packages/cli/src/local-tools.ts, packages/cli/src/local-runner.ts]
   - id: INV-32
-    statement: "The local runner stops a job at its timeout, ends exploration at its turn cap and read budget, ends every tool result with a line of its own giving only the read budget and turns left, counts those lines in the read budget, and exits `2` without using any output when the server refuses a request for its length, an exploration reply ends because no room was left, or a request's estimated or reported size exceeds `--context`; a final answer cut off by the limit exits `1`; it first asks for the final answer in a request without tools that says exploration is over and no tool is available, and sends back in that request, of the model's replies, only the `content` text of the last exploration reply, and only when it is non-empty after a leading `<think>` block, at most 4 KiB (otherwise dropped whole, never cut) and the request still fits; it never sends back reasoning, and earlier replies only as their tool calls; it reads the final answer from the reply's `content`, and from `reasoning_content` only when `content` is missing or empty after a leading `<think>` block, with the same parsing and schema check, never merging the two fields; it asks for the final answer with `response_format` `json_schema` unless `--final-answer plain` is given, validates it against the same schema in both modes, and only with `--final-answer plain` removes the opening and closing line of an answer that is, as a whole, exactly one Markdown code fence, leaving the lines between them unchanged; only if the first complete answer fails JSON parsing or schema validation, it asks exactly once more within the same timeout, without tools, in the same mode, with identical messages plus a fixed user correction and no part of the refused reply. If the correction would exceed the context estimate including the reply reserve, it keeps the original refusal (exit `1`) without sending it. Both answers undergo the same checks. It never uses a truncated or repaired answer."
-    source: ".ai/specs/2026-12-15-local-runner.md (Limits and the context window, Q2; The agent loop, steps 3 to 6, amended 2026-12-15, including D38)"
+    statement: "For each job (with `--passes`, each pass), the local runner stops it at its timeout, ends exploration at its turn cap and read budget, ends every tool result with a line of its own giving only the read budget and turns left, counts those lines in the read budget, and exits `2` without using any output (with `--passes`, of the whole run) when the server refuses a request for its length, an exploration reply ends because no room was left, or a request's estimated or reported size exceeds `--context`; a final answer cut off by the limit exits `1` (with `--passes`, it ends only that pass); it first asks for the final answer in a request without tools that says exploration is over and no tool is available, and sends back in that request, of the model's replies, only the `content` text of the last exploration reply, and only when it is non-empty after a leading `<think>` block, at most 4 KiB (otherwise dropped whole, never cut) and the request still fits; it never sends back reasoning, and earlier replies only as their tool calls; it reads the final answer from the reply's `content`, and from `reasoning_content` only when `content` is missing or empty after a leading `<think>` block, with the same parsing and schema check, never merging the two fields; it asks for the final answer with `response_format` `json_schema` unless `--final-answer plain` is given, validates it against the same schema in both modes, and only with `--final-answer plain` removes the opening and closing line of an answer that is, as a whole, exactly one Markdown code fence, leaving the lines between them unchanged; only if the first complete answer fails JSON parsing or schema validation, it asks exactly once more within the same timeout, without tools, in the same mode, with identical messages plus a fixed user correction and no part of the refused reply. If the correction would exceed the context estimate including the reply reserve, it keeps the original refusal (exit `1`) without sending it. Both answers undergo the same checks. It never uses a truncated or repaired answer."
+    source: ".ai/specs/2026-12-15-local-runner.md (Limits and the context window, Q2; The agent loop, steps 3 to 6, amended 2026-12-15, including D38); .ai/specs/2026-12-16-local-runner-directed-passes.md (Q13, D39)"
     rationale: "Small local models have small windows and some servers drop content silently; a run that quietly lost part of the conversation, or an answer that was cut and repaired, would look like a result while being one."
     status: approved
     check: integration
     components: [packages/cli/src/local-runner.ts]
+
+  # INV-33 guards directed passes of the experimental `local` runner (.ai/specs/2026-12-16-local-runner-directed-passes.md,
+  # phase 1; D39). Added with its [INV-33] tests in the phase-1 implementation PR, with local-plan.ts in
+  # contract_paths; a maintainer approves it there.
+  - id: INV-33
+    statement: "With `--passes`, invariantly derives the plan from the work tree without a model or a connection; the same tree and flags give the same plan and plan hash; every planned file is in exactly one pass and every other walked file in one skip category; the local runner's tools refuse every path outside the current pass's files before opening it; `--plan-only` opens no connection."
+    source: ".ai/specs/2026-12-16-local-runner-directed-passes.md (The plan, Scope enforcement, Q1–Q3, Q8, Q11, Q15, Q16); product brief D39, D40"
+    rationale: "A pre-registered measurement needs a plan that is reproducible from the tree alone; a scope that is only a hint lets a pass spend its budget where an earlier pass already read, and a plan that is shown before a run must not itself send anything."
+    status: approved
+    check: integration
+    components: [packages/cli/src/local-plan.ts, packages/cli/src/local-tools.ts, packages/cli/src/local-runner.ts, packages/cli/src/analyze.ts]
 
 contract_paths:
   - invariants.yaml
@@ -304,5 +315,6 @@ contract_paths:
   - packages/cli/src/local-http.ts
   - packages/cli/src/local-tools.ts
   - packages/cli/src/local-runner.ts
+  - packages/cli/src/local-plan.ts
   - action.yml
   - action/**

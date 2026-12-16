@@ -122,3 +122,10 @@ Source: .ai/specs/2026-12-11-analyze.md
 - THEN neither resolves `dist/analyze.js`, `dist/runner.js` or a forbidden module, and a control run of `analyze` with an empty `PATH` resolves `node:child_process`
 
 Source: .ai/specs/2026-12-11-analyze.md
+
+## Requirement: Exit codes and stdout (INV-16, INV-18)
+WHEN `--passes` is given, THEN exit `0` also covers a run in which at least one candidate is kept and other passes ended with a model-side failure, reported in `warnings[]`; a server or environment failure is exit `2`; with no kept candidate the exit is `2` if any pass timed out, else `1`; stdout stays empty on every non-zero exit; `--json` is the E03 report plus `passes[]`.
+
+Frozen by: the existing `[INV-16]` tests in `packages/cli/test/candidates.test.ts`, `local-runner.test.ts`, `local-analyze-boundary.test.ts`, `runner.test.ts` and `runner-boundary.test.ts`, and the `[INV-18]` tests in `analyze.test.ts`, `analyze-boundary.test.ts`, `local-analyze-boundary.test.ts` and `cli.test.ts`, run unchanged before the change.
+
+Source: .ai/specs/2026-12-16-local-runner-directed-passes.md

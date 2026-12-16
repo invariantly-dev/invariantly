@@ -1,0 +1,128 @@
+{
+  "human": {
+    "exitCode": 0,
+    "stdout": [
+      "Candidate rules for <root>: a draft to review; nothing was written",
+      "",
+      "1. Refunds never exceed the original charge.",
+      "   source:   README.md (documented)",
+      "   lens:     money",
+      "   why:      A refund above the charge loses money.",
+      "   evidence: README.md:1 # demo",
+      "",
+      "✔ 1 candidate rule(s), prompt candidates-v3+529e7e6776cd+local-system-v3+047bd514d63c. Nothing was written.",
+      "  Rules the agent missed must come from you."
+    ],
+    "stderr": [
+      "ℹ analyze: sending content of <root> to the model server you named: <endpoint>, model test-model",
+      "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+      "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
+      "  Context: 32768 tokens (--context; set it to the context your server loaded); about 50 KiB of the repository can be read in this run.",
+      "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+      "  One agent, no retries, stopped after 60 min. Nothing is written.",
+      "  turn 1: 3 tool calls (1 refused); 0 of 50 KiB read; server reported 4000 prompt tokens; 0 s elapsed",
+      "  turn 2: 1 tool call; 1 of 50 KiB read; 0 s elapsed",
+      "  turn 3: no tool calls; 1 of 50 KiB read; 0 s elapsed",
+      "  final answer requested; 0 s elapsed",
+      "⚠ refused-tool-calls: job 1: the model made 1 refused tool call(s); each got an error result and the run continued"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "790900b599d315eba56a48d6a6c7dc9978986a1f15bb02628f89f9cf888e2b63"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "a668e40fd498b0231eed7a5d7ff3c398db90f9e4b458c3b6e4a504df14b6b2ae"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "fe0c3b57d9b687042e2d1b02f6b026fcda031e05a3cb5f37422350ebf4f37514"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "be72e90555d94103ac208c1146990b3265dde920ea71b0c5fc05b90b2be23544"
+      }
+    ]
+  },
+  "json": {
+    "exitCode": 0,
+    "stdout": [
+      "{\n  \"schemaVersion\": 1,\n  \"promptVersion\": \"candidates-v3+529e7e6776cd+local-system-v3+047bd514d63c\",\n  \"candidates\": [\n    {\n      \"statement\": \"Refunds never exceed the original charge.\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"README.md:1 # demo\"\n      ],\n      \"rationale\": \"A refund above the charge loses money.\",\n      \"lens\": \"money\"\n    }\n  ],\n  \"warnings\": [\n    \"refused-tool-calls: job 1: the model made 1 refused tool call(s); each got an error result and the run continued\"\n  ]\n}"
+    ],
+    "stderr": [
+      "ℹ analyze: sending content of <root> to the model server you named: <endpoint>, model test-model",
+      "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+      "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
+      "  Context: 32768 tokens (--context; set it to the context your server loaded); about 50 KiB of the repository can be read in this run.",
+      "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+      "  One agent, no retries, stopped after 60 min. Nothing is written.",
+      "  turn 1: 3 tool calls (1 refused); 0 of 50 KiB read; server reported 4000 prompt tokens; 0 s elapsed",
+      "  turn 2: 1 tool call; 1 of 50 KiB read; 0 s elapsed",
+      "  turn 3: no tool calls; 1 of 50 KiB read; 0 s elapsed",
+      "  final answer requested; 0 s elapsed"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "790900b599d315eba56a48d6a6c7dc9978986a1f15bb02628f89f9cf888e2b63"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "a668e40fd498b0231eed7a5d7ff3c398db90f9e4b458c3b6e4a504df14b6b2ae"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "fe0c3b57d9b687042e2d1b02f6b026fcda031e05a3cb5f37422350ebf4f37514"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "be72e90555d94103ac208c1146990b3265dde920ea71b0c5fc05b90b2be23544"
+      }
+    ]
+  },
+  "plainWithCorrection": {
+    "exitCode": 0,
+    "stdout": [
+      "{\n  \"schemaVersion\": 1,\n  \"promptVersion\": \"candidates-v3+529e7e6776cd+local-system-v3+047bd514d63c\",\n  \"candidates\": [\n    {\n      \"statement\": \"Refunds never exceed the original charge.\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"README.md:1 # demo\"\n      ],\n      \"rationale\": \"A refund above the charge loses money.\",\n      \"lens\": \"money\"\n    }\n  ],\n  \"warnings\": []\n}"
+    ],
+    "stderr": [
+      "ℹ analyze: sending content of <root> to the model server you named: <endpoint>, model test-model",
+      "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+      "  API key: sent (from INVARIANTLY_LOCAL_API_KEY)",
+      "  Context: 32768 tokens (--context; set it to the context your server loaded); about 50 KiB of the repository can be read in this run.",
+      "  Final answer: plain (no server-enforced schema; validated by invariantly)",
+      "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+      "  One agent, no retries, stopped after 60 min. Nothing is written.",
+      "  turn 1: no tool calls; 0 of 50 KiB read; 0 s elapsed",
+      "  final answer requested; 0 s elapsed",
+      "  final answer refused (not valid JSON); asking once more",
+      "  final answer requested; 0 s elapsed"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "790900b599d315eba56a48d6a6c7dc9978986a1f15bb02628f89f9cf888e2b63"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "24ae6751c39f4a4fe790e7435d476ec80efdfd6bdea75851788239cfc59acb8c"
+      },
+      {
+        "method": "POST",
+        "url": "/v1/chat/completions",
+        "body": "2a963f196777711aef6ea5ffc2379eac617f439505197039249f5a84c5336b1e"
+      }
+    ]
+  }
+}

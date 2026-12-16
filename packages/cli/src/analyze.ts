@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { lstat as realLstat, readdir as realReaddir, readFile, stat } from "node:fs/promises";
+import { lstat as realLstat, readdir as realReaddir, readFile, realpath, stat } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
 import { toJsonReport, type Candidate } from "./candidates.js";
 import { isCi, type Probe } from "./doctor.js";
 import { GitError, openRepo } from "./git.js";
 import type { LocalClient, LocalEndpoint } from "./local-http.js";
-import type { LocalFailure, LocalNoticeFacts, LocalSelection } from "./local-runner.js";
+import type { Plan, PlanFs } from "./local-plan.js";
+import type { LocalFailure, LocalNoticeFacts, LocalPassReport, LocalSelection } from "./local-runner.js";
 import type { ToolFs } from "./local-tools.js";
 import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner } from "./runner.js";
 
@@ -21,6 +22,12 @@ import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner 
 // through local-runner.ts instead of the `claude` runner, loaded only then: it also reads the
 // package's `local-system-v3` prompt, and the local runner's own read-only tools read files of the
 // work tree (INV-31). Never a fallback from one runner to the other (INV-30).
+// With `--runner local --passes <n>` (experimental; .ai/specs/2026-12-16-local-runner-directed-passes.md)
+// local-plan.ts makes the plan from the work tree (no model, no connection), the passes run one after
+// another, and their candidates are merged in pass order with exact duplicates dropped (merge.ts's
+// pure `normaliseStatement`); `--plan-only` prints the plan and connects nowhere (INV-33). The plan's
+// walk reads the work tree read-only (`lstat`, `readdir`, the first 8 KiB of each file). Without
+// `--passes`, nothing here changes.
 
 export const PROMPT_NAME = "candidates-v3";
 export const DEFAULT_PROMPT_URL = new URL("./prompts/candidates-v3.md", import.meta.url);
@@ -57,12 +64,19 @@ export interface AnalyzeDeps {
   toolFs?: ToolFs;
   platform?: string;
   systemPromptUrl?: URL;
+  /** Passes mode seams (unit tests): the plan's file system and the pass prompt. */
+  planFs?: PlanFs;
+  passPromptUrl?: URL;
 }
 
 export interface AnalyzeOptions {
   json: boolean;
   /** `--runner local` and its flags; absent means the default `claude` runner, unchanged. */
   local?: LocalSelection;
+  /** `--passes <n>` (with `--runner local` only); absent means one job, unchanged. */
+  passes?: unknown;
+  /** `--plan-only` (with `--passes` only): print the plan, connect nowhere. */
+  planOnly?: boolean;
 }
 
 export interface AnalyzeResult {
@@ -98,6 +112,20 @@ export const MESSAGES = {
     "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
     `  One agent, no retries, stopped after ${facts.timeoutMs / 60_000} min. Nothing is written.`,
   ],
+  /** Passes mode only; the single-pass notice above is unchanged byte for byte. */
+  localPassesNotice: (root: string, facts: LocalNoticeFacts, plan: { budgets: string; passes: string; hash: string; total: string; skipped: string; timeoutTotal: string }) => [
+    `ℹ analyze: sending content of ${printable(root, MAX_PRINTED)} to the model server you named: ${printable(facts.endpoint, MAX_PRINTED)}, model ${printable(facts.model, 200)}`,
+    "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+    facts.keySent ? "  API key: sent (from INVARIANTLY_LOCAL_API_KEY)" : "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
+    `  Context: ${facts.context} tokens (--context; set it to the context your server loaded); about ${plan.budgets} of the repository can be read in each pass.`,
+    ...(facts.finalAnswer === "plain" ? ["  Final answer: plain (no server-enforced schema; validated by invariantly)"] : []),
+    `  Passes: ${plan.passes}, one after another (${plan.hash}); at most ${plan.total} of repository text in this run.`,
+    `  Skipped: ${plan.skipped} (see --plan-only).`,
+    "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+    `  One pass at a time, no retries, each pass stopped after ${facts.timeoutMs / 60_000} min (at most ${plan.timeoutTotal} in total). Nothing is written.`,
+  ],
+  noPassUsable: (failed: number, passes: number) => [`✖ analyze: no pass produced a usable candidate (${failed} of ${passes} passes failed); nothing was used`],
+  statementRepeated: (n: number, m: number) => `statement-repeated: candidate ${n}: same statement as candidate ${m}; dropped`,
   noneUsed: () => ["✖ analyze: every candidate named a source outside the repository; none was used"],
   header: (root: string) => [`Candidate rules for ${printable(root, MAX_PRINTED)}: a draft to review; nothing was written`],
   summary: (count: number, promptVersion: string) => [
@@ -228,11 +256,26 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
   // With --runner local, the runner's own options come right after (endpoint policy, model,
   // --timeout, --context, --final-answer, the INVARIANTLY_LOCAL_API_KEY check), before anything else happens.
   let localRunner: typeof import("./local-runner.js") | undefined;
+  let passes: { n: number; context: number } | undefined;
   if (local !== undefined) {
     localRunner = await import("./local-runner.js");
-    const checked = localRunner.validateLocalOptions(local, env, deps.platform ?? process.platform);
+    // `--plan-only` needs no endpoint and no model; when given, they are validated like any other run.
+    // The stand-ins below are never contacted or printed: --plan-only opens no connection.
+    const selection = options.planOnly === true ? { ...local, endpoint: local.endpoint ?? "http://127.0.0.1/v1", model: local.model ?? "plan-only" } : local;
+    const checked = localRunner.validateLocalOptions(selection, env, deps.platform ?? process.platform);
     if (!checked.ok) return fail(localRunner.localExitCodeFor(checked.failure), localRunner.describeLocalFailure(checked.failure));
+    // Then --passes (and --plan-only, which needs it), before anything is read.
+    if (options.passes !== undefined || options.planOnly === true) {
+      const { parsePasses, MIN_PASSES, MAX_PASSES } = await import("./local-plan.js");
+      const n = parsePasses(options.passes);
+      const badOptions = (reason: string) => fail(2, localRunner!.describeLocalFailure({ runner: "local", kind: "bad-options", reason }));
+      if (options.passes === undefined) return badOptions("--plan-only needs --passes");
+      if (n === undefined) return badOptions(`--passes must be a whole number from ${MIN_PASSES} to ${MAX_PASSES}`);
+      if (options.planOnly === true && options.json) return badOptions("--plan-only prints the plan for people and takes no --json");
+      passes = { n, context: checked.options.context };
+    }
   } else if (isCi(env.CI)) return fail(2, describeFailure({ kind: "ci", ci: env.CI }));
+  else if (options.passes !== undefined || options.planOnly === true) return fail(2, ["✖ analyze: --passes and --plan-only work only with --runner local"]);
 
   // 2. The directory, then the work-tree root that contains it.
   const target = resolve(dir);
@@ -266,6 +309,9 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
     return fail(2, MESSAGES.brokenInstall(promptUrl.protocol === "file:" ? decodeURIComponent(promptUrl.pathname) : String(promptUrl)));
   }
 
+  if (localRunner !== undefined && local !== undefined && passes !== undefined) {
+    return analyzePasses(localRunner, root, prompt, promptVersion, local, passes, options, deps, say, fail, env);
+  }
   if (localRunner !== undefined && local !== undefined) return analyzeLocal(localRunner, root, prompt, promptVersion, local, options, deps, say, fail, env);
 
   // 4. The notice, then one agent job with the runner's defaults.
@@ -323,4 +369,159 @@ async function analyzeLocal(
   if (options.json) return { exitCode: 0, stdout: [JSON.stringify(toJsonReport({ promptVersion: version, candidates: kept, warnings: all }), null, 2)] };
   say(all.map((w) => `⚠ ${w}`));
   return { exitCode: 0, stdout: humanReport(root, version, kept) };
+}
+
+const hours = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`);
+
+/**
+ * Steps 4–6 with `--runner local --passes <n>` (spec 2026-12-16): the plan, then `--plan-only` or the
+ * passes one after another, then `checkSources` over the merged candidates, exact duplicates dropped,
+ * and the output with `passes[]` in `--json`.
+ */
+async function analyzePasses(
+  runner: typeof import("./local-runner.js"),
+  root: string,
+  prompt: string,
+  promptVersion: string,
+  local: LocalSelection,
+  passes: { n: number; context: number },
+  options: AnalyzeOptions,
+  deps: AnalyzeDeps,
+  say: (lines: string[]) => void,
+  fail: (exitCode: 1 | 2, lines: string[]) => AnalyzeResult,
+  env: Record<string, string | undefined>,
+): Promise<AnalyzeResult> {
+  const planner = await import("./local-plan.js");
+  const { makeScope } = await import("./local-tools.js");
+  const broken = (url: URL) => fail(2, MESSAGES.brokenInstall(url.protocol === "file:" ? decodeURIComponent(url.pathname) : String(url)));
+  const systemUrl = deps.systemPromptUrl ?? runner.DEFAULT_SYSTEM_URL;
+  let system: Awaited<ReturnType<typeof runner.loadSystemPrompt>>;
+  try {
+    system = await runner.loadSystemPrompt(systemUrl);
+  } catch {
+    return broken(systemUrl);
+  }
+  const passUrl = deps.passPromptUrl ?? runner.DEFAULT_PASS_URL;
+  let passPrompt: Awaited<ReturnType<typeof runner.loadPassPrompt>>;
+  try {
+    passPrompt = await runner.loadPassPrompt(passUrl);
+  } catch {
+    return broken(passUrl);
+  }
+  const badOptions = (reason: string, extra: Partial<LocalFailure> = {}) => fail(2, runner.describeLocalFailure({ runner: "local", kind: "bad-options", reason, ...extra }));
+  let realRoot: string;
+  try {
+    realRoot = await realpath(root);
+  } catch {
+    return badOptions("the work tree cannot be read");
+  }
+
+  // The plan: no model, no connection.
+  const made = await planner.makePlan(realRoot, passes.n, deps.planFs);
+  if (!made.ok) return badOptions(made.reason);
+  const plan: Plan = made.plan;
+  const of = plan.passes.length;
+  const jobs = plan.passes.map((p) => ({
+    prompt,
+    pass: {
+      index: p.index,
+      of,
+      kind: p.kind,
+      files: p.files.length,
+      message: runner.passMessage(passPrompt, { index: p.index, of, kind: p.kind }, p.prefixes),
+      scope: makeScope(p.files),
+    },
+  }));
+
+  if (options.planOnly === true) {
+    // Each pass's read budget, computed exactly as a run would; a pass that does not fit is bad-options.
+    const budgets: number[] = [];
+    for (const job of jobs) {
+      const planned = runner.planJob(job, "candidates", system, passes.context);
+      if (!planned.ok) return fail(2, runner.describeLocalFailure(planned.failure));
+      budgets.push(planned.plan.budget);
+    }
+    return { exitCode: 0, stdout: planner.describePlan(plan, budgets, passes.context) };
+  }
+
+  const result = await runner.runLocalPasses(jobs, { cwd: root, selection: local, system }, {
+    env,
+    platform: deps.platform,
+    fs: deps.toolFs,
+    client: deps.localClient,
+    now: deps.now,
+    onReady: (facts) => {
+      const budgets = facts.passBudgets ?? [facts.budgetBytes];
+      say(MESSAGES.localPassesNotice(root, facts, {
+        budgets: planner.budgetRange(budgets),
+        passes: planner.passCount(plan, false),
+        hash: plan.hash,
+        total: planner.formatSize(budgets.reduce((sum, b) => sum + b, 0)),
+        skipped: planner.describeSkipped(plan, false),
+        timeoutTotal: hours((facts.timeoutMs / 60_000) * of),
+      }));
+    },
+    onProgress: (event) => say([runner.describeProgress(event)]),
+  });
+  // A server or environment failure: the run stopped; nothing from any pass is used.
+  if (!result.ok) return fail(runner.localExitCodeFor(result.failure), runner.describeLocalFailure(result.failure));
+
+  // Merge: pass order, then the model's order within a pass; sources checked; exact duplicates dropped.
+  const merged = result.reports.flatMap((r) => r.candidates.map((candidate) => ({ candidate, pass: r.index })));
+  const origin = new Map(merged.map((m, i) => [m.candidate, { position: i + 1, pass: m.pass }]));
+  const { kept, warnings } = await checkSources(root, merged.map((m) => m.candidate), { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
+  const { normaliseStatement } = await import("./merge.js");
+  const first = new Map<string, number>();
+  const final: Candidate[] = [];
+  const repeated: string[] = [];
+  for (const candidate of kept) {
+    const { position } = origin.get(candidate)!;
+    const key = normaliseStatement(candidate.statement);
+    const earlier = first.get(key);
+    if (earlier !== undefined) {
+      repeated.push(MESSAGES.statementRepeated(position, earlier));
+      continue;
+    }
+    first.set(key, position);
+    final.push(candidate);
+  }
+  const all = [...result.warnings, ...warnings, ...repeated];
+  if (final.length === 0) {
+    const failed = result.reports.filter((r) => r.status !== "ok").length;
+    const timedOut = result.reports.some((r) => r.status === "timeout");
+    return fail(timedOut ? 2 : 1, [...all.map((w) => `⚠ ${w}`), ...MESSAGES.noPassUsable(failed, of)]);
+  }
+
+  const version = `${promptVersion}+${system.version}+${passPrompt.version}+${plan.hash}`;
+  if (options.json) {
+    const report = { ...toJsonReport({ promptVersion: version, candidates: final, warnings: all }), passes: passesField(plan, result.reports, final, origin, planner.cleanPath) };
+    return { exitCode: 0, stdout: [JSON.stringify(report, null, 2)] };
+  }
+  say(all.map((w) => `⚠ ${w}`));
+  return { exitCode: 0, stdout: humanReport(root, version, final) };
+}
+
+/** `passes[]` of `analyze --json` (passes mode only): one entry per planned pass. */
+function passesField(
+  plan: Plan,
+  reports: readonly LocalPassReport[],
+  final: readonly Candidate[],
+  origin: ReadonlyMap<Candidate, { position: number; pass: number }>,
+  clean: (path: string) => string,
+) {
+  return plan.passes.map((p) => {
+    const r = reports.find((report) => report.index === p.index)!;
+    return {
+      index: p.index,
+      kind: p.kind,
+      scope: p.prefixes.slice(0, 5).map(clean),
+      files: p.files.length,
+      status: r.status,
+      candidates: final.filter((c) => origin.get(c)?.pass === p.index).length,
+      bytesRead: r.bytesRead,
+      turns: r.turns,
+      outOfScope: r.outOfScope,
+      correction: r.correction,
+    };
+  });
 }
