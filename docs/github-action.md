@@ -1,6 +1,6 @@
 # Run it in GitHub Actions
 
-> **Not in a release tag yet.** No `vX.Y.Z` tag of this repository contains `action.yml` yet; until the first one, reference the Action by a commit SHA on `main`. The Action runs the CLI version in its own `packages/cli/package.json` (today `@invariantly/cli@0.0.15`, which has `--base`).
+> **Not in a release tag yet.** No `vX.Y.Z` tag of this repository contains `action.yml` yet; until the first one, reference the Action by a commit SHA on `main`. The Action runs the CLI version in its own `packages/cli/package.json` (today `@invariantly/cli@0.0.16`, which has `--base`).
 
 This repository ships a composite GitHub Action at its root. One step after `actions/checkout` runs `invariantly check --base <the PR's base commit>` with a pinned `@invariantly/cli`:
 
@@ -157,14 +157,14 @@ jobs:
           reports: |
             ${{ runner.temp }}/reports/vitest.json
           require-provenance: "true"
-          require-execution: "true"   # needs a reference later than v0.0.15; see Require execution
+          require-execution: "true"   # needs a reference that runs CLI 0.0.16 or later; see Require execution
 ```
 
 Both jobs check out the same commit of the same run (on `pull_request`, GitHub's merge commit), so the manifest's commit and run match. `actions/download-artifact` puts both files in the same directory, so the manifest stays next to its report. In one job, add the same `stamp` step between the tests and the Action. The two inputs catch different mistakes: `require-provenance` a report from the wrong commit or run, `require-execution` a linked rule for which no supplied report shows a run test, for example because a test job's report was not passed.
 
 ## Require execution
 
-> **Minimum version.** The `require-execution` input exists only in Action references later than `v0.0.15`: a commit on `main` that has it, or the next release. Those run CLI `0.0.15` or later, the first with `check --require-execution`. An older reference warns about an unexpected input and ignores it, so execution is silently not required; its summary then has no `Execution: required` line. If you set `require-execution: true` and the summary does not show that line, the pinned Action is too old.
+> **Since 0.0.16.** The `require-execution` input exists only in Action references whose `packages/cli/package.json` names `0.0.16` or later (or a commit on `main` after #159, which runs CLI `0.0.15`, the first with `check --require-execution`). An older reference warns about an unexpected input and ignores it, so execution is silently not required; its summary then has no `Execution: required` line. If you set `require-execution: true` and the summary does not show that line, the pinned Action is too old.
 
 A passing provenance check covers only the reports the Action is given: a test job whose report is not passed is not noticed. When no supplied report covers a test family, the rules guarded only by that family's tests are merely counted as *not covered by a report*. `require-execution` turns them into failures ([`check --require-execution`](commands.md#require-execution---require-execution)).
 
@@ -174,7 +174,7 @@ A passing provenance check covers only the reports the Action is given: a test j
 - **What it does not tell.** It is a rule-level check: it does not tell whether every test job of the run sent its report. A job whose rules each have another executed test elsewhere can still be missing unnoticed; a list of required jobs is planned. It is not a proof that the reports are genuine, and invariantly does not claim to meet any release-evidence or certification requirement.
 
 ```yaml
-      - uses: invariantly-dev/invariantly@<full commit SHA>   # a commit later than v0.0.15
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a commit that runs CLI 0.0.16 or later
         with:
           reports: |
             ${{ runner.temp }}/reports/vitest.json

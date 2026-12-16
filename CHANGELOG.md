@@ -2,7 +2,16 @@
 
 All notable changes to `@invariantly/cli` are recorded here.
 
-## Unreleased
+## 0.0.16 — 2026-12-16
+
+**The GitHub Action gains the `require-execution` input; the experimental `analyze --runner local` gains `--final-answer <schema|plain>`, reads the final answer from the reasoning field when `content` is empty, tells the model when exploration ends, and asks once more after an invalid final answer (`local-system-v3`).** The local runner stays experimental: measured five times, none passed.
+
+- **New Action input: `require-execution`** (#159) passes `--require-execution` to `check`. Default `"false"`; the Action now runs `@invariantly/cli` 0.0.16.
+- **The final answer is read from `reasoning_content` when `content` is empty** (#160), for servers that separate reasoning.
+- **New option: `analyze --runner local --final-answer <schema|plain>`** (#163). `schema`, the default, is unchanged.
+- **The hand-over to the final answer** (#166): every tool result carries a budget line; final requests may carry the last exploration notes.
+- **One correction after an invalid final answer, with `local-system-v3`** (#170, D38).
+- **Docs: five recorded measurements of the `local` runner, none passed** (#162, #165, #169, #172, #175).
 
 ### Added
 
@@ -15,6 +24,9 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ### Changed
 
+- **Docs: the `local` runner's fifth measurement is recorded: fail** (#175; .ai/specs/2026-12-15-local-runner.md, phase 2). The same setup as the fourth with `--context 65536`: 11 proposals, 1 and partly 2 of 17 baseline rules found (coverage 11.8%), 5 of 11 proposals noise (45.5%); the model ended exploration with budget left. The runner stays experimental; no model has passed yet. See [docs/agent-runner.md](docs/agent-runner.md#the-local-runner-experimental) and `.ai/specs/research/2026-12-16-local-runner-a02-measurement-5.md`.
+- **Docs: the `local` runner's fourth measurement is recorded: fail** (#172; .ai/specs/2026-12-15-local-runner.md, phase 2). `--final-answer plain`, `local-system-v3`, `--context 32768`: the first usable output (exit `0`, the correction not used), 7 proposals, 1 of 17 baseline rules found (coverage 5.9%), 3 of 7 proposals noise (42.9%). The runner stays experimental; no model has passed yet. See [docs/agent-runner.md](docs/agent-runner.md#the-local-runner-experimental) and `.ai/specs/research/2026-12-16-local-runner-a02-measurement-4.md`.
+- **Docs: the `local` runner's third measurement is recorded: fail** (#169; .ai/specs/2026-12-15-local-runner.md, phase 2). `--final-answer plain` with `local-system-v2`: the final answer was again not valid JSON (exit `1`, 0 of 17 baseline rules, no proposals). The runner stays experimental; no model has passed yet. See [docs/agent-runner.md](docs/agent-runner.md#the-local-runner-experimental) and `.ai/specs/research/2026-12-15-local-runner-a02-measurement-3.md`.
 - **Docs: the `local` runner's second measurement is recorded: fail** (#164; .ai/specs/2026-12-15-local-runner.md, phase 2). `analyze --runner local --final-answer plain --context 32768`, built from `main`, on a 24 GB machine explored the full read budget, but its final answer was not valid JSON in both attempts: 0 of 17 baseline rules (coverage 0%, no proposals). The runner stays experimental; no model has passed yet. See [docs/agent-runner.md](docs/agent-runner.md#the-local-runner-experimental) and `.ai/specs/research/2026-12-15-local-runner-a02-measurement-2.md`.
 - **Docs: the `local` runner's first measurement is recorded: fail** (#161; .ai/specs/2026-12-15-local-runner.md, phase 2). `analyze --runner local` with CLI 0.0.15 and `--context 32768` on a 24 GB machine found 0 of 17 baseline rules on the blind copy of Pilot A (coverage 0%, no proposals); an earlier attempt with a larger model stopped because the server ran out of memory. The runner stays experimental; no model has passed yet. See [docs/agent-runner.md](docs/agent-runner.md#the-local-runner-experimental) and `.ai/specs/research/2026-12-15-local-runner-a02-measurement.md`.
 - **`analyze --runner local` reads the final answer from `reasoning_content` when `content` is empty** (owner decision, 2026-12-15; .ai/specs/2026-12-15-local-runner.md, *The agent loop*, step 6). Some servers that separate reasoning return an empty `content` and the whole answer in `message.reasoning_content`; such a run used to end with "the model's answer could not be used (not valid JSON)", exit `1`. Only for the final answer, and only when `content` is missing, not text, or empty or whitespace-only after a leading `<think>` block, the runner now parses a non-empty `reasoning_content` with exactly the same steps and checks, and prints one progress line to stderr: `final answer read from the reasoning field (content was empty)`. A non-empty `content` is always the answer, even when it is not JSON; the fields are never merged. Exploration turns, limits, failure messages, exit codes, `local-system-v1` and `promptVersion` are unchanged. INV-32 re-worded. See [docs/agent-runner.md](docs/agent-runner.md#the-local-runner-experimental).
