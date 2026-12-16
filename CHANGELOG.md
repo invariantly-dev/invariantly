@@ -2,6 +2,12 @@
 
 All notable changes to `@invariantly/cli` are recorded here.
 
+## Unreleased
+
+### Added
+
+- **Experimental: `analyze --runner local --passes <n>` and `--plan-only`** (directed passes; .ai/specs/2026-12-16-local-runner-directed-passes.md, phase 1; owner decision D39). invariantly derives a plan (`plan-v1`) from the work tree without a model or a connection: documentation first, then the source tree by directory, packed into at most `n` (2–12) passes, with lockfiles, generated, large (over 256 KiB), binary and history files and symbolic links counted and skipped. The passes run one after another, each a new conversation with its own read budget, turn cap, timeout and at most one correction, and a second user message (`local-pass-v1`) naming its scope; the tools refuse every path outside the pass's files before looking it up, without counting it as a refused call. Candidates are merged in pass order and exact duplicates are dropped with `statement-repeated`. A model-side failure of one pass is a `pass-failed` warning and the run goes on; a server or context failure, or a timeout before any reply, stops the run (exit `2`). `--json` adds `passes[]`; `promptVersion` adds `+local-pass-v1+<12 hex>+plan-v1+<12 hex>`. `--plan-only` prints the plan and connects nowhere. Without `--passes`, requests, notice, progress, stdout and `--json` are unchanged byte for byte. Not measured yet. INV-14, INV-16, INV-18 and INV-32 re-worded; INV-33 added; `local-plan.ts` is a contract path. See [the local runner](docs/agent-runner.md#directed-passes---passes-experimental).
+
 ## 0.0.16 — 2026-12-16
 
 **The GitHub Action gains the `require-execution` input; the experimental `analyze --runner local` gains `--final-answer <schema|plain>`, reads the final answer from the reasoning field when `content` is empty, tells the model when exploration ends, and asks once more after an invalid final answer (`local-system-v3`).** The local runner stays experimental: measured five times, none passed.
