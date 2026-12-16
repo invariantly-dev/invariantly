@@ -1,6 +1,6 @@
 {
   "name": "@invariantly/cli",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "description": "Keep your app's promises: a registry of invariants backed by tests, a CI checker and a human gate for contract changes. Early release: validates the registry, checks that every rule has an active vitest or pytest test, reports contract changes against a base branch, checks that the Claude CLI starts, and previews or drafts candidate rules with the Claude CLI you installed.",
   "license": "Apache-2.0",
   "author": "cieyhomelab",
