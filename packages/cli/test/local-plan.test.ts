@@ -166,6 +166,13 @@ describe("plan-v1: deterministic, disjoint and complete", () => {
     for (const name of ["requirements.txt", "src/readme_parser.ts.bak", "doc.txt"]) expect(isDocumentation(name)).toBe(name === "src/readme_parser.ts.bak");
   });
 
+  it("[INV-33] a name the tools would refuse (a control character or a backslash) is never planned: a file or a whole directory is counted once as unreadable", async () => {
+    const r = await makePlan(ROOT, 2, memFs({ "ok.ts": text(10), "bad\nname.ts": text(10), "odd\\dir/inner.ts": text(10), "README.md": text(10) }).fs);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.plan.passes.flatMap((p) => p.files).sort()).toEqual(["README.md", "ok.ts"]);
+    expect(r.plan.skipped.unreadable).toBe(2);
+  });
+
   it("[INV-33] more than 20,000 files, or nothing to plan, is refused before anything else", async () => {
     const many: Record<string, Node> = {};
     for (let i = 0; i <= MAX_PLAN_FILES; i++) many[`d${i % 50}/f${i}.ts`] = "";

@@ -72,7 +72,7 @@ const corrected: Script = (request) => {
 };
 
 describe("analyze --runner local without --passes: byte for byte as before directed passes", () => {
-  it("[INV-33] without --passes, the requests, notice, progress lines, stdout, --json and promptVersion are those recorded before the change", async () => {
+  it("[INV-18] without --passes, the requests, notice, progress lines, stdout, --json and promptVersion are those recorded before the change", async () => {
     const actual = {
       human: await record(explore, {}),
       json: await record(explore, { json: true }),

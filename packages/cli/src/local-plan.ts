@@ -100,8 +100,10 @@ const FILE_FLAGS = constants.O_RDONLY | O_NOFOLLOW;
 
 class TooMany extends Error {}
 
+type Checked = { path: string; dev: number; ino: number };
+
 /** True when the first 8 KiB of a checked regular file are binary; undefined when it cannot be read as checked. */
-async function sniff(fs: PlanFs, path: string, expected: PlanStats): Promise<boolean | undefined> {
+async function sniff(fs: PlanFs, path: string, expected: PlanStats, chain: readonly Checked[]): Promise<boolean | undefined> {
   let handle: ToolHandle;
   try {
     handle = await fs.open(path, FILE_FLAGS);
@@ -111,6 +113,11 @@ async function sniff(fs: PlanFs, path: string, expected: PlanStats): Promise<boo
   try {
     const actual = await handle.stat();
     if (actual.dev !== expected.dev || actual.ino !== expected.ino || !actual.isFile()) return undefined;
+    // As the tools do: every directory on the way is still the one walked (no link swapped in).
+    for (const dir of chain) {
+      const now = await fs.lstat(dir.path);
+      if (now.isSymbolicLink() || now.dev !== dir.dev || now.ino !== dir.ino) return undefined;
+    }
     const buffer = Buffer.alloc(Math.min(BINARY_SNIFF_BYTES, Math.max(expected.size, 0)));
     let filled = 0;
     while (filled < buffer.length) {
@@ -145,11 +152,12 @@ async function walk(fs: PlanFs, root: string): Promise<Walked> {
     git = undefined;
   }
   let seen = 0;
-  const visit = async (dir: string, rel: string): Promise<void> => {
+  const visit = async (dir: string, rel: string, chain: readonly Checked[]): Promise<void> => {
     let names: string[];
     try {
       names = await fs.readdir(dir);
     } catch {
+      if (rel !== "") skipped.unreadable += 1; // a directory that cannot be listed: counted once, its files unknown
       return;
     }
     for (const name of [...names].sort(byteOrder)) {
@@ -170,8 +178,8 @@ async function walk(fs: PlanFs, root: string): Promise<Walked> {
       }
       if (stats.isDirectory()) {
         if (SKIPPED_DIRS.has(name)) notEntered.add(name);
-        else if (UNREADABLE_NAME.test(name)) continue;
-        else await visit(path, relPath);
+        else if (UNREADABLE_NAME.test(name)) skipped.unreadable += 1; // the tools refuse its name: counted once, not entered
+        else await visit(path, relPath, [...chain, { path, dev: stats.dev, ino: stats.ino }]);
         continue;
       }
       if (!stats.isFile()) continue;
@@ -191,7 +199,7 @@ async function walk(fs: PlanFs, root: string): Promise<Walked> {
         skipped[category] += 1;
         continue;
       }
-      const binary = await sniff(fs, path, stats);
+      const binary = await sniff(fs, path, stats, chain);
       if (binary === undefined) skipped.unreadable += 1;
       else if (binary) skipped.binary += 1;
       else planned.push({ path: relPath, size: stats.size });
@@ -199,7 +207,7 @@ async function walk(fs: PlanFs, root: string): Promise<Walked> {
   };
   const rootStats = await fs.lstat(root);
   if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) throw new Error("root");
-  await visit(root, "");
+  await visit(root, "", [{ path: root, dev: rootStats.dev, ino: rootStats.ino }]);
   planned.sort((a, b) => byteOrder(a.path, b.path));
   return { planned, skipped, notEntered };
 }
