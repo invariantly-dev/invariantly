@@ -139,7 +139,7 @@ const CHECK_EXIT_2 = `a repository the reader cannot handle).`;
 const ANALYZE_ENTRY_END = `                                         through that CLI. Writes nothing; does not run in CI
 `;
 const HELP_LOCAL = `    --runner local --endpoint <url> --model <name> [--timeout <min>] [--context <tokens>]
-                   [--final-answer <schema|plain>]
+                   [--final-answer <schema|plain>] [--passes <n> [--plan-only]]
                                          Experimental: instead of \`claude\`, run invariantly's own
                                          loop with its own read-only tools against an
                                          OpenAI-compatible model server you name. Loopback
@@ -149,6 +149,10 @@ const HELP_LOCAL = `    --runner local --endpoint <url> --model <name> [--timeou
                                          (default 32768); --final-answer plain asks for the
                                          final answer without a server-enforced schema
                                          (default schema; invariantly validates it either way).
+                                         --passes 2-12 splits the work tree into at most n
+                                         scoped passes, run one after another, each a new
+                                         conversation; --plan-only prints that plan and
+                                         connects to nothing (no --endpoint or --model needed).
                                          No model has passed invariantly's measurement yet
 `;
 const ANALYZE_EXIT_2 = `CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
@@ -193,6 +197,8 @@ const ANALYZE_OPTIONS = {
   timeout: { type: "string" },
   context: { type: "string" },
   "final-answer": { type: "string" },
+  passes: { type: "string" },
+  "plan-only": { type: "boolean" },
 } as const;
 const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
@@ -229,7 +235,7 @@ async function main(argv: string[]): Promise<number> {
   }
   // Without `check`, the three strict-provenance keys are simply absent; without `analyze`, the local-runner keys.
   const { values, positionals } = parsed as typeof parsed & {
-    values: { "require-provenance"?: boolean; "require-execution"?: boolean; "run-id"?: string; "run-attempt"?: string } & { [K in keyof typeof ANALYZE_OPTIONS]?: string };
+    values: { "require-provenance"?: boolean; "require-execution"?: boolean; "run-id"?: string; "run-attempt"?: string } & { [K in Exclude<keyof typeof ANALYZE_OPTIONS, "plan-only">]?: string } & { "plan-only"?: boolean };
   };
 
   if (positionals[0] === "stamp") {
@@ -327,14 +333,29 @@ ${HELP_STRICT}
       console.error("--final-answer works only with --runner local");
       return 2;
     }
-    if (runner === "local" && (values.endpoint === undefined || values.model === undefined)) {
+    // Directed passes (experimental): separate messages, so the ones above keep their text byte for byte.
+    const planOnly = values["plan-only"] === true;
+    if (runner === "claude" && (values.passes !== undefined || values["plan-only"] !== undefined)) {
+      console.error("--passes and --plan-only work only with --runner local");
+      return 2;
+    }
+    if (values["plan-only"] !== undefined && values.passes === undefined) {
+      console.error("--plan-only requires --passes <n>");
+      return 2;
+    }
+    if (planOnly && values.json) {
+      console.error("--plan-only prints the plan for people and takes no --json");
+      return 2;
+    }
+    if (runner === "local" && !planOnly && (values.endpoint === undefined || values.model === undefined)) {
       console.error("--runner local requires --endpoint <url> and --model <name>");
       return 2;
     }
     const local = runner === "local" ? { endpoint: values.endpoint, model: values.model, timeout: values.timeout, context: values.context, finalAnswer: values["final-answer"] } : undefined;
+    const passes = values.passes === undefined ? {} : { passes: values.passes, ...(planOnly ? { planOnly } : {}) };
     // Loaded only for `analyze`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { analyze } = await import("./analyze.js");
-    const { exitCode, stdout } = await analyze(positionals[1] ?? ".", local === undefined ? { json: values.json } : { json: values.json, local }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await analyze(positionals[1] ?? ".", local === undefined ? { json: values.json } : { json: values.json, local, ...passes }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }

@@ -10,6 +10,9 @@ import { join, posix } from "node:path";
 // data), INV-13 (read-only tools only).
 // File-system use: `lstat`, `open` (read-only, O_NOFOLLOW, O_DIRECTORY for directories) and
 // `readdir`, all through the one `ToolFs` seam. Nothing is written, moved or deleted.
+// With `--passes` (.ai/specs/2026-12-16-local-runner-directed-passes.md, *Scope enforcement*) a
+// call may carry the pass's scope, its exact set of files: a path outside it is refused by a lookup
+// in that set, before any file-system call (INV-33). Without a scope the tools are unchanged.
 
 export const TOOL_NAMES = ["read_file", "search", "list_files"] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -120,8 +123,30 @@ export const REFUSAL = {
 } as const;
 export type Refusal = (typeof REFUSAL)[keyof typeof REFUSAL];
 
-/** A tool's answer. `refused` counts toward the runner's cap of refused calls. */
-export type ToolOutcome = { refused: false; text: string } | { refused: true; reason: Refusal; text: string };
+/** A tool's answer. `refused` counts toward the runner's cap of refused calls; `outOfScope` (passes mode only) does not. */
+export type ToolOutcome = { refused: false; text: string; outOfScope?: true } | { refused: true; reason: Refusal; text: string };
+
+/** The error result of a path outside the current pass's files: nothing was looked up or opened. */
+export const OUT_OF_SCOPE = "error: outside this pass's scope";
+
+/** One pass's scope: its exact files, and the directories that lead to one (`""` is the root). */
+export interface ToolScope {
+  files: ReadonlySet<string>;
+  dirs: ReadonlySet<string>;
+}
+
+/** The scope of a pass from its planned files (relative paths joined with `/`). */
+export function makeScope(files: Iterable<string>): ToolScope {
+  const set = new Set(files);
+  const dirs = new Set<string>();
+  for (const file of set) {
+    const parts = file.split("/");
+    for (let i = 0; i < parts.length; i++) dirs.add(parts.slice(0, i).join("/"));
+  }
+  return { files: set, dirs };
+}
+
+class OutOfScope extends Error {}
 
 class Refused extends Error {
   constructor(readonly reason: Refusal) {
@@ -290,11 +315,13 @@ function optionalPath(args: Args): string {
   return value;
 }
 
-async function readFileTool(fs: ToolFs, root: string, args: Args): Promise<string> {
+async function readFileTool(fs: ToolFs, root: string, args: Args, scope: ToolScope | undefined): Promise<string> {
   if (typeof args.path !== "string" || args.path === "") throw new Refused(REFUSAL.arguments);
   const start = optionalInt(args, "start_line", 1, Number.MAX_SAFE_INTEGER, 1);
   const maxLines = optionalInt(args, "max_lines", 1, READ_MAX_LINES, READ_MAX_LINES);
   const segments = pathSegments(args.path);
+  // Passes mode: a lookup in the pass's files, before any `lstat` or `open`.
+  if (scope !== undefined && !scope.files.has(segments.join("/"))) throw new OutOfScope();
   if (segments.length === 0) throw new Plain("not a regular file");
   const { path, stats, chain } = await walkSegments(fs, root, segments);
   if (!stats.isFile()) throw new Plain("not a regular file");
@@ -320,7 +347,15 @@ async function readFileTool(fs: ToolFs, root: string, args: Args): Promise<strin
   return out.join("\n");
 }
 
-async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string> {
+/** Passes mode: a `path` argument must be a directory leading to at least one file of the pass. */
+function checkDirectoryScope(segments: readonly string[], scope: ToolScope | undefined): void {
+  if (scope !== undefined && !scope.dirs.has(segments.join("/"))) throw new OutOfScope();
+}
+
+/** Passes mode: an entry met while walking is visited only if it is a pass file or leads to one. */
+const inScope = (scope: ToolScope | undefined, relPath: string) => scope === undefined || scope.files.has(relPath) || scope.dirs.has(relPath);
+
+async function searchTool(fs: ToolFs, root: string, args: Args, scope: ToolScope | undefined): Promise<string> {
   if (typeof args.query !== "string") throw new Refused(REFUSAL.arguments);
   const query = args.query;
   if (Array.from(query).length < 2 || Array.from(query).length > 200 || /[\n\r]/.test(query)) throw new Refused(REFUSAL.arguments);
@@ -328,6 +363,7 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
   const caseSensitive = args.case_sensitive === true;
   const needle = caseSensitive ? query : query.toLowerCase();
   const segments = pathSegments(optionalPath(args));
+  checkDirectoryScope(segments, scope);
   const { path, stats, chain: top } = await walkSegments(fs, root, segments);
   if (!stats.isDirectory()) throw new Plain("not a directory");
 
@@ -350,6 +386,7 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
     for (const name of names) {
       if (stoppedBy !== undefined || more) return;
       if (isGit(name) || CONTROL.test(name)) continue;
+      if (!inScope(scope, [...rel, name].join("/"))) continue;
       if (++visited > WALK_MAX_ENTRIES) {
         stoppedBy = `${WALK_MAX_ENTRIES} entries`;
         return;
@@ -400,9 +437,10 @@ async function searchTool(fs: ToolFs, root: string, args: Args): Promise<string>
   return out.join("\n");
 }
 
-async function listFilesTool(fs: ToolFs, root: string, args: Args): Promise<string> {
+async function listFilesTool(fs: ToolFs, root: string, args: Args, scope: ToolScope | undefined): Promise<string> {
   const depth = optionalInt(args, "depth", 1, LIST_MAX_DEPTH, 2);
   const segments = pathSegments(optionalPath(args));
+  checkDirectoryScope(segments, scope);
   const { path, stats, chain: top } = await walkSegments(fs, root, segments);
   if (!stats.isDirectory()) throw new Plain("not a directory");
   const entries: string[] = [];
@@ -422,6 +460,7 @@ async function listFilesTool(fs: ToolFs, root: string, args: Args): Promise<stri
     for (const name of names) {
       if (truncated) return;
       if (isGit(name) || CONTROL.test(name)) continue;
+      if (!inScope(scope, [...rel, name].join("/"))) continue;
       if (entries.length === LIST_MAX_ENTRIES || ++visited > WALK_MAX_ENTRIES) {
         truncated = true;
         return;
@@ -488,16 +527,17 @@ async function withoutGit(fs: ToolFs, root: string): Promise<ToolFs> {
  * Runs one tool call. `name` and `rawArgs` are model output. Every refusal happens before the
  * refused file is opened and returns no file-system content.
  */
-export async function runTool(root: string, name: unknown, rawArgs: unknown, fs: ToolFs = realToolFs()): Promise<ToolOutcome> {
+export async function runTool(root: string, name: unknown, rawArgs: unknown, fs: ToolFs = realToolFs(), scope?: ToolScope): Promise<ToolOutcome> {
   const refuse = (reason: Refusal): ToolOutcome => ({ refused: true, reason, text: `error: refused (${reason})` });
   if (typeof name !== "string" || !(TOOL_NAMES as readonly string[]).includes(name)) return refuse(REFUSAL.unknownTool);
   try {
     if (typeof rawArgs !== "string") throw new Refused(REFUSAL.arguments);
     const args = parseArgs(rawArgs);
     fs = await withoutGit(fs, root);
-    const text = name === "read_file" ? await readFileTool(fs, root, args) : name === "search" ? await searchTool(fs, root, args) : await listFilesTool(fs, root, args);
+    const text = name === "read_file" ? await readFileTool(fs, root, args, scope) : name === "search" ? await searchTool(fs, root, args, scope) : await listFilesTool(fs, root, args, scope);
     return { refused: false, text };
   } catch (error) {
+    if (error instanceof OutOfScope) return { refused: false, outOfScope: true, text: OUT_OF_SCOPE };
     if (error instanceof Refused) return refuse(error.reason);
     if (error instanceof Plain) return { refused: false, text: `error: ${error.message}` };
     return { refused: false, text: "error: the call failed" };

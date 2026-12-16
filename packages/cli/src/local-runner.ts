@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import { CANDIDATES_SCHEMA, isAgentOutput, isLinksOutput, LINKS_SCHEMA, type Candidate, type ProposedLink } from "./candidates.js";
 import { API_KEY_VARIABLE, createClient, parseEndpoint, readApiKey, type HttpOutcome, type LocalClient, type LocalEndpoint } from "./local-http.js";
-import { cutBytes, realToolFs, runTool, TOOL_DEFINITIONS, type ToolFs } from "./local-tools.js";
+import { cutBytes, realToolFs, runTool, TOOL_DEFINITIONS, type ToolFs, type ToolScope } from "./local-tools.js";
 import type { AgentJob, OutputKind } from "./runner.js";
 
 // The `local` runner (.ai/specs/2026-12-15-local-runner.md): invariantly itself talks to an
@@ -17,10 +17,21 @@ import type { AgentJob, OutputKind } from "./runner.js";
 // request at most once), INV-15 (names, recommends or ranks no model or server), INV-16 (exit
 // codes; prints only its own messages, never server or model text, a tool result or the key).
 // File-system use: `realpath` of the work-tree root and the tools' read-only calls. Nothing else.
+// Directed passes (.ai/specs/2026-12-16-local-runner-directed-passes.md; `analyze --passes`, experimental):
+// `runLocalPasses` runs the passes of one plan as jobs of this same loop, strictly one after another,
+// each a new conversation with the pass message (`local-pass-v1`) as a second user message, its own
+// read budget, turn cap, timeout and at most one D38 correction, and its tools confined to the pass's
+// files (INV-33). A model-side failure ends only its pass; any other failure ends the run (INV-14,
+// INV-16, INV-32). Without passes, nothing here changes.
 
 export const LOCAL_SYSTEM_NAME = "local-system-v3";
 export const DEFAULT_SYSTEM_URL = new URL("./prompts/local-system-v3.md", import.meta.url);
 export const SYSTEM_MAX_BYTES = 2_048;
+export const LOCAL_PASS_NAME = "local-pass-v1";
+export const DEFAULT_PASS_URL = new URL("./prompts/local-pass-v1.md", import.meta.url);
+/** The most the scope list of a pass message takes, in UTF-8 bytes as sent. */
+export const PASS_SCOPE_MAX_BYTES = 2_048;
+const DOCUMENTATION_MARKER = "\n<!-- documentation -->\n";
 const CORRECTION_MARKER = "\n<!-- correction -->\n";
 const FINAL_MARKER = "\n<!-- final-turn -->\n";
 
@@ -97,7 +108,29 @@ export interface LocalFailure {
   turn?: number;
   output?: "links";
   job?: number;
+  /** With `--passes`: the pass the run stopped in. */
+  pass?: PassRef;
 }
+
+/** A pass of a passes-mode run: 1-based `index` of `of`. */
+export interface PassRef {
+  index: number;
+  of: number;
+}
+
+/** What a job carries in passes mode; the plan itself is made by local-plan.ts. */
+export interface LocalPass extends PassRef {
+  kind: "documentation" | "source";
+  /** How many files the pass holds. */
+  files: number;
+  /** The filled-in `local-pass-v1` text, sent as the second user message. */
+  message: string;
+  /** The pass's exact files; the tools refuse every other path. */
+  scope: ToolScope;
+}
+
+/** A job of the local runner: the shared job, and in passes mode its pass. */
+export type LocalJob = AgentJob & { pass?: LocalPass };
 
 export type LocalRunResult = { ok: true; candidates: Candidate[]; warnings: string[] } | { ok: false; failure: LocalFailure };
 export type LocalLinksRunResult = { ok: true; links: ProposedLink[]; warnings: string[] } | { ok: false; failure: LocalFailure };
@@ -154,6 +187,46 @@ export async function loadSystemPrompt(url: URL = DEFAULT_SYSTEM_URL): Promise<S
     correction: text.slice(correctionAt + CORRECTION_MARKER.length).trimEnd(),
     version: `${LOCAL_SYSTEM_NAME}+${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}`,
   };
+}
+
+export interface PassPrompt {
+  template: string;
+  documentation: string;
+  /** `local-pass-v1+<first 12 hex digits of the file's SHA-256>`. */
+  version: string;
+}
+
+/** Reads `prompts/local-pass-v1.md`: the pass message, then the documentation-pass line. */
+export async function loadPassPrompt(url: URL = DEFAULT_PASS_URL): Promise<PassPrompt> {
+  const bytes = await readFile(url);
+  const text = bytes.toString("utf8");
+  const at = text.indexOf(DOCUMENTATION_MARKER);
+  if (at < 0) throw new Error("local-pass prompt has no documentation marker");
+  const template = text.slice(0, at);
+  if (!["{{pass}}", "{{passes}}", "{{scope}}"].every((p) => template.includes(p))) throw new Error("local-pass prompt lacks a placeholder");
+  return { template, documentation: text.slice(at + DOCUMENTATION_MARKER.length).trimEnd(), version: `${LOCAL_PASS_NAME}+${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}` };
+}
+
+/** The scope list of a pass message: one `- <prefix>` per line, at most 2 KiB, cut at a whole line with `- … and N more`. */
+export function scopeList(prefixes: readonly string[]): string {
+  const lines = prefixes.map((p) => `- ${p}`);
+  const size = (list: string[]) => Buffer.byteLength(list.join("\n"), "utf8");
+  if (size(lines) <= PASS_SCOPE_MAX_BYTES) return lines.join("\n");
+  for (let m = lines.length - 1; m >= 0; m--) {
+    const cut = [...lines.slice(0, m), `- … and ${lines.length - m} more`];
+    if (size(cut) <= PASS_SCOPE_MAX_BYTES) return cut.join("\n");
+  }
+  return `- … and ${lines.length} more`;
+}
+
+/** The second user message of a pass: the template filled in, plus the documentation line for a documentation pass. */
+export function passMessage(prompt: PassPrompt, pass: PassRef & { kind: "documentation" | "source" }, prefixes: readonly string[]): string {
+  const filled = prompt.template
+    .replace("{{pass}}", String(pass.index))
+    .replace("{{passes}}", String(pass.of))
+    .replace("{{scope}}", () => scopeList(prefixes))
+    .trimEnd();
+  return pass.kind === "documentation" ? `${filled}\n${prompt.documentation}` : filled;
 }
 
 /** `CI` set to anything but empty, `false` or `0` (case-insensitive); the same rule as doctor.ts. */
@@ -235,13 +308,17 @@ export interface JobPlan {
   fixedBytes: number;
   /** `B`: the read budget in bytes. */
   budget: number;
+  /** Passes mode only. */
+  pass?: LocalPass;
 }
 
-export function planJob(job: AgentJob, output: OutputKind, system: SystemPrompt, context: number): { ok: true; plan: JobPlan } | { ok: false; failure: LocalFailure } {
+export function planJob(job: LocalJob, output: OutputKind, system: SystemPrompt, context: number): { ok: true; plan: JobPlan } | { ok: false; failure: LocalFailure } {
   const schema = output === "links" ? LINKS_SCHEMA : CANDIDATES_SCHEMA;
   const base: Message[] = [
     { role: "system", content: system.system },
     { role: "user", content: job.prompt },
+    // Passes mode: the pass message is a second user message, so the command's prompt stays byte for byte; it counts in `F`.
+    ...(job.pass !== undefined ? [{ role: "user", content: job.pass.message }] : []),
   ];
   const final: Message = { role: "user", content: `${system.finalPrefix}\n${JSON.stringify(schema)}` };
   const fixedBytes = bytesOf([...base, final]);
@@ -253,7 +330,7 @@ export function planJob(job: AgentJob, output: OutputKind, system: SystemPrompt,
       min === undefined ? {} : { minContext: min },
     );
   }
-  return { ok: true, plan: { base, final, correction: { role: "user", content: system.correction }, schemaName: output, schema, fixedBytes, budget } };
+  return { ok: true, plan: { base, final, correction: { role: "user", content: system.correction }, schemaName: output, schema, fixedBytes, budget, ...(job.pass !== undefined ? { pass: job.pass } : {}) } };
 }
 
 /** What the notice shows; no field is the key or its length. */
@@ -265,6 +342,8 @@ export interface LocalNoticeFacts {
   budgetBytes: number;
   timeoutMs: number;
   finalAnswer: FinalAnswerMode;
+  /** Passes mode only: each pass's read budget `B_k`, in pass order. */
+  passBudgets?: number[];
 }
 
 export interface LocalRunOptions {
@@ -295,13 +374,15 @@ export interface LocalRunnerDeps {
  * One progress event: invariantly's own counts only. No field carries a tool argument, a path, model
  * or server text, or the key.
  */
-export type LocalProgress =
+export type LocalProgress = (
   | {
       phase: "turn";
       turn: number;
       /** Tool calls in this reply, and how many of them were refused. */
       calls: number;
       refused: number;
+      /** Passes mode only: calls in this reply refused as outside the pass's scope. */
+      outOfScope?: number;
       /** `E` and `B`, in bytes. */
       readBytes: number;
       budgetBytes: number;
@@ -312,7 +393,15 @@ export type LocalProgress =
   | { phase: "refused"; reason: "not valid JSON" | "schema-invalid" }
   | { phase: "final"; elapsedMs: number }
   /** The final answer was read from the reply's reasoning field because its `content` was empty. */
-  | { phase: "final-from-reasoning" };
+  | { phase: "final-from-reasoning" }
+  /** Passes mode only: a pass starts, ends with candidates, or ends with a model-side failure. */
+  | { phase: "pass-start"; files: number; budgetBytes: number }
+  | { phase: "pass-end"; candidates: number; readBytes: number; budgetBytes: number; elapsedMs: number }
+  | { phase: "pass-failed"; kind: LocalFailureKind; detail: string; next: number | undefined }
+) & {
+  /** Passes mode only: the pass the event belongs to. */
+  pass?: PassRef;
+};
 
 /** `4 min 10 s`, `6 min 02 s`, `45 s`. */
 export function formatElapsed(ms: number): string {
@@ -322,20 +411,29 @@ export function formatElapsed(ms: number): string {
   return minutes === 0 ? `${seconds} s` : `${minutes} min ${String(seconds).padStart(2, "0")} s`;
 }
 
-/** The progress line for stderr, built from numbers only. */
+/** The progress line for stderr, built from numbers only. In passes mode each line names its pass. */
 export function describeProgress(event: LocalProgress): string {
-  if (event.phase === "final-from-reasoning") return "  final answer read from the reasoning field (content was empty)";
-  if (event.phase === "refused") return `  final answer refused (${event.reason}); asking once more`;
-  if (event.phase === "final") return `  final answer requested; ${formatElapsed(event.elapsedMs)} elapsed`;
-  const calls = event.calls === 0 ? "no tool calls" : `${event.calls} tool call${event.calls === 1 ? "" : "s"}${event.refused > 0 ? ` (${event.refused} refused)` : ""}`;
+  const lead = event.pass === undefined ? "  " : `  pass ${event.pass.index} of ${event.pass.of}: `;
+  const kib = (bytes: number) => Math.floor(bytes / 1024);
+  if (event.phase === "final-from-reasoning") return `${lead}final answer read from the reasoning field (content was empty)`;
+  if (event.phase === "refused") return `${lead}final answer refused (${event.reason}); asking once more`;
+  if (event.phase === "final") return `${lead}final answer requested; ${formatElapsed(event.elapsedMs)} elapsed`;
+  if (event.phase === "pass-start") return `${lead}started (${event.files} file${event.files === 1 ? "" : "s"} in scope; read budget ${kib(event.budgetBytes)} KiB)`;
+  if (event.phase === "pass-end") {
+    return `${lead}${event.candidates} candidate${event.candidates === 1 ? "" : "s"}; ${kib(event.readBytes)} of ${kib(event.budgetBytes)} KiB read; ${formatElapsed(event.elapsedMs)}`;
+  }
+  if (event.phase === "pass-failed") return `${lead}${event.kind} (${event.detail}); ${event.next === undefined ? "it was the last pass" : `continuing with pass ${event.next}`}`;
+  const notes = [...(event.refused > 0 ? [`${event.refused} refused`] : []), ...((event.outOfScope ?? 0) > 0 ? [`${event.outOfScope} outside the scope`] : [])];
+  const calls = event.calls === 0 ? "no tool calls" : `${event.calls} tool call${event.calls === 1 ? "" : "s"}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`;
   const tokens = event.promptTokens === undefined ? "" : `; server reported ${event.promptTokens} prompt tokens`;
-  return `  turn ${event.turn}: ${calls}; ${Math.floor(event.readBytes / 1024)} of ${Math.floor(event.budgetBytes / 1024)} KiB read${tokens}; ${formatElapsed(event.elapsedMs)} elapsed`;
+  const turn = event.pass === undefined ? `  turn ${event.turn}: ` : `  pass ${event.pass.index} of ${event.pass.of}, turn ${event.turn}: `;
+  return `${turn}${calls}; ${kib(event.readBytes)} of ${kib(event.budgetBytes)} KiB read${tokens}; ${formatElapsed(event.elapsedMs)} elapsed`;
 }
 
-export function runLocalAgents(jobs: readonly (AgentJob & { output?: "candidates" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult>;
-export function runLocalAgents(jobs: readonly (AgentJob & { output: "links" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalLinksRunResult>;
-/** The same contract as `runAgents`: one job at a time, each once, the first failure stops the rest. */
-export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult | LocalLinksRunResult> {
+type Prepared = { ok: true; local: ValidatedLocal; output: OutputKind; plans: JobPlan[]; root: string } | { ok: false; failure: LocalFailure };
+
+/** Steps 1–3, shared by both entry points: options, jobs, each job's plan and budget, the root. Nothing is contacted. */
+async function prepare(jobs: readonly LocalJob[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<Prepared> {
   const fail = (failure: LocalFailure) => ({ ok: false as const, failure });
   const validated = validateLocalOptions(options.selection, deps.env, deps.platform ?? process.platform);
   if (!validated.ok) return fail(validated.failure);
@@ -360,23 +458,36 @@ export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRu
   } catch {
     return fail({ runner: "local", kind: "bad-options", reason: "the work tree cannot be read" });
   }
+  return { ok: true, local, output, plans, root };
+}
 
-  deps.onReady?.({
-    endpoint: local.endpoint.display,
-    model: local.model,
-    keySent: local.key !== undefined,
-    context: local.context,
-    budgetBytes: plans[0]!.budget,
-    timeoutMs: local.timeoutMs,
-    finalAnswer: local.finalAnswer,
-  });
+const noticeFacts = (local: ValidatedLocal, plans: readonly JobPlan[]): LocalNoticeFacts => ({
+  endpoint: local.endpoint.display,
+  model: local.model,
+  keySent: local.key !== undefined,
+  context: local.context,
+  budgetBytes: plans[0]!.budget,
+  timeoutMs: local.timeoutMs,
+  finalAnswer: local.finalAnswer,
+});
+
+export function runLocalAgents(jobs: readonly (AgentJob & { output?: "candidates" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult>;
+export function runLocalAgents(jobs: readonly (AgentJob & { output: "links" })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalLinksRunResult>;
+/** The same contract as `runAgents`: one job at a time, each once, the first failure stops the rest. */
+export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalRunResult | LocalLinksRunResult> {
+  const fail = (failure: LocalFailure) => ({ ok: false as const, failure });
+  const prepared = await prepare(jobs, options, deps);
+  if (!prepared.ok) return fail(prepared.failure);
+  const { local, output, plans, root } = prepared;
+
+  deps.onReady?.(noticeFacts(local, plans));
 
   const client = (deps.client ?? createClient)(local.endpoint, local.key);
   const results: Array<Candidate[] | ProposedLink[]> = [];
   const warnings: string[] = [];
   try {
     for (const [index, plan] of plans.entries()) {
-      const outcome = await runJob(plan, local, root, client, deps.fs ?? realToolFs(), deps);
+      const { outcome } = await runJob(plan, local, root, client, deps.fs ?? realToolFs(), deps);
       if (!outcome.ok) {
         const failure: LocalFailure = { ...outcome.failure, endpoint: local.endpoint.display, job: index };
         return fail(output === "links" ? { ...failure, output: "links" } : failure);
@@ -393,7 +504,104 @@ export async function runLocalAgents(jobs: readonly AgentJob[], options: LocalRu
   return { ok: true, candidates, warnings };
 }
 
+/** One pass's outcome, for the progress line, `warnings[]` and `passes[]` of `analyze --json`. */
+export interface LocalPassReport extends PassRef {
+  /** `ok`, or the kind of the model-side failure that ended the pass. */
+  status: "ok" | LocalFailureKind;
+  /** The candidates the pass returned, validated; empty when it failed. */
+  candidates: Candidate[];
+  /** `E` at the end of the pass, in bytes. */
+  bytesRead: number;
+  turns: number;
+  outOfScope: number;
+  /** Whether the D38 correction was sent in this pass. */
+  correction: boolean;
+}
+
+export type LocalPassesRunResult =
+  | { ok: true; reports: LocalPassReport[]; warnings: string[] }
+  /** A server or environment failure: the run stopped in `failure.pass`; nothing may be used. */
+  | { ok: false; failure: LocalFailure };
+
+/** The detail of a model-side failure of a pass, in the same words as the failure's own message. */
+export function passFailureDetail(failure: LocalFailure): string {
+  switch (failure.kind) {
+    case "invalid-output":
+      return invalidOutputWhy(failure);
+    case "denied-tool":
+      return `${MAX_REFUSED} refused tool calls`;
+    case "empty":
+      return "no candidate rules";
+    case "timeout":
+      return `no result within ${formatMinutes(failure.timeoutMs ?? DEFAULT_TIMEOUT_MINUTES * 60_000)}; ${timeoutWhere(failure)}`;
+    default:
+      return failure.kind;
+  }
+}
+
+/**
+ * With `--passes`: a pass ends only itself on `invalid-output`, `denied-tool`, `empty` (a valid answer
+ * with no candidate), and on `timeout` once the pass had a reply; every other failure, including a
+ * timeout before any reply (a hung server) and `context-exhausted`, stops the run (spec, Q7, Q13 (c)).
+ */
+export const isModelSideFailure = (failure: LocalFailure, replies: number) =>
+  failure.kind === "invalid-output" || failure.kind === "denied-tool" || failure.kind === "empty" || (failure.kind === "timeout" && replies > 0);
+
+/**
+ * Passes mode (`analyze --passes`): the jobs of one plan through the same loop, strictly one after
+ * another, each a new conversation started once, never repeated. A model-side failure is recorded and
+ * the next pass starts; any other failure stops the run and names the pass.
+ */
+export async function runLocalPasses(jobs: readonly (LocalJob & { pass: LocalPass })[], options: LocalRunOptions, deps: LocalRunnerDeps): Promise<LocalPassesRunResult> {
+  const fail = (failure: LocalFailure) => ({ ok: false as const, failure });
+  if (!Array.isArray(jobs) || !jobs.every((job) => job !== null && typeof job === "object" && job.pass !== undefined && (job.output ?? "candidates") === "candidates")) {
+    return fail({ runner: "local", kind: "bad-options", reason: "every pass needs a candidates job with its pass" });
+  }
+  const prepared = await prepare(jobs, options, deps);
+  if (!prepared.ok) return fail(prepared.failure);
+  const { local, plans, root } = prepared;
+
+  deps.onReady?.({ ...noticeFacts(local, plans), passBudgets: plans.map((p) => p.budget) });
+
+  const client = (deps.client ?? createClient)(local.endpoint, local.key);
+  const reports: LocalPassReport[] = [];
+  const warnings: string[] = [];
+  const now = deps.now ?? Date.now;
+  try {
+    for (const plan of plans) {
+      const pass = plan.pass!;
+      const ref: PassRef = { index: pass.index, of: pass.of };
+      deps.onProgress?.({ phase: "pass-start", files: pass.files, budgetBytes: plan.budget, pass: ref });
+      const started = now();
+      const { outcome, stats } = await runJob(plan, local, root, client, deps.fs ?? realToolFs(), deps);
+      const base = { ...ref, bytesRead: stats.bytesRead, turns: stats.turns, outOfScope: stats.outOfScope, correction: stats.correction };
+      let failure: LocalFailure | undefined;
+      if (!outcome.ok) failure = { ...outcome.failure, endpoint: local.endpoint.display, job: pass.index - 1, pass: ref };
+      else if (outcome.items.length === 0) failure = { runner: "local", kind: "empty", endpoint: local.endpoint.display, job: pass.index - 1, pass: ref };
+      if (failure === undefined) {
+        const candidates = outcome.ok ? (outcome.items as Candidate[]) : [];
+        reports.push({ ...base, status: "ok", candidates });
+        if (outcome.ok && outcome.refused > 0) {
+          warnings.push(`refused-tool-calls: pass ${pass.index} of ${pass.of}: the model made ${outcome.refused} refused tool call(s); each got an error result and the run continued`);
+        }
+        deps.onProgress?.({ phase: "pass-end", candidates: candidates.length, readBytes: stats.bytesRead, budgetBytes: plan.budget, elapsedMs: now() - started, pass: ref });
+        continue;
+      }
+      if (!isModelSideFailure(failure, stats.replies)) return fail(failure);
+      const detail = passFailureDetail(failure);
+      reports.push({ ...base, status: failure.kind, candidates: [] });
+      warnings.push(`pass-failed: pass ${pass.index} of ${pass.of}: ${failure.kind} (${detail})`);
+      deps.onProgress?.({ phase: "pass-failed", kind: failure.kind, detail, next: pass.index < pass.of ? pass.index + 1 : undefined, pass: ref });
+    }
+  } finally {
+    client.close();
+  }
+  return { ok: true, reports, warnings };
+}
+
 type JobOutcome = { ok: true; items: Candidate[] | ProposedLink[]; refused: number } | { ok: false; failure: LocalFailure };
+/** Counts of one job, kept whatever its outcome: replies received, turns, `E`, scope refusals, the correction. */
+type JobStats = { replies: number; turns: number; bytesRead: number; outOfScope: number; correction: boolean };
 type Reply = { message: Record<string, unknown>; finishReason: unknown; promptTokens: number | undefined };
 type Classified = { ok: true; reply: Reply } | { ok: false; failure: LocalFailure };
 
@@ -457,17 +665,21 @@ function classify(outcome: HttpOutcome, phase: "explore" | "final", local: Valid
 }
 
 /** One job: exploration turns with tools, then the final turn without them. */
-async function runJob(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, deps: LocalRunnerDeps): Promise<JobOutcome> {
+async function runJob(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, deps: LocalRunnerDeps): Promise<{ outcome: JobOutcome; stats: JobStats }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), local.timeoutMs);
   const where: Where = { stage: "explore", turn: 1 };
+  const stats: JobStats = { replies: 0, turns: 0, bytesRead: 0, outOfScope: 0, correction: false };
+  // Passes mode: every progress event of this job names its pass.
+  const ref = plan.pass === undefined ? undefined : { index: plan.pass.index, of: plan.pass.of };
+  const jobDeps: LocalRunnerDeps = ref === undefined || deps.onProgress === undefined ? deps : { ...deps, onProgress: (event) => deps.onProgress!({ ...event, pass: ref }) };
   try {
-    const outcome = await converse(plan, local, root, client, fs, controller.signal, deps, where);
+    const outcome = await converse(plan, local, root, client, fs, controller.signal, jobDeps, where, stats);
     // A timeout names where the job was: an exploration turn, or waiting for the final answer.
     if (!outcome.ok && outcome.failure.kind === "timeout") {
-      return { ok: false, failure: { ...outcome.failure, stage: where.stage, ...(where.stage === "explore" ? { turn: where.turn } : {}) } };
+      return { outcome: { ok: false, failure: { ...outcome.failure, stage: where.stage, ...(where.stage === "explore" ? { turn: where.turn } : {}) } }, stats };
     }
-    return outcome;
+    return { outcome, stats };
   } finally {
     clearTimeout(timer);
   }
@@ -475,7 +687,7 @@ async function runJob(plan: JobPlan, local: ValidatedLocal, root: string, client
 
 type Where = { stage: "explore" | "final"; turn: number };
 
-async function converse(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, signal: AbortSignal, deps: LocalRunnerDeps, where: Where): Promise<JobOutcome> {
+async function converse(plan: JobPlan, local: ValidatedLocal, root: string, client: LocalClient, fs: ToolFs, signal: AbortSignal, deps: LocalRunnerDeps, where: Where, stats: JobStats): Promise<JobOutcome> {
   const fail = (failure: Omit<LocalFailure, "runner">): JobOutcome => ({ ok: false, failure: { runner: "local", ...failure } });
   const now = deps.now ?? Date.now;
   const started = now();
@@ -506,20 +718,26 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     const classified = classify(outcome, "explore", local, lastTokens);
     if (!classified.ok) return { ok: false, failure: classified.failure };
     const { reply } = classified;
+    stats.replies += 1;
+    stats.turns = turn;
     lastTokens = reply.promptTokens ?? lastTokens;
     if (reply.finishReason === "length") return fail({ kind: "context-exhausted", cause: "length", tokens: lastTokens, context: local.context });
     const calls = Array.isArray(reply.message.tool_calls) ? (reply.message.tool_calls as unknown[]) : [];
-    const progress = (callCount: number, refusedNow: number) =>
+    let outOfScopeNow = 0;
+    const progress = (callCount: number, refusedNow: number) => {
+      stats.bytesRead = explored();
       deps.onProgress?.({
         phase: "turn",
         turn,
         calls: callCount,
         refused: refusedNow,
+        ...(plan.pass !== undefined ? { outOfScope: outOfScopeNow } : {}),
         readBytes: explored(),
         budgetBytes: plan.budget,
         ...(reply.promptTokens !== undefined ? { promptTokens: reply.promptTokens } : {}),
         elapsedMs: now() - started,
       });
+    };
     // Only `content`, never `reasoning_content` or another field; kept only if this reply turns out to be the last.
     const text = replyText(reply.message);
     if (calls.length === 0) {
@@ -543,8 +761,13 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
         content = OVERSIZED;
         refused += 1;
       } else {
-        const result = await runTool(root, entry.name, entry.args, fs);
+        const result = await runTool(root, entry.name, entry.args, fs, plan.pass?.scope);
         if (result.refused) refused += 1;
+        // Passes mode: outside the pass's scope is not a refused call (the turn cap bounds it); counted per pass.
+        else if (result.outOfScope === true) {
+          outOfScopeNow += 1;
+          stats.outOfScope += 1;
+        }
         content = result.text;
       }
       if (refused >= MAX_REFUSED) {
@@ -589,6 +812,7 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     if (budgetUsed || explored() >= plan.budget) break;
   }
 
+  stats.bytesRead = explored();
   // The final turn: the whole conversation, the final user message with the schema, no tools. The last
   // exploration reply's text goes back as that reply's assistant message content, only when the
   // request still fits with it; otherwise the request is sent without it, as before.
@@ -613,6 +837,7 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
   const corrected = [...finalMessages, plan.correction];
   if (estimateFinal(corrected) > finalLimit) return first;
   deps.onProgress?.({ phase: "refused", reason: detail === "not-json" ? "not valid JSON" : "schema-invalid" });
+  stats.correction = true;
   return requestFinal(corrected);
 
   async function requestFinal(finalMessages: Message[]): Promise<JobOutcome> {
@@ -637,6 +862,7 @@ async function converse(plan: JobPlan, local: ValidatedLocal, root: string, clie
     const classified = classify(outcome, "final", local, lastTokens);
     if (!classified.ok) return { ok: false, failure: classified.failure };
     const { reply } = classified;
+    stats.replies += 1;
     if (reply.finishReason === "length") return fail({ kind: "invalid-output", detail: "truncated" });
     // The answer is read from `content`. Only when `content` is missing, not text, or empty after the
     // leading <think> block is stripped, and the server put a non-empty `reasoning_content` beside it,
@@ -727,10 +953,31 @@ const clean = (value: string | undefined, max = 300) => {
   return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("");
 };
 
+/** Why a final answer could not be used, in the words of the failure message. */
+function invalidOutputWhy(failure: LocalFailure): string {
+  return {
+    "too-large": "more than 4 MiB",
+    "not-json": "not valid JSON",
+    schema: failure.output === "links" ? "does not match the link format" : "does not match the candidate format",
+    truncated: "the answer was cut off: the context is full or the server limits the length of a reply",
+    shape: "unexpected shape",
+  }[failure.detail ?? "schema"];
+}
+
+const timeoutWhere = (failure: LocalFailure) =>
+  failure.stage === "final" ? "stopped while waiting for the final answer" : failure.stage === "explore" ? `stopped during exploration turn ${failure.turn}` : "the request was stopped";
+
 const formatMinutes = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000} min` : ms % 1_000 === 0 ? `${ms / 1_000} s` : `${ms} ms`);
 
 /** Human lines for stderr, written by invariantly; never server text, model text, a tool result or the key. */
 export function describeLocalFailure(failure: LocalFailure): string[] {
+  const lines = describeFailureLines(failure);
+  // Passes mode: the run stopped in a pass; its message names it. Without passes, nothing is added.
+  if (failure.pass === undefined) return lines;
+  return [...lines, `  The run stopped in pass ${failure.pass.index} of ${failure.pass.of}; no later pass was started, and nothing from earlier passes was used.`];
+}
+
+function describeFailureLines(failure: LocalFailure): string[] {
   const at = clean(failure.endpoint) || "the endpoint";
   const nothing = "  Nothing was retried, and no other runner was started.";
   switch (failure.kind) {
@@ -774,27 +1021,14 @@ export function describeLocalFailure(failure: LocalFailure): string[] {
       ];
     }
     case "timeout":
-      return [
-        `✖ local runner: no result within ${formatMinutes(failure.timeoutMs ?? DEFAULT_TIMEOUT_MINUTES * 60_000)}; ${
-          failure.stage === "final" ? "stopped while waiting for the final answer" : failure.stage === "explore" ? `stopped during exploration turn ${failure.turn}` : "the request was stopped"
-        }.`,
-        nothing,
-      ];
+      return [`✖ local runner: no result within ${formatMinutes(failure.timeoutMs ?? DEFAULT_TIMEOUT_MINUTES * 60_000)}; ${timeoutWhere(failure)}.`, nothing];
     case "denied-tool":
       return [
         `✖ local runner: the model made ${MAX_REFUSED} refused tool calls (paths outside the work tree, under .git, through a symbolic link, binary files or invalid calls)`,
         "  The run was stopped. Nothing from it was used or written.",
       ];
-    case "invalid-output": {
-      const why = {
-        "too-large": "more than 4 MiB",
-        "not-json": "not valid JSON",
-        schema: failure.output === "links" ? "does not match the link format" : "does not match the candidate format",
-        truncated: "the answer was cut off: the context is full or the server limits the length of a reply",
-        shape: "unexpected shape",
-      }[failure.detail ?? "schema"];
-      return [`✖ local runner: the model's answer could not be used (${why})`, "  Nothing from it was used or written."];
-    }
+    case "invalid-output":
+      return [`✖ local runner: the model's answer could not be used (${invalidOutputWhy(failure)})`, "  Nothing from it was used or written."];
     case "empty":
       return ["✖ local runner: the model returned no candidate rules", "  Nothing was written."];
   }
