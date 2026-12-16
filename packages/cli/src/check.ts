@@ -853,15 +853,19 @@ function matchesPrefix(prefix: string[], parts: string[]): boolean {
  * exact: it holds no escape other than `\\`, `\'` and `\"` (escapes such as `\n` or `\u00e9` are not decoded).
  * `template` is set on the token of a template literal (issue #182): see `TemplateText`.
  */
-type Token = { type: "id" | "str" | "punct"; value: string; line: number; quoted?: true; template?: TemplateText };
+/**
+ * `nested` marks a token inside a template literal's `${…}` substitution or a JSX expression container: their
+ * braces are not tokens, so such a token belongs to an expression whatever line it is on (issue #186).
+ */
+type Token = { type: "id" | "str" | "punct"; value: string; line: number; quoted?: true; template?: TemplateText; nested?: true };
 
 /**
  * The text of a template literal as written (issue #182). `parts` is the literal text between its `${…}`
  * substitutions (`n` substitutions give `n + 1` parts); `exact` is unset when the text holds a backslash or a carriage
  * return, whose value the scanner does not decode (escapes, line continuations, CRLF normalisation); `end` is the index
- * of the first token after the closing backtick, set when the literal closes.
+ * of the first token after the closing backtick and `endLine` the line of that backtick, both set when the literal closes.
  */
-type TemplateText = { parts: string[]; exact: boolean; end?: number };
+type TemplateText = { parts: string[]; exact: boolean; end?: number; endLine?: number };
 
 const SUITES = new Set(["describe", "suite", "fdescribe"]);
 const TESTS = new Set(["it", "test", "fit"]);
@@ -1649,15 +1653,23 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     /** Inside a test's own callback: calls there run after collection and register no test. */
     inTest?: true;
     floating?: true;
-    /** An arrow function's expression body has started at this level and no `;` has ended it yet. */
-    arrow?: boolean;
+    /**
+     * How many arrow functions' expression bodies have started at this level and not ended yet (issue #186). A block
+     * body (`=> {`) is a frame of its own and is not counted. Every body ends at `;`, at the closing bracket of the
+     * frame (the frame goes), and at a line break where automatic semicolon insertion starts a new statement.
+     */
+    arrow?: number;
   };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [], levels: [] }];
   const pending = new Map<number, Omit<Frame, "close" | "call" | "arrow">>();
+  // The last template literal read outside any other one: the token after its closing backtick follows it.
+  let lastTemplate: Token | undefined;
 
   for (let k = 0; k < tokens.length; k++) {
     const tok = tokens[k]!;
     const top = stack[stack.length - 1]!;
+    if (tok.template && !tok.nested) lastTemplate = tok;
+    if (top.arrow && startsStatement(tokens, k, lastTemplate)) top.arrow = 0;
     if (tok.type === "punct") {
       const close = CLOSE[tok.value];
       if (close) {
@@ -1672,9 +1684,10 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
       } else if (tok.value === ">" && tokens[k - 1]?.value === "=") {
-        top.arrow = true;
+        // `=> {` opens a block body, which ends at its own `}`; any other token starts an expression body.
+        if (tokens[k + 1]?.value !== "{") top.arrow = (top.arrow ?? 0) + 1;
       } else if (tok.value === ";") {
-        top.arrow = false;
+        top.arrow = 0;
       }
       continue;
     }
@@ -1751,6 +1764,51 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
 
 
 /**
+ * Words after which an expression is not complete, or may not be (`typeof`, `await`, `as`, `async`, `const`…): a line
+ * break after one of them never ends an arrow function's expression body (issue #186). `this`, `super`, `null`,
+ * `true` and `false` are not in the list: they end an expression.
+ */
+const OPERAND_FOLLOWS = new Set([
+  ...REGEX_AFTER, "abstract", "accessor", "as", "asserts", "async", "break", "catch", "class", "const", "continue",
+  "debugger", "declare", "default", "enum", "export", "extends", "finally", "for", "from", "function", "get", "if",
+  "implements", "import", "infer", "interface", "is", "keyof", "let", "module", "namespace", "out", "override",
+  "package", "private", "protected", "public", "readonly", "satisfies", "set", "static", "switch", "try", "type",
+  "unique", "var", "while", "with",
+]);
+/** Words that continue an expression on the next line (`a\n in b`, `x\n as T`, `T\n extends U ? …`). */
+const CONTINUES = new Set(["as", "extends", "implements", "in", "instanceof", "is", "of", "satisfies"]);
+
+/**
+ * Whether a new statement must start at token `k` under automatic semicolon insertion, so that an arrow function's
+ * expression body before it has ended (issue #186). True only when `k` begins a new line, the token before it surely
+ * ends an expression, and `k` cannot continue one: an identifier that is not an operator word. Whenever the
+ * expression may go on (the next line starts with `(`, `[`, a template literal, an operator, `.` or `?.`; the line
+ * ends with an operator or a keyword that needs an operand; a regular expression, a JSX element or a string with an
+ * escape before the break), it is false, and a test there stays floating. Never true inside a `${…}` substitution
+ * or a JSX expression container, whose braces are not tokens. `template` is the last template literal read outside
+ * any other one.
+ */
+function startsStatement(tokens: Token[], k: number, template: Token | undefined): boolean {
+  const tok = tokens[k]!;
+  const prev = tokens[k - 1];
+  if (!prev || tok.nested || tok.type !== "id" || CONTINUES.has(tok.value)) return false;
+  // The token right after a template literal follows its closing backtick, which may be on a later line than its start.
+  if (template?.template?.end === k) return template.template.endLine !== undefined && tok.line > template.template.endLine;
+  if (prev.nested || prev.template || tok.line <= prev.line) return false;
+  if (prev.type === "str") return prev.quoted === true; // not a regex, a JSX element or a string with an escape
+  if (prev.type === "punct") {
+    if (prev.value === ")" || prev.value === "]" || prev.value === "}") return true;
+    // A non-null assertion `x!` (a postfix `!` after an operand); a prefix `!` needs an operand.
+    const before = tokens[k - 2];
+    return prev.value === "!" && before !== undefined && (before.value === ")" || before.value === "]" ||
+      (before.type === "id" && !OPERAND_FOLLOWS.has(before.value)));
+  }
+  // `x.type` is a property; `as const` is a complete assertion.
+  const before = tokens[k - 2]?.value;
+  return !OPERAND_FOLLOWS.has(prev.value) || before === "." || (prev.value === "const" && before === "as");
+}
+
+/**
  * Whether the call whose argument list opens at `open` looks like a test declaration: its first argument is a
  * whole quoted string literal followed by a comma, and the argument list holds a function (`=>` or `function`).
  */
@@ -1815,6 +1873,11 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
     jsx?: { tree: JsxTree; mode: JsxMode };
   };
   const open: Open[] = [];
+  // A token read inside a `${…}` substitution or a JSX expression container is marked `nested` (issue #186).
+  const emit = (tok: Token): void => {
+    if (open.some((o) => o.template !== undefined || o.jsx !== undefined)) tok.nested = true;
+    tokens.push(tok);
+  };
   let i = 0;
   let line = 1;
   let lineStart = 0;
@@ -1849,6 +1912,7 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
         i += 2;
       } else if (c === "`") {
         tok.template!.end = tokens.length;
+        tok.template!.endLine = line;
         i++;
         return undefined;
       } else if (c === "$" && src[i + 1] === "{") {
@@ -2037,7 +2101,7 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
       }
       // After a closing or self-closing tag: the tree ends when no tag is left open.
       if (tree.tags.length === 0) {
-        tokens.push({ type: "str", value: "", line });
+        emit({ type: "str", value: "", line });
         return undefined;
       }
     }
@@ -2079,11 +2143,11 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
       }
       if (i >= n || src[i] !== c) return { tokens, fault: { line: tok.line, column: startColumn, message: "unterminated string" } };
       i++;
-      tokens.push(tok);
+      emit(tok);
     } else if (c === "`") {
       const tok: Token = { type: "str", value: "", line, template: { parts: [""], exact: true } };
       const template = { tok, line, column: column(i) };
-      tokens.push(tok);
+      emit(tok);
       i++;
       const fault = scanTemplate(template);
       if (fault) return { tokens, fault };
@@ -2115,11 +2179,11 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
       }
       if (src[i] === "/") i++; // a regex cut short by a line break leaves the break to the main loop
       while (i < n && /[a-z]/i.test(src[i]!)) i++;
-      tokens.push({ type: "str", value: "", line });
+      emit({ type: "str", value: "", line });
     } else if (/[A-Za-z_$0-9]/.test(c)) {
       const start = i;
       while (i < n && /[\w$.]/.test(src[i]!) && !(src[i] === "." && !/[0-9]/.test(c))) i++;
-      tokens.push({ type: "id", value: src.slice(start, i), line });
+      emit({ type: "id", value: src.slice(start, i), line });
     } else {
       if (CLOSE[c]) {
         open.push({ value: c, line, column: column(i) });
@@ -2127,7 +2191,7 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
         const opener = open.pop();
         if (!opener || CLOSE[opener.value] !== c) return { tokens, fault: { line, column: column(i), message: `unmatched '${c}'` } };
       }
-      tokens.push({ type: "punct", value: c, line });
+      emit({ type: "punct", value: c, line });
       i++;
     }
   }
