@@ -72,6 +72,8 @@ describe("function types in code without semicolons (issue #190)", () => {
     ["a const annotated with a function type returning a generic type", "", "  const cb: (v: string) => Promise<void> = f"],
     ["a generic type alias", "", "  type H<T> = (e: T) => void"],
     ["a generic type alias with a constraint", "", "  type H<T extends Event> = (e: T) => Array<T>"],
+    ["a generic type alias with a default", "", "  type H<T = Event> = (e: T) => void"],
+    ["a function type with a type parameter default", "", "  type H = <T = string>() => void"],
     ["a type alias on the next line after =", "", "  type H =\n    (e: Event) => void"],
     ["an annotation on the next line after :", "", "  let cb:\n    (v: string) => void"],
     ["a return type on the next line after =>", "", "  type H = (e: Event) =>\n    void"],
@@ -105,6 +107,10 @@ describe("function types in code without semicolons (issue #190)", () => {
     ["an arrow function in an initializer after type arguments", `  let cb: Map<string, () => void> = (c) => void\n    ${TEST}`],
     // Guard: `type` and the alias name on one line; `type\nX = …` is `type; X = …` in JavaScript.
     ["an assignment after a name type on its own line", `  type\n  X = (c) => void\n    ${TEST}`],
+    // Guard: an alias name is followed by `=` or `<`; `type in o` is an expression.
+    ["an arrow function in a conditional after type in", `  type in o ? (c) => void\n    ${TEST}\n    : 0`],
+    // Guard: only `let`, `const` or `var` before the name starts an annotation; `typeof x :` is a conditional.
+    ["an arrow function in a conditional after typeof x :", `  c ? typeof x : (d) => void\n    ${TEST}`],
     // Guard: `let` and the variable name on one line; `as const\nfoo: …` is a label, not an annotation.
     ["a labelled arrow function after as const", `  const a = [] as const\n  foo: (c) => void\n    ${TEST}`],
     // Guard: `;` ends the annotation.
@@ -116,7 +122,11 @@ describe("function types in code without semicolons (issue #190)", () => {
     ["an arrow function on the line after a function type", `  type H = () => void\n  const make = (c) => void\n    ${TEST}`],
     // Guard: a next line starting with punctuation other than | & ? : starts a new statement.
     ["a comma expression on the line after a function type", `  type H = () => void\n  -1, (c) => void\n    ${TEST}`],
+    ["a labelled arrow function on the line after a parenthesised type", `  let x: (A)\n  foo: (c) => void\n    ${TEST}`],
+    // Guard: a substitution or a JSX expression container holds expressions: no type starts there, and a `=>` there is
+    // an arrow function whatever is read around it.
     ["an arrow function in a template literal substitution of an annotation", `  let t: \`\${(c) => void\n    ${TEST}}\``],
+    ["an arrow function after an annotation read in a template literal substitution", `  \`\${let x: T}\`, (c) => void\n    ${TEST}`],
   ])("[INV-07] keeps a test floating: %s", (_label, inner) => {
     const source = suite("", inner, "");
     for (const jsx of MODES) expectFloating(source, jsx);
@@ -169,9 +179,15 @@ describe("arrow functions with a JSX body in code without semicolons (issue #190
 });
 
 describe("known limits (issue #190)", () => {
-  it("[INV-07] keeps a test floating after a function type with a type parameter default", () => {
-    // `=` ends the type: `<T = U>` is read as an initializer, so the `=>` after it counts as an arrow function.
-    for (const jsx of MODES) expectFloating(suite("", "  type H = <T = string>() => void"), jsx);
+  it.each([
+    // `=` ends an annotation: `<T = U>` is read as an initializer, so the `=>` after it counts as an arrow function.
+    ["an annotation with a type parameter default", "  let f: <T = string>() => void"],
+    // Any line break after a complete-looking token ends the type, also one inside type arguments.
+    ["a type over lines after keyof", "  type K<T> = keyof\n    T extends string ? () => void : () => void"],
+    // Only a variable's annotation and a type alias are read as types; a function type elsewhere counts as an arrow.
+    ["a return type annotation without a body", "  declare function f(): () => void"],
+  ])("[INV-07] keeps a test floating after %s", (_label, inner) => {
+    for (const jsx of MODES) expectFloating(suite("", inner), jsx);
   });
 });
 
