@@ -7,7 +7,8 @@ import { BINARY_SNIFF_BYTES, looksBinary, SKIPPED_DIRS, type ToolHandle, type To
 // `plan-v1`: the deterministic plan of `analyze --runner local --passes <n>`
 // (.ai/specs/2026-12-16-local-runner-directed-passes.md, *The plan*). Derived from the work tree
 // without a model, without a connection and without a write: a walk, a fixed skip list, the
-// documentation passes first, then the source tree packed by directory into at most `n` passes.
+// documentation passes first, then the source tree packed by directory into at most `n` passes. The walk
+// enters no directory whose name starts with a dot (Q16, D40); the tools then refuse those paths as out of scope.
 // Not exported from the package. Promises: INV-33 (same tree and flags, same plan and hash; every
 // planned file in exactly one pass, every other walked file in one skip category), INV-31 (the
 // walk follows the tools' confinement: `lstat` from the root down, no symbolic link, never `.git`).
@@ -177,7 +178,9 @@ async function walk(fs: PlanFs, root: string): Promise<Walked> {
         continue;
       }
       if (stats.isDirectory()) {
-        if (SKIPPED_DIRS.has(name)) notEntered.add(name);
+        // Q16 (D40): in passes mode no directory whose name starts with a dot is entered, at any depth
+        // (agent tooling, virtual environments, caches); listed like the skipped directories. Dot-files are planned.
+        if (SKIPPED_DIRS.has(name) || name.startsWith(".")) notEntered.add(name);
         else if (UNREADABLE_NAME.test(name)) skipped.unreadable += 1; // the tools refuse its name: counted once, not entered
         else await visit(path, relPath, [...chain, { path, dev: stats.dev, ino: stats.ino }]);
         continue;
@@ -415,7 +418,7 @@ export function describePlan(plan: Plan, budgets: readonly number[], context: nu
   for (const pass of plan.passes) {
     out.push(`  pass ${pass.index}${pass.kind === "documentation" ? " (documentation)" : ""}: ${thousands(pass.files.length)} file${pass.files.length === 1 ? "" : "s"}, ${formatSize(pass.bytes)} — ${shownPrefixes(pass).join(", ")}`);
   }
-  const dirs = plan.notEntered.length === 0 ? "" : `; directories not entered: ${plan.notEntered.join(", ")}`;
+  const dirs = plan.notEntered.length === 0 ? "" : `; directories not entered: ${plan.notEntered.map(cleanPath).join(", ")}`;
   out.push(`  skipped: ${describeSkipped(plan, true)}${dirs}`);
   out.push(`  each pass can read ${budgetRange(budgets)} at --context ${context} (the budget depends on the pass message)`);
   return out;

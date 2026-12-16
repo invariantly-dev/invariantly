@@ -30,6 +30,10 @@ Source: .ai/specs/2026-12-16-local-runner-directed-passes.md
 - WHEN a plan is made
 - THEN every walked regular file is either in exactly one pass or counted in exactly one skip category
 
+### Scenario: Dot-directories not entered (Q16)
+- WHEN the tree has a directory whose name starts with a dot, at the root or nested
+- THEN no file under it is in any pass, it is listed once under *directories not entered*, a file whose own name starts with a dot is still planned, and in passes mode the tools refuse a path under it as out of scope
+
 ### Scenario: Documentation first
 - WHEN the tree has documentation files
 - THEN pass 1 holds exactly them; WHEN it has none, THEN no documentation pass exists

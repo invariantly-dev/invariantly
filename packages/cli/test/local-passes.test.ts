@@ -19,6 +19,7 @@ import {
   type LocalPass,
   type LocalProgress,
 } from "../dist/local-runner.js";
+import { makePlan } from "../dist/local-plan.js";
 import { makeScope, OUT_OF_SCOPE, realToolFs, runTool, type ToolFs } from "../dist/local-tools.js";
 import { normaliseStatement } from "../dist/merge.js";
 import { normaliseStatement as proposeNormalise } from "../dist/propose.js";
@@ -102,6 +103,25 @@ describe("local tools: scope of a pass", () => {
     // INV-31's refusals stay what they were, and still count as refused calls.
     expect(await runTool(root, "read_file", JSON.stringify({ path: ".git/config" }), realToolFs(), scope)).toMatchObject({ refused: true, reason: "under .git" });
     expect(await runTool(root, "read_file", JSON.stringify({ path: "../x" }), realToolFs(), scope)).toMatchObject({ refused: true, reason: "outside the work tree" });
+  });
+
+  it("[INV-33] in passes mode a file under a dot-directory is in no pass, so the tools refuse it as out of scope; without passes they still read it (Q16)", async () => {
+    const root = repo();
+    mkdirSync(join(root, ".agents"));
+    writeFileSync(join(root, ".agents", "notes.md"), "agent tooling notes\n");
+    writeFileSync(join(root, ".env.example"), "PORT=8080\n");
+    const made = await makePlan(root, 3);
+    if (!made.ok) throw new Error(made.reason);
+    const planned = made.plan.passes.flatMap((p) => p.files);
+    expect(planned).toContain(".env.example");
+    expect(planned.some((f) => f.startsWith(".agents/"))).toBe(false);
+    expect(made.plan.notEntered).toContain(".agents");
+    for (const p of made.plan.passes) {
+      const scope = makeScope(p.files);
+      expect(await runTool(root, "read_file", JSON.stringify({ path: ".agents/notes.md" }), realToolFs(), scope)).toEqual({ refused: false, outOfScope: true, text: OUT_OF_SCOPE });
+      expect(await runTool(root, "list_files", JSON.stringify({ path: ".agents" }), realToolFs(), scope)).toEqual({ refused: false, outOfScope: true, text: OUT_OF_SCOPE });
+    }
+    expect(await runTool(root, "read_file", JSON.stringify({ path: ".agents/notes.md" }), realToolFs())).toEqual({ refused: false, text: "1: agent tooling notes" });
   });
 
   it("[INV-33] list_files and search without a path see only the pass's files and the directories leading to them; with a path, only such a directory", async () => {

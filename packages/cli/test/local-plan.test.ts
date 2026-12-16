@@ -106,6 +106,9 @@ const TREE: Record<string, Node> = {
   ".git/config": "SECRET",
   ".GIT/HEAD": "SECRET",
   ".github/workflows/ci.yml": text(150),
+  ".venv/lib/site.py": text(150),
+  "src/.cache/blob.ts": text(150),
+  ".eslintrc.json": text(40),
 };
 
 describe("plan-v1: deterministic, disjoint and complete", () => {
@@ -131,15 +134,17 @@ describe("plan-v1: deterministic, disjoint and complete", () => {
     const planned = r.plan.passes.flatMap((p) => p.files);
     expect(new Set(planned).size).toBe(planned.length);
     expect([...planned].sort()).toEqual(
-      ["README.md", "docs/guide.md", "docs/api.rst", "CONTRIBUTING", "src/a/one.ts", "src/a/two.ts", "src/b/three.ts", "src/c.ts", "lib/util.py", "lib/deep/x.py", "Makefile", ".github/workflows/ci.yml"].sort(),
+      ["README.md", "docs/guide.md", "docs/api.rst", "CONTRIBUTING", "src/a/one.ts", "src/a/two.ts", "src/b/three.ts", "src/c.ts", "lib/util.py", "lib/deep/x.py", "Makefile", ".eslintrc.json"].sort(),
     );
     expect(r.plan.skipped).toEqual({ lockfiles: 1, generated: 2, large: 1, binary: 1, history: 2, "symbolic links": 1, unreadable: 0 });
-    expect(r.plan.notEntered).toEqual(["dist", "node_modules"]);
-    const walkedFiles = Object.entries(TREE).filter(([p, n]) => !/^(\.git|\.GIT|node_modules|dist)\//.test(p) && !(typeof n === "object" && !Buffer.isBuffer(n) && "dir" in n));
+    expect(r.plan.notEntered).toEqual([".cache", ".github", ".venv", "dist", "node_modules"]);
+    const notEntered = /(^|\/)(\.[^/]*|node_modules|dist)\//;
+    const walkedFiles = Object.entries(TREE).filter(([p, n]) => !notEntered.test(p) && !(typeof n === "object" && !Buffer.isBuffer(n) && "dir" in n));
     expect(planned.length + SKIP_CATEGORIES.reduce((sum, c) => sum + r.plan.skipped[c], 0)).toBe(walkedFiles.length);
     expect(r.plan.files).toBe(planned.length);
     // Nothing under .git or a skipped directory is looked at; name-based skips and large files are never opened.
-    expect(calls.some((c) => /\/\.git(\/|$)|\/\.GIT(\/|$)|node_modules\/|dist\//.test(c.path) && c.call !== "lstat")).toBe(false);
+    expect(calls.some((c) => /\/\.git(\/|$)|\/\.GIT(\/|$)|node_modules\/|dist\/|\.github|\.venv|\.cache/.test(c.path) && c.call !== "lstat")).toBe(false);
+    expect(calls.filter((c) => /\/\.(github|venv|cache)\//.test(c.path))).toEqual([]);
     expect(calls.filter((c) => /\.git\/|\.GIT\//.test(c.path))).toEqual([]);
     const opened = calls.filter((c) => c.call === "open").map((c) => c.path.slice(ROOT.length + 1));
     for (const name of ["pnpm-lock.yaml", "app.min.js", "app.js.map", "big.json", "CHANGELOG.md", "history.txt", "link.ts"]) expect(opened).not.toContain(name);
@@ -164,6 +169,33 @@ describe("plan-v1: deterministic, disjoint and complete", () => {
     expect(onlyDocs.ok && onlyDocs.plan.passes.map((p) => p.kind)).toEqual(["documentation", "documentation"]);
     for (const name of ["README", "readme.txt", "Security.md", "LICENSE-MIT", "notes.MDX", "x.adoc"]) expect(isDocumentation(name)).toBe(true);
     for (const name of ["requirements.txt", "src/readme_parser.ts.bak", "doc.txt"]) expect(isDocumentation(name)).toBe(name === "src/readme_parser.ts.bak");
+  });
+
+  it("[INV-33] no directory whose name starts with a dot is entered, at the root or nested; each is listed once, cleaned for printing; dot-files are still planned (Q16)", async () => {
+    const base: Record<string, Node> = { "README.md": text(100), "src/app.ts": text(300), ".env.example": text(20) };
+    const withDots: Record<string, Node> = {
+      ...base,
+      ".agents/skills/notes.md": text(9000),
+      ".tooling/guide.md": text(9000),
+      ".venv/lib/python/site.py": text(500),
+      "src/.cache/x.ts": text(50),
+      "src/nested/.hidden/y.md": text(50),
+      ".bidi\u202edir/z.md": text(50),
+    };
+    const { fs, calls } = memFs(withDots);
+    const r = await makePlan(ROOT, 3, fs);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.plan.passes.flatMap((p) => p.files).sort()).toEqual([".env.example", "README.md", "src/app.ts"]);
+    expect(r.plan.notEntered).toEqual([".agents", ".bidi\u202edir", ".cache", ".hidden", ".tooling", ".venv"]);
+    expect(calls.some((c) => c.call !== "lstat" && /\/\.(agents|tooling|venv|cache|hidden|bidi)/.test(c.path))).toBe(false);
+    const printed = describePlan(r.plan, [50_000], 32768).join("\n");
+    expect(printed).toContain("directories not entered: .agents, .bididir, .cache, .hidden, .tooling, .venv");
+    expect(printed).not.toContain("\u202e");
+    // The dot-directories change nothing in the plan or its hash; a dot-file does.
+    const without = await makePlan(ROOT, 3, memFs(base).fs);
+    expect(without.ok && without.plan.hash).toBe(r.plan.hash);
+    const noDotFile = await makePlan(ROOT, 3, memFs({ "README.md": text(100), "src/app.ts": text(300) }).fs);
+    expect(noDotFile.ok && noDotFile.plan.hash).not.toBe(r.plan.hash);
   });
 
   it("[INV-33] a name the tools would refuse (a control character or a backslash) is never planned: a file or a whole directory is counted once as unreadable", async () => {

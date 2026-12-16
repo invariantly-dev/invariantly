@@ -289,7 +289,7 @@ rules:
   # contract_paths; a maintainer approves it there.
   - id: INV-33
     statement: "With `--passes`, invariantly derives the plan from the work tree without a model or a connection; the same tree and flags give the same plan and plan hash; every planned file is in exactly one pass and every other walked file in one skip category; the local runner's tools refuse every path outside the current pass's files before opening it; `--plan-only` opens no connection."
-    source: ".ai/specs/2026-12-16-local-runner-directed-passes.md (The plan, Scope enforcement, Q1–Q3, Q8, Q11, Q15); product brief D39"
+    source: ".ai/specs/2026-12-16-local-runner-directed-passes.md (The plan, Scope enforcement, Q1–Q3, Q8, Q11, Q15, Q16); product brief D39, D40"
     rationale: "A pre-registered measurement needs a plan that is reproducible from the tree alone; a scope that is only a hint lets a pass spend its budget where an earlier pass already read, and a plan that is shown before a run must not itself send anything."
     status: approved
     check: integration

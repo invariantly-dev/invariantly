@@ -2,7 +2,7 @@
 
 Extends: .ai/specs/2026-12-15-local-runner.md
 
-**Status: design final. Q1–Q15 answered by the owner on 2026-12-16, all as recommended (D39); Q13–Q15 were raised by a fresh-context review after the first answers.** No code changes with this spec.
+**Status: design final. Q1–Q15 answered by the owner on 2026-12-16, all as recommended (D39); Q13–Q15 were raised by a fresh-context review after the first answers. Q16 (D40, amending D39's Q2) was decided by the owner on 2026-12-16 on the implementation PR, after a first `--plan-only` on a pilot repository.** No code changes with this spec.
 
 **Contract change when implemented.** The implementation changes `packages/cli/src/local-runner.ts` and `packages/cli/src/local-tools.ts` (contract paths) and `invariants.yaml`'s INV-14, INV-16, INV-18 and INV-32, and adds one rule (`invariants.yaml` is a contract path). It also adds a flag to `analyze` and optional fields to `analyze --json` (`BACKWARD_COMPATIBILITY.md` §3 and §4). Every implementation PR is labelled `contract-change` and needs a human review (AGENTS.md, *Always* 1 and *Ask First*). This spec PR changes only this file and the D39 row of `.ai/specs/product-brief.md`.
 
@@ -36,6 +36,12 @@ Proposed (future behaviour, opt-in, experimental): `analyze --runner local --pas
 | Q13 | **Which pass outcomes stop the run?** Q7 (a) listed `timeout` and `context-exhausted` as model-side (continue). But a hung server shows up as `timeout`, not `unreachable`. A `context-exhausted` from the estimate, or from the server's refusal or report, depends on `--context` and the server, so it would repeat in every pass. | (a) as answered: both continue; (b) both stop the run (exit `2`); continue only on `invalid-output`, `denied-tool` and a pass with no candidate; (c) `context-exhausted` stops the run; a `timeout` continues only when that pass had received at least one reply, and stops the run when no reply came. | **(c)**. | With (a) a hung server costs `n × --timeout`, up to 12 h. With (b) one slow final answer ends a run whose other passes would have worked. With (c) a hung server costs at most two timeouts: the pass in which it hung, and the next pass's first request. A model that is merely slow in one pass costs only that pass. | 2026-12-16: **(c)**, as recommended. |
 | Q14 | **Exit code when no candidate is kept** and passes ended in different ways. | (a) always `1`; (b) `2` when any pass ended in a kind that is `2` in single-pass mode (in practice `timeout` after a reply, given Q13 (c)), else `1`; (c) the last pass's own code. | **(b)**. | INV-16 maps a timeout to `2` (usage or environment), and a script should not read a run that only timed out as "the model's output was bad". (a) changes that meaning; (c) depends on pass order. | 2026-12-16: **(b)**, as recommended. |
 | Q15 | **A large documentation pass.** Q2 put all documentation into pass 1, but the packing bound `T` covers only source files, so in a repository that is mostly documentation, pass 1 is most of the tree. | (a) as answered: one documentation pass, whatever its size; (b) documentation is packed the same way, into as many passes as its share of the total bytes gives (at least 1, counted towards `n`), and always before the source passes. | **(b)**. | It keeps the intent of Q2 (documentation first, never mixed with code) and the bound on every pass. In a typical repository, (b) and (a) give the same plan. | 2026-12-16: **(b)**, as recommended. |
+
+### Raised by the first plan on a pilot repository (decided 2026-12-16, on the implementation PR #177)
+
+| # | Question | Finding | Owner decision |
+|---|---|---|---|
+| Q16 | **Does the plan's walk enter directories whose name starts with a dot?** The design entered them, as the tools do (only `.git` and the fixed list were left out). | `--plan-only --passes 12` on a private pilot repository put 8 of 12 passes on documentation that was almost entirely agent tooling under dot-directories at the root (about 60% of all planned bytes), left the product's own documentation at the end of the eighth pass, and put the whole API source into one pass. The walk also entered a virtual-environment directory. | 2026-12-16 (D40, amends D39): **in passes mode, the walk enters no directory whose name starts with a dot, at any depth.** Such directories are reported like the skipped directories (*directories not entered*: names, deduplicated, in byte order, cleaned for printing); `.git` stays unlisted. Files whose own name starts with a dot are not affected. Because a pass's scope is its planned files, the tools refuse paths under those directories in passes mode as out of scope. Single-pass mode is unchanged byte for byte: there the tools still enter dot-directories. The name `plan-v1` is kept: it was neither released nor measured. |
 
 No other split: plan derivation, scoped passes and merging do not work without each other. `--plan-only` and duplicate removal could each ship later on their own. They are bundled by the owner's choice (Q6, Q11), because the measurement's pre-checks and scoring rely on both.
 
@@ -84,13 +90,13 @@ Nothing here says whether a local model can pass; no model has passed yet. The `
 
 Deterministic: the same tree, the same file contents' sizes and kinds, the same `n` and the same `plan-v1` give the same plan, on any platform the runner supports.
 
-**Walk.** Starting at the root, through the same file-system seam and confinement as the tools (`lstat` from the root down, no symbolic link, no `.git` segment in any letter case, regular files only). The directories the tools already skip (`SKIPPED_DIRS` in `local-tools.ts`: `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages`) and every `.git` are not entered. Other dot-directories (such as `.github`) are entered, as the tools enter them. Paths are relative to the root, joined with `/`. They are sorted by their UTF-8 bytes, so the order does not depend on the platform's locale or on its directory order. The walk stops with `bad-options` (exit `2`, "the tree has more than 20,000 files; --passes is not available for it") after 20,000 files.
+**Walk.** Starting at the root, through the same file-system seam and confinement as the tools (`lstat` from the root down, no symbolic link, no `.git` segment in any letter case, regular files only). The directories the tools already skip (`SKIPPED_DIRS` in `local-tools.ts`: `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages`), every `.git`, and **every other directory whose name starts with a dot**, at any depth (such as `.github`, `.venv` or agent tooling; Q16, D40), are not entered. Files whose own name starts with a dot (such as `.env.example`) are walked as any other file. The tools in single-pass mode still enter dot-directories; in passes mode they refuse paths under them, because those files are in no pass's scope. Paths are relative to the root, joined with `/`. They are sorted by their UTF-8 bytes, so the order does not depend on the platform's locale or on its directory order. The walk stops with `bad-options` (exit `2`, "the tree has more than 20,000 files; --passes is not available for it") after 20,000 files.
 
 **Skipped** (in no pass, so unreadable in passes mode). Each category is counted, and no name is printed:
 
 | Category | Rule |
 |---|---|
-| skipped directories | `.git` (any case), `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages` (the existing list) |
+| skipped directories | `.git` (any case), `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages` (the existing list), and every directory whose name starts with a dot (Q16); listed by name (deduplicated, byte order, cleaned for printing) as *directories not entered*, except `.git` |
 | symbolic links | any, at any depth |
 | binary | first 8 KiB contain a NUL byte or are not valid UTF-8 (the tools' rule) |
 | lockfiles | base name exactly one of `pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lockb`, `Cargo.lock`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `Gemfile.lock`, `composer.lock`, `go.sum`, `flake.lock`, `packages.lock.json`, `pubspec.lock`, `mix.lock` |
@@ -98,7 +104,7 @@ Deterministic: the same tree, the same file contents' sizes and kinds, the same 
 | large | size over 256 KiB (`lstat` size) |
 | history | base name starting with `CHANGELOG` or `HISTORY` (any case) |
 
-`.gitignore` is not read, as in the local runner today; this is a documented limit.
+`.gitignore` is not read, as in the local runner today; this is a documented limit. **Known limit (Q16):** a project that keeps real documentation or source under a dot-directory will not have it planned, so no pass reads it.
 
 **Documentation passes.** A file is documentation when its extension (lower case) is one of `.md`, `.mdx`, `.rst` or `.adoc`, or when its base name, in any case and with or without an extension, starts with `README`, `CONTRIBUTING`, `SECURITY` or `LICENSE`. A plain `.txt` is not documentation by extension (it would pull in `requirements.txt` and test fixtures). With `D` documentation bytes and `S` source bytes, the documentation gets `k_d = max(1, round(n × D ÷ (D + S)))` passes, but never all `n` when source files exist. The source gets `k = n − k_d` (Q15 (b)). Both are packed by the rule below, and the documentation passes come first. When there is no documentation, `k_d = 0` and `k = n`.
 
@@ -120,7 +126,7 @@ plan-v1+3f2a9c41b0de: 6 passes for 1,204 files (8.9 MB); --passes 6
   pass 2: 213 files, 1.7 MB — src/a/, src/b/
   pass 3: 198 files, 1.7 MB — src/c/
   …
-  skipped: 3 lockfiles, 12 generated, 9 large (over 256 KiB), 37 binary, 2 history, 4 symbolic links; directories not entered: node_modules, dist
+  skipped: 3 lockfiles, 12 generated, 9 large (over 256 KiB), 37 binary, 2 history, 4 symbolic links; directories not entered: .github, .venv, dist, node_modules
   each pass can read 47–49 KiB at --context 32768 (the budget depends on the pass message)
 ```
 
@@ -251,6 +257,10 @@ Frozen by: none (new behaviour; guarded by new `[INV-NN]` tests, the next unused
 - WHEN a plan is made
 - THEN every walked regular file is either in exactly one pass or counted in exactly one skip category
 
+##### Scenario: Dot-directories not entered (Q16)
+- WHEN the tree has a directory whose name starts with a dot, at the root or nested
+- THEN no file under it is in any pass, it is listed once under *directories not entered*, a file whose own name starts with a dot is still planned, and in passes mode the tools refuse a path under it as out of scope
+
 ##### Scenario: Documentation first
 - WHEN the tree has documentation files
 - THEN pass 1 holds exactly them; WHEN it has none, THEN no documentation pass exists
@@ -376,6 +386,7 @@ Takeaway: the only new module is `local-plan.ts`, which makes no network call, n
 | User presses Ctrl-C | as today: the process ends, nothing was written |
 | Two passes propose the same rule in different words | both kept (near-duplicates are never dropped) |
 | `CI` set with `--plan-only` | exit `2` (INV-12), before the walk |
+| Real documentation or source under a dot-directory | not planned (Q16); listed as a directory not entered; the tools refuse it in passes mode as out of scope; a documented limit |
 
 ## 📝 Risks & Impact Review
 
@@ -412,6 +423,7 @@ Tests use the fake server only; no agent runs a real model. This spec names no c
 ## 📝 Decisions in play
 
 - **D39** (2026-12-16): the owner's answers to Q1–Q15 of this spec, including the additive `passes[]` field of `analyze --json`.
+- **D40** (2026-12-16): the owner's decision Q16, amending D39 (Q2): the plan's walk enters no dot-directory.
 - **Relied on, not changed:** D34 (local models, measured before recommended), D36 (the one credential variable), D38 (one correction per final answer, here per pass), D18 (A02 pass bar).
 - None is superseded. Approver: project owner.
 
