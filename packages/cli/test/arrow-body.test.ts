@@ -53,6 +53,8 @@ describe("arrow function bodies in code without semicolons (issue #186)", () => 
     ["an arrow returning a template literal over two lines", "", "  const r = (n) => `n=${n}\n`"],
     ["an arrow with a member continuation", "", "  const r = () => f\n    .g"],
     ["an arrow ending in a non-null assertion", "", "  const r = () => el!"],
+    ["an arrow ending in a non-null assertion after a call", "", "  const r = () => f()!"],
+    ["an arrow ending in a non-null assertion after an index", "", "  const r = () => a[0]!"],
     ["an arrow ending in as const", "", "  const r = () => [1] as const"],
     ["several arrows in a row", "", "  const a = () => 1\n  const b = (x) => x\n  const c = () => { return 2 }"],
   ])("[INV-07] attributes an .each test after %s without a semicolon", (_label, before, inner) => {
@@ -96,10 +98,28 @@ describe("arrow function bodies in code without semicolons (issue #186)", () => 
     ["a block-body arrow nested in an expression body", "  const make = (ok) => ok ? () => {} : it.each(['x', 'y'])('pays %s', async (v) => {})"],
     ["a block-body arrow nested in an expression body over lines", "  const make = (ok) => ok ? () => {\n  } : it.each(['x', 'y'])('pays %s', async (v) => {})"],
     ["a template literal substitution on the next line", "  const make = (n) => `${n}\n${it.each(['x', 'y'])('pays %s', async (v) => {})}`"],
+    // Review of #187: one case per guard of startsStatement.
+    ["a continuation line starting with in", "  const make = (o) => f\n    in o && it.each(['x', 'y'])('pays %s', async (v) => {})"],
+    ["a continuation line starting with instanceof", "  const make = (o) => f\n    instanceof C && it.each(['x', 'y'])('pays %s', async (v) => {})"],
+    ["a line ending in a prefix !", "  const make = (ok) => !\n    it.each(['x', 'y'])('pays %s', async (v) => {})"],
+    ["a line ending in ! after a keyword", "  const make = async () => await !\n    it.each(['x', 'y'])('pays %s', async (v) => {})"],
+    // `of / 2 / it…` divides by the test call; the scanner reads `/ 2 /` as a regular expression, which it does not trust.
+    ["a division the scanner reads as a regular expression", "  const make = () => of / 2 /\n    it.each(['x', 'y'])('pays %s', async (v) => {})"],
+    // JSX text in a .ts file is read as code: two names on one line, a template literal and a name on one line.
+    ["a name after a name on the same line", "  const view = () => <p>see it.each(['x', 'y'])('pays %s', async (v) => {})</p>"],
+    ["a name after a template literal on the same line", "  const view = () => <p>`see` it.each(['x', 'y'])('pays %s', async (v) => {})</p>"],
+    ["a name on the closing line of a template literal", "  const view = () => <p>`see\nthis` it.each(['x', 'y'])('pays %s', async (v) => {})</p>"],
   ])("[INV-07] keeps a test in an arrow function's expression body floating without a semicolon: %s", (_label, inner) => {
     const source = suite("", inner, "");
     expect(floatingOf(source, "pays %s")).toBe(true);
     for (const format of FORMATS) expect(attribute(source, PAYS, format).states).toEqual({});
+  });
+
+  it("[INV-07] ends a block body at its own brace: a test after it on the same line is not in the arrow", () => {
+    // Review of #187: counting `=> {` as an expression body would keep this test floating until the next line.
+    const source = suite("", "  a = () => {}, it.each(['x', 'y'])('pays %s', async (v) => {})", "");
+    expect(floatingOf(source, "pays %s")).toBe(false);
+    for (const format of FORMATS) expect(attribute(source, PAYS, format).states).toEqual({ "s > pays %s": "passed" });
   });
 
   it("[INV-07] keeps a test in a JSX expression container of an arrow body floating", () => {

@@ -1654,11 +1654,12 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     inTest?: true;
     floating?: true;
     /**
-     * How many arrow functions' expression bodies have started at this level and not ended yet (issue #186). A block
-     * body (`=> {`) is a frame of its own and is not counted. Every body ends at `;`, at the closing bracket of the
-     * frame (the frame goes), and at a line break where automatic semicolon insertion starts a new statement.
+     * An arrow function's expression body has started at this level and not ended yet (issue #186). A block body
+     * (`=> {`) is a frame of its own and does not set it. An expression body ends at `;`, at the closing bracket of the
+     * frame (the frame goes), and at a line break where automatic semicolon insertion starts a new statement. Since
+     * every end ends all the expression bodies open at the level, one flag is enough.
      */
-    arrow?: number;
+    arrow?: boolean;
   };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [], levels: [] }];
   const pending = new Map<number, Omit<Frame, "close" | "call" | "arrow">>();
@@ -1669,7 +1670,7 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     const tok = tokens[k]!;
     const top = stack[stack.length - 1]!;
     if (tok.template && !tok.nested) lastTemplate = tok;
-    if (top.arrow && startsStatement(tokens, k, lastTemplate)) top.arrow = 0;
+    if (top.arrow && startsStatement(tokens, k, lastTemplate)) top.arrow = false;
     if (tok.type === "punct") {
       const close = CLOSE[tok.value];
       if (close) {
@@ -1685,9 +1686,9 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
         stack.pop();
       } else if (tok.value === ">" && tokens[k - 1]?.value === "=") {
         // `=> {` opens a block body, which ends at its own `}`; any other token starts an expression body.
-        if (tokens[k + 1]?.value !== "{") top.arrow = (top.arrow ?? 0) + 1;
+        if (tokens[k + 1]?.value !== "{") top.arrow = true;
       } else if (tok.value === ";") {
-        top.arrow = 0;
+        top.arrow = false;
       }
       continue;
     }
@@ -1787,6 +1788,9 @@ const CONTINUES = new Set(["as", "extends", "implements", "in", "instanceof", "i
  * escape before the break), it is false, and a test there stays floating. Never true inside a `${…}` substitution
  * or a JSX expression container, whose braces are not tokens. `template` is the last template literal read outside
  * any other one.
+ *
+ * The previous token is not checked for being nested itself: when it is and `k` is not, `k` is the first token after
+ * the outermost template literal (the template branch) or the token that ends a JSX element (not an identifier).
  */
 function startsStatement(tokens: Token[], k: number, template: Token | undefined): boolean {
   const tok = tokens[k]!;
@@ -1794,7 +1798,7 @@ function startsStatement(tokens: Token[], k: number, template: Token | undefined
   if (!prev || tok.nested || tok.type !== "id" || CONTINUES.has(tok.value)) return false;
   // The token right after a template literal follows its closing backtick, which may be on a later line than its start.
   if (template?.template?.end === k) return template.template.endLine !== undefined && tok.line > template.template.endLine;
-  if (prev.nested || prev.template || tok.line <= prev.line) return false;
+  if (tok.line <= prev.line) return false;
   if (prev.type === "str") return prev.quoted === true; // not a regex, a JSX element or a string with an escape
   if (prev.type === "punct") {
     if (prev.value === ")" || prev.value === "]" || prev.value === "}") return true;
