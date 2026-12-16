@@ -139,6 +139,30 @@ describe("a template-literal title next to literal titles (issue #182)", () => {
     }
   });
 
+  it("[INV-07] reads `.each` placeholders inside a template-literal title as any text too", () => {
+    // `a %s ${x}` in `.each` can render `a 1 z`: `%s` is a placeholder as well as `${x}`.
+    const source = 'describe("s", () => {\n  it("a 1 z", () => {});\n  it.each([1])(`a %s ${x}`, () => {});\n});';
+    // Control: `b %s ${x}` cannot render `a 1 z`.
+    const control = 'describe("s", () => {\n  it("a 1 z", () => {});\n  it.each([1])(`b %s ${x}`, () => {});\n});';
+    for (const format of FORMATS) {
+      const { states, ambiguous } = attribute(source, [[["s", "a 1 z"]]], format);
+      expect(states).toEqual({});
+      expect(ambiguous).toEqual(["s > a 1 z"]);
+      expect(attribute(control, [[["s", "a 1 z"]]], format).states).toEqual({ "s > a 1 z": "passed" });
+    }
+  });
+
+  it("[INV-07] compares a template-literal title NFC-normalized, like a literal one", () => {
+    // The literal is precomposed (U+00E9), the template decomposed in the source (e + U+0301): both render `café 1`.
+    const source = 'describe("s", () => {\n  it("café 1", () => {});\n  it(`café ${x}`, () => {});\n});';
+    expect(source).toContain("café ${x}");
+    for (const format of FORMATS) {
+      const { states, ambiguous } = attribute(source, [[["s", "café 1"]]], format);
+      expect(states).toEqual({});
+      expect(ambiguous).toEqual(["s > café 1"]);
+    }
+  });
+
   it("[INV-07] attributes nothing to the template-literal test itself (its title is not literal)", () => {
     const { states, summary } = attribute("for (const n of [1]) { it(`adds ${n}`, () => {}); }", [[["adds 1"]]]);
     expect(states).toEqual({});
