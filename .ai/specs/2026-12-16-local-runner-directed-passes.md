@@ -2,7 +2,7 @@
 
 Extends: .ai/specs/2026-12-15-local-runner.md
 
-**Status: Q1–Q12 answered by the owner on 2026-12-16, all as recommended (D39). A fresh-context review then raised three points the answers do not settle (Q13–Q15, below); the design is final once they are answered.** No code changes with this spec.
+**Status: design final. Q1–Q15 answered by the owner on 2026-12-16, all as recommended (D39); Q13–Q15 were raised by a fresh-context review after the first answers.** No code changes with this spec.
 
 **Contract change when implemented.** The implementation changes `packages/cli/src/local-runner.ts` and `packages/cli/src/local-tools.ts` (contract paths) and `invariants.yaml`'s INV-14, INV-16, INV-18 and INV-32, and adds one rule (`invariants.yaml` is a contract path). It also adds a flag to `analyze` and optional fields to `analyze --json` (`BACKWARD_COMPATIBILITY.md` §3 and §4). Every implementation PR is labelled `contract-change` and needs a human review (AGENTS.md, *Always* 1 and *Ask First*). This spec PR changes only this file and the D39 row of `.ai/specs/product-brief.md`.
 
@@ -29,15 +29,13 @@ Proposed (future behaviour, opt-in, experimental): `analyze --runner local --pas
 | Q11 | **Seeing the plan without sending anything.** | (a) no new flag: notice plus a closed loopback port; (b) `--plan-only` prints the plan and exits `0`, never connecting. | **(b)**. | Small, testable, never connects; lets a user see what would be sent before a long run. | 2026-12-16: **(b)**, as recommended. |
 | Q12 | **The `claude` runner.** | (a) out of scope: *Later*, its own spec and measurement; (b) in this spec. | **(a)**. | Independently deployable; the `claude` runner reads with its own tools, so scope enforcement would need other means, and its measured path would change. | 2026-12-16: **(a)**, as recommended. |
 
-### Raised by the review after the answers (open)
+### Raised by the review after the first answers (answered 2026-12-16)
 
 | # | Question | Options | Recommendation | Why | Owner answer |
 |---|---|---|---|---|---|
-| Q13 | **Which pass outcomes stop the run?** Q7 (a) listed `timeout` and `context-exhausted` as model-side (continue). But a hung server shows up as `timeout`, not `unreachable`. A `context-exhausted` from the estimate, or from the server's refusal or report, depends on `--context` and the server, so it would repeat in every pass. | (a) as answered: both continue; (b) both stop the run (exit `2`); continue only on `invalid-output`, `denied-tool` and a pass with no candidate; (c) `context-exhausted` stops the run; a `timeout` continues only when that pass had received at least one reply, and stops the run when no reply came. | **(c)**. | With (a) a hung server costs `n × --timeout`, up to 12 h. With (b) one slow final answer ends a run whose other passes would have worked. With (c) a hung server costs at most two timeouts: the pass in which it hung, and the next pass's first request. A model that is merely slow in one pass costs only that pass. | |
-| Q14 | **Exit code when no candidate is kept** and passes ended in different ways. | (a) always `1`; (b) `2` when any pass ended in a kind that is `2` in single-pass mode (in practice `timeout` after a reply, given Q13 (c)), else `1`; (c) the last pass's own code. | **(b)**. | INV-16 maps a timeout to `2` (usage or environment), and a script should not read a run that only timed out as "the model's output was bad". (a) changes that meaning; (c) depends on pass order. | |
-| Q15 | **A large documentation pass.** Q2 put all documentation into pass 1, but the packing bound `T` covers only source files, so in a repository that is mostly documentation, pass 1 is most of the tree. | (a) as answered: one documentation pass, whatever its size; (b) documentation is packed the same way, into as many passes as its share of the total bytes gives (at least 1, counted towards `n`), and always before the source passes. | **(b)**. | It keeps the intent of Q2 (documentation first, never mixed with code) and the bound on every pass. In a typical repository, (b) and (a) give the same plan. | |
-
-The *Proposed Solution* below is written for the recommended answers to Q13–Q15 and is adjusted if the owner answers otherwise.
+| Q13 | **Which pass outcomes stop the run?** Q7 (a) listed `timeout` and `context-exhausted` as model-side (continue). But a hung server shows up as `timeout`, not `unreachable`. A `context-exhausted` from the estimate, or from the server's refusal or report, depends on `--context` and the server, so it would repeat in every pass. | (a) as answered: both continue; (b) both stop the run (exit `2`); continue only on `invalid-output`, `denied-tool` and a pass with no candidate; (c) `context-exhausted` stops the run; a `timeout` continues only when that pass had received at least one reply, and stops the run when no reply came. | **(c)**. | With (a) a hung server costs `n × --timeout`, up to 12 h. With (b) one slow final answer ends a run whose other passes would have worked. With (c) a hung server costs at most two timeouts: the pass in which it hung, and the next pass's first request. A model that is merely slow in one pass costs only that pass. | 2026-12-16: **(c)**, as recommended. |
+| Q14 | **Exit code when no candidate is kept** and passes ended in different ways. | (a) always `1`; (b) `2` when any pass ended in a kind that is `2` in single-pass mode (in practice `timeout` after a reply, given Q13 (c)), else `1`; (c) the last pass's own code. | **(b)**. | INV-16 maps a timeout to `2` (usage or environment), and a script should not read a run that only timed out as "the model's output was bad". (a) changes that meaning; (c) depends on pass order. | 2026-12-16: **(b)**, as recommended. |
+| Q15 | **A large documentation pass.** Q2 put all documentation into pass 1, but the packing bound `T` covers only source files, so in a repository that is mostly documentation, pass 1 is most of the tree. | (a) as answered: one documentation pass, whatever its size; (b) documentation is packed the same way, into as many passes as its share of the total bytes gives (at least 1, counted towards `n`), and always before the source passes. | **(b)**. | It keeps the intent of Q2 (documentation first, never mixed with code) and the bound on every pass. In a typical repository, (b) and (a) give the same plan. | 2026-12-16: **(b)**, as recommended. |
 
 No other split: plan derivation, scoped passes and merging do not work without each other. `--plan-only` and duplicate removal could each ship later on their own. They are bundled by the owner's choice (Q6, Q11), because the measurement's pre-checks and scoring rely on both.
 
@@ -413,7 +411,7 @@ Tests use the fake server only; no agent runs a real model. This spec names no c
 
 ## 📝 Decisions in play
 
-- **D39** (2026-12-16): the owner's answers to Q1–Q12 of this spec, including the additive `passes[]` field of `analyze --json`.
+- **D39** (2026-12-16): the owner's answers to Q1–Q15 of this spec, including the additive `passes[]` field of `analyze --json`.
 - **Relied on, not changed:** D34 (local models, measured before recommended), D36 (the one credential variable), D38 (one correction per final answer, here per pass), D18 (A02 pass bar).
 - None is superseded. Approver: project owner.
 
@@ -428,7 +426,7 @@ Tests use the fake server only; no agent runs a real model. This spec names no c
 
 | Phase | PR | Content | Gate |
 |---|---|---|---|
-| 1 | PR 1 (`contract-change`, `risk-high`) | `local-plan.ts`, scope filter, passes in `runLocalAgents`, `analyze --passes` and `--plan-only`, `local-pass-v1`, merge and `passes[]`, docs labelled experimental, `BACKWARD_COMPATIBILITY.md` §3 and §4, rule re-wordings and the new rule | Q1–Q12 answered (2026-12-16, D39) |
+| 1 | PR 1 (`contract-change`, `risk-high`) | `local-plan.ts`, scope filter, passes in `runLocalAgents`, `analyze --passes` and `--plan-only`, `local-pass-v1`, merge and `passes[]`, docs labelled experimental, `BACKWARD_COMPATIBILITY.md` §3 and §4, rule re-wordings and the new rule | Q1–Q15 answered (2026-12-16, D39) |
 | 2 | measurement (no code; research note and docs numbers) | A02 on the blind copy with one pre-registered `n` | PR 1 released; the pre-checks done |
 
 ## 📋 Implementation Plan
