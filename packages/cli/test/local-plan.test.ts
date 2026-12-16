@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   describePlan,
@@ -251,6 +252,21 @@ describe("plan-v1: deterministic, disjoint and complete", () => {
     expect(prefixesOf(["src/a/1.ts", "src/a/2.ts", "src/b/1.ts"], all)).toEqual(["src/a/", "src/b/"]);
     expect(prefixesOf(["docs/a.md", "src/README.md"], all)).toEqual(["docs/", "src/README.md"]);
     expect(prefixesOf(all, all)).toEqual(["./"]);
+  });
+
+  it("[INV-33] n is part of the plan hash: the same tree with two --passes values that give the same passes gets two different hashes", async () => {
+    // A tree so small that --passes 2 and --passes 3 both plan one source pass holding its one file.
+    const tree = { "src/only.ts": text(64) };
+    const two = await makePlan(ROOT, 2, memFs(tree).fs);
+    const three = await makePlan(ROOT, 3, memFs(tree).fs);
+    if (!two.ok || !three.ok) throw new Error("plan");
+    expect(two.plan.passes).toEqual(three.plan.passes);
+    expect(two.plan.passes.map((p) => [p.kind, p.files])).toEqual([["source", ["src/only.ts"]]]);
+    expect(two.plan.hash).not.toBe(three.plan.hash);
+    // Each hash is SHA-256 over the canonical JSON with its own n, nothing else.
+    const expected = (n: number) => `plan-v1+${createHash("sha256").update(JSON.stringify({ plan: "plan-v1", n, passes: [["src/only.ts"]] }), "utf8").digest("hex").slice(0, 12)}`;
+    expect(two.plan.hash).toBe(expected(2));
+    expect(three.plan.hash).toBe(expected(3));
   });
 
   it("[INV-33] --passes takes a whole number from 2 to 12 only", () => {
