@@ -861,6 +861,8 @@ type Token = {
   type: "id" | "str" | "punct"; value: string; line: number; quoted?: true; template?: TemplateText; nested?: true;
   /** A `<` or `(` written directly after a letter, digit, `_`, `$` or `>`, with no space or comment between (rule A). */
   joined?: true;
+  /** The token that stands for a whole JSX element, emitted after its last closing tag in JSX mode (issue #190). */
+  jsx?: true;
 };
 
 /**
@@ -1712,9 +1714,15 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
      * every end ends all the expression bodies open at the level, one flag is enough.
      */
     arrow?: boolean;
+    /**
+     * A type is being read at this level, so a `=>` here is a function type, not an arrow function, and starts no
+     * expression body (issue #190): `alias` from the name of `type Name =` / `type Name<…> =`, `annotation` from the
+     * `:` of `let name:`, `const name:` or `var name:`. See `typeStarts` and `typeEnds`.
+     */
+    type?: TypeRead;
   };
   const stack: Frame[] = [{ close: "", active: true, markers: [], titles: [], levels: [] }];
-  const pending = new Map<number, Omit<Frame, "close" | "call" | "arrow">>();
+  const pending = new Map<number, Omit<Frame, "close" | "call" | "arrow" | "type">>();
   // The last template literal read outside any other one: the token after its closing backtick follows it.
   let lastTemplate: Token | undefined;
 
@@ -1723,6 +1731,11 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     const top = stack[stack.length - 1]!;
     if (tok.template && !tok.nested) lastTemplate = tok;
     if (top.arrow && startsStatement(tokens, k, lastTemplate)) top.arrow = false;
+    if (top.type && typeEnds(tokens, k, top.type)) delete top.type;
+    if (!tok.nested) {
+      const type = typeStarts(tokens, k);
+      if (type) top.type = type;
+    }
     if (tok.type === "punct") {
       const close = CLOSE[tok.value];
       if (close) {
@@ -1737,8 +1750,10 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
       } else if (tok.value === ">" && tokens[k - 1]?.value === "=") {
-        // `=> {` opens a block body, which ends at its own `}`; any other token starts an expression body.
-        if (tokens[k + 1]?.value !== "{") top.arrow = true;
+        // `=> {` opens a block body, which ends at its own `}`; any other token starts an expression body. A `=>` in a
+        // type read at this level is a function type (issue #190), unless it is inside a `${…}` substitution or a JSX
+        // expression container, which hold expressions.
+        if (tokens[k + 1]?.value !== "{" && !(top.type && !tok.nested)) top.arrow = true;
       } else if (tok.value === ";") {
         top.arrow = false;
       }
@@ -1834,10 +1849,10 @@ const CONTINUES = new Set(["as", "extends", "implements", "in", "instanceof", "i
 /**
  * Whether a new statement must start at token `k` under automatic semicolon insertion, so that an arrow function's
  * expression body before it has ended (issue #186). True only when `k` begins a new line, the token before it surely
- * ends an expression, and `k` cannot continue one: an identifier that is not an operator word. Whenever the
- * expression may go on (the next line starts with `(`, `[`, a template literal, an operator, `.` or `?.`; the line
- * ends with an operator or a keyword that needs an operand; a regular expression, a JSX element or a string with an
- * escape before the break), it is false, and a test there stays floating. Never true inside a `${…}` substitution
+ * ends an expression, and `k` cannot continue one: an identifier that is not an operator word. A JSX element read
+ * in JSX mode ends an expression (issue #190). Whenever the expression may go on (the next line starts with `(`, `[`,
+ * a template literal, an operator, `.` or `?.`; the line ends with an operator or a keyword that needs an operand; a
+ * regular expression or a string with an escape before the break), it is false, and a test there stays floating. Never true inside a `${…}` substitution
  * or a JSX expression container, whose braces are not tokens. `template` is the last template literal read outside
  * any other one.
  *
@@ -1851,7 +1866,8 @@ function startsStatement(tokens: Token[], k: number, template: Token | undefined
   // The token right after a template literal follows its closing backtick, which may be on a later line than its start.
   if (template?.template?.end === k) return template.template.endLine !== undefined && tok.line > template.template.endLine;
   if (tok.line <= prev.line) return false;
-  if (prev.type === "str") return prev.quoted === true; // not a regex, a JSX element or a string with an escape
+  // A whole string or a JSX element (issue #190); not a regex or a string with an escape.
+  if (prev.type === "str") return prev.quoted === true || prev.jsx === true;
   if (prev.type === "punct") {
     if (prev.value === ")" || prev.value === "]" || prev.value === "}") return true;
     // A non-null assertion `x!` (a postfix `!` after an operand); a prefix `!` needs an operand.
@@ -1862,6 +1878,51 @@ function startsStatement(tokens: Token[], k: number, template: Token | undefined
   // `x.type` is a property; `as const` is a complete assertion.
   const before = tokens[k - 2]?.value;
   return !OPERAND_FOLLOWS.has(prev.value) || before === "." || (prev.value === "const" && before === "as");
+}
+
+/** What kind of type `testsIn` is reading at a level (issue #190). */
+type TypeRead = "alias" | "annotation";
+/** Tokens a type goes on after at the end of a line (`type T =`, `let x:`, `A |`, `Map<`, `() =>`). */
+const TYPE_GOES_ON = new Set(["=", "|", "&", ":", "?", ",", "<"]);
+/** Tokens that go on with a type at the start of a line (`| B`, `? X`, `: Y`): none of them can start a statement. */
+const TYPE_LINE_GOES_ON = new Set(["|", "&", "?", ":"]);
+
+/**
+ * Whether a type read at its level starts at token `k` (issue #190): at the name of a type alias (`type Name =`,
+ * `type Name<…> =`) or at the `:` of a variable's annotation (`let name:`, `const name:`, `var name:`). In both, the
+ * keyword and the name are on one line: `type\nX = …` is `type; X = …` in JavaScript, and `as const\nfoo: …` is a
+ * label. A name after `type` that is not followed by `=` or `<` is not an alias (`type in o ? …`); a `:` after a name
+ * that does not follow `let`, `const` or `var` is not an annotation (`c ? typeof x : …`, a label, an object key).
+ */
+function typeStarts(tokens: Token[], k: number): TypeRead | undefined {
+  const tok = tokens[k]!;
+  const prev = tokens[k - 1];
+  if (tok.type === "id") {
+    const next = tokens[k + 1]?.value;
+    return prev?.type === "id" && prev.value === "type" && prev.line === tok.line && (next === "=" || next === "<") ? "alias" : undefined;
+  }
+  const keyword = tokens[k - 2];
+  return tok.value === ":" && prev?.type === "id" && keyword?.type === "id" && keyword.line === prev.line &&
+    (keyword.value === "let" || keyword.value === "const" || keyword.value === "var") ? "annotation" : undefined;
+}
+
+/**
+ * Whether the type read at its level has ended at token `k`, so a `=>` from `k` on may be an arrow function again
+ * (issue #190). It ends as early as it may: at `;`, at an annotation's initializer (`=` not in `=>`, so also at a
+ * type parameter's default `<T = U>` in an annotation), and at a line break unless the line ends with a token after
+ * which the type must go on (`=`, `|`, `&`, `:`, `?`, `,`, `<`, `=>`) or the next line starts with `|`, `&`, `?` or
+ * `:`, none of which can start a statement. Any other line break ends it, also one inside a type that does go on
+ * (`keyof\n T`): a `=>` after an early end counts as an arrow function, and a test after it may stay floating.
+ */
+function typeEnds(tokens: Token[], k: number, type: TypeRead): boolean {
+  const tok = tokens[k]!;
+  const prev = tokens[k - 1]!;
+  if (tok.value === ";") return true;
+  if (type === "annotation" && tok.type === "punct" && tok.value === "=" && tokens[k + 1]?.value !== ">") return true;
+  if (tok.line <= prev.line) return false;
+  if (tok.type === "punct" && TYPE_LINE_GOES_ON.has(tok.value)) return false;
+  if (prev.type !== "punct") return true;
+  return !(TYPE_GOES_ON.has(prev.value) || (prev.value === ">" && tokens[k - 2]?.value === "="));
 }
 
 /**
@@ -2157,7 +2218,7 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
       }
       // After a closing or self-closing tag: the tree ends when no tag is left open.
       if (tree.tags.length === 0) {
-        emit({ type: "str", value: "", line });
+        emit({ type: "str", value: "", line, jsx: true });
         return undefined;
       }
     }
