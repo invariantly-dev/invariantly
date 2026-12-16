@@ -52,7 +52,7 @@ These are the recorded measurements of `analyze --runner local --final-answer pl
 | Measurement | `--context` | Read budget | Read | Proposals | Coverage | Noise | Notes |
 |---|---|---|---|---|---|---|---|
 | 4 ([note](research/2026-12-16-local-runner-a02-measurement-4.md), #171) | 32768 | ≈ 50 KiB | 50 KiB (used up) | 7, all `code-only` | 5.9% | 42.9% | all from two source files; nothing from documentation |
-| 5 (#173) | 65536 | ≈ 110 KiB | ≈ 30 KiB (model stopped by itself) | — | 11.8% | — | the research note for #173 is not in the repository yet; this row is completed from it when it lands, and only its numbers are used here |
+| 5 ([note](research/2026-12-16-local-runner-a02-measurement-5.md), #173) | 65536 | ≈ 110 KiB | ≈ 30 KiB (model stopped by itself) | 11 | 11.8% | 45.5% | the model ended exploration with budget left |
 
 What these show, on this one setup only:
 
@@ -439,7 +439,7 @@ Tests use the fake server only; no agent runs a real model. This spec names no c
 | Phase | PR | Content | Gate |
 |---|---|---|---|
 | 1 | PR 1 (`contract-change`, `risk-high`) | `local-plan.ts`, scope filter, passes in `runLocalAgents`, `analyze --passes` and `--plan-only`, `local-pass-v1`, merge and `passes[]`, docs labelled experimental, `BACKWARD_COMPATIBILITY.md` §3 and §4, rule re-wordings and the new rule | Q1–Q15 answered (2026-12-16, D39) |
-| 2 | measurement (no code; research note and docs numbers) | A02 on the blind copy with one pre-registered `n` | PR 1 released; the pre-checks done |
+| 2 | measurement (no code; research note and docs numbers) | A02 on the blind copy with one pre-registered `n` | PR 1 released; the pre-checks done. **Measurement 6 recorded 2026-12-16: FAIL** (`n = 12`, context 32768, `plain`, `local-system-v3`, 44 proposals, coverage 23.5%, noise 45.5%; #179; `.ai/specs/research/2026-12-16-local-runner-a02-measurement-6.md`) |
 
 ## 📋 Implementation Plan
 
@@ -456,3 +456,4 @@ Tests use the fake server only; no agent runs a real model. This spec names no c
 ### Phase 2: measurement
 
 8. Do the pre-checks, then register the measurement on its own issue (with `n`, `--context`, `--timeout`, `--final-answer`, the expected `promptVersion` and the plan hash), run it once and record the research note. Update the docs' numbers; the experimental label stays unless the run passes.
+   - **Recorded (2026-12-16), FAIL:** [measurement 6](research/2026-12-16-local-runner-a02-measurement-6.md), pre-registered on #179, `--passes 12`: 10 of 12 passes returned candidates, 2 ended `empty`; 44 proposals; coverage 23.5% (1 found, 6 partial, 10 missed), noise 45.5% (20 of 44); about 117 of about 583 KiB read; the D38 correction used in 2 passes, successful in both. Coverage roughly doubled against the single-pass measurements 4 and 5; noise did not change; the model still ends exploration early. The experimental label stays.
