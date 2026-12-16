@@ -4,11 +4,11 @@ import {
   indexJsTests,
   indexPytestTests,
   isJsTestPath,
-  isJsxPath,
   isPythonTestCandidate,
   isTestDiscoveryDirectory,
   linkFile,
   readRootPytestConfig,
+  scanOptionsFor,
   scanPytest,
   scanTests,
   selectPythonFiles,
@@ -233,7 +233,7 @@ async function markerReasons(
         counts.set(id, c);
       };
       if (js.some((c) => c.path === path)) {
-        const scan = scanTests(text, { jsx: isJsxPath(path) });
+        const scan = scanTests(text, scanOptionsFor(path));
         if (scan.fault) {
           faulted.add(path);
           continue;
@@ -366,7 +366,7 @@ async function linkReasons(
     const text = (await readBlob(repo, tree, prefix === "" ? rel : `${prefix}/${rel}`))?.toString("utf8");
     if (text === undefined) return index;
     if (js) {
-      const scan = scanTests(text, { jsx: isJsxPath(rel) });
+      const scan = scanTests(text, scanOptionsFor(rel));
       if (scan.fault) return "fault";
       indexJsTests(index, rel, scan.tests);
     } else {

@@ -281,7 +281,7 @@ export async function checkRegistryText(
   const links: TestLink[] = [];
   const unknownMarkers: TestLink[] = [];
   for (const rel of found.js) {
-    const scan = scanTests(await readFile(join(root, rel), "utf8"), { jsx: isJsxPath(rel) });
+    const scan = scanTests(await readFile(join(root, rel), "utf8"), scanOptionsFor(rel));
     for (const t of scan.tests) {
       for (const id of t.ownMarkers) {
         if (!ids.has(id)) unknownMarkers.push({ id, file: rel, line: t.line, test: t.name, active: t.active });
@@ -886,6 +886,13 @@ const CLOSE: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 const WORD_CHAR = /[A-Za-z0-9_$]/;
 const JSX_NAME_START = /[A-Za-z_$]/;
 const JSX_NAME = /[\w$.:-]/;
+/** A JSX tag name that may carry type arguments in TSX: identifiers joined by `.` (issue #192). */
+const TSX_TAG_NAME = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+/** Characters a type list may hold besides brackets, `=>`, quoted strings and `;` (see `typeListEnd`). */
+const TYPE_LIST_CHAR = /[\w$\s,|&:?.-]/;
+const TYPE_OPEN: Record<string, string> = { ">": "<", ")": "(", "]": "[", "}": "{" };
+/** The longest type list read, in characters; a longer one is not read and the file faults as before. */
+const TYPE_LIST_MAX = 4000;
 
 /** Finds every test and suite call in a test file. Never evaluates the source. */
 export function findTests(source: string, options: ScanOptions = {}): FoundTest[] {
@@ -895,6 +902,16 @@ export function findTests(source: string, options: ScanOptions = {}): FoundTest[
 export interface ScanOptions {
   /** Read JSX elements and their text (`.tsx`, `.jsx`, `.js`, `.mjs` and `.cjs` files); see `isJsxPath`. */
   jsx?: boolean;
+  /**
+   * With `jsx`, the file is TSX (`.tsx`): an element's tag name may carry type arguments (`<Table<Row> />`), and
+   * `<T>(…) => …` after `:` or in a type alias is a generic function type, not an element (issue #192).
+   */
+  typescript?: boolean;
+}
+
+/** The scan options for a test file at `path`: JSX per `isJsxPath`, TSX only for `.tsx` (issue #192). */
+export function scanOptionsFor(path: string): ScanOptions {
+  return /\.tsx$/.test(path) ? { jsx: true, typescript: true } : { jsx: isJsxPath(path) };
 }
 
 /**
@@ -1497,7 +1514,7 @@ export interface JsScan {
 
 /** Scans a vitest/jest test file: its tests and suites, and the first lexical fault, if any. */
 export function scanTests(source: string, options: ScanOptions = {}): JsScan {
-  const { tokens, fault } = tokenize(source, options.jsx === true);
+  const { tokens, fault } = tokenize(source, options.jsx === true, options.jsx === true && options.typescript === true);
   const { blocked, external, names } = runnerUse(tokens);
   const callees: string[] = [];
   const tests = testsIn(tokens, callees);
@@ -1977,9 +1994,11 @@ type JsxMode = "open" | "tag" | "children";
  * - with `jsx`, a malformed or unclosed JSX element, or `}` or `>` in JSX text.
  * With `jsx`, JSX text is read as text: quotes, brackets, backticks and `//` in it are not tokens, and the
  * quote-after-a-word fault does not apply there (it still applies in `{…}` attribute expressions and containers).
+ * With `tsx` (issue #192), a tag name may carry a type-argument list (`typeListEnd`), and `<T>(…) =>` after `:` or
+ * a type alias's `=` is a generic function type, read as code; anything else stays as with `jsx` alone.
  * A scan with a fault cannot be trusted to place markers.
  */
-function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalFault } {
+function tokenize(src: string, jsx = false, tsx = false): { tokens: Token[]; fault?: LexicalFault } {
   const tokens: Token[] = [];
   // Open brackets, `${` for template substitutions and `{` for JSX expression containers, with where they were opened.
   type Open = {
@@ -2068,6 +2087,54 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
     return { line, column: column(at), message };
   };
 
+  // In TSX mode, the end (just past the bracket that closes it) of a type list opened by the `<` or `(` at `at`, or -1
+  // when the text there is not surely one: only names, numbers, whitespace, one-line quoted strings without an escape
+  // and `, | & : ? . - [ ] { } ( ) < > =>` (with `;` only directly inside `{…}`), every bracket paired, at most
+  // TYPE_LIST_MAX characters. A comment, `/`, a template literal, `=` other than in `=>`, or anything else is -1.
+  const typeListEnd = (at: number): number => {
+    const stack: string[] = [];
+    for (let k = at; k < n && k - at < TYPE_LIST_MAX; ) {
+      const c = src[k]!;
+      if (c === "<" || c === "(" || c === "[" || c === "{") {
+        stack.push(c);
+        k++;
+      } else if (c === ">" || c === ")" || c === "]" || c === "}") {
+        if (stack.pop() !== TYPE_OPEN[c]) return -1;
+        k++;
+        if (stack.length === 0) return k;
+      } else if (c === "=") {
+        if (src[k + 1] !== ">") return -1;
+        k += 2;
+      } else if (c === '"' || c === "'") {
+        k++;
+        while (k < n && src[k] !== c && src[k] !== "\n" && src[k] !== "\\") k++;
+        if (src[k] !== c) return -1;
+        k++;
+      } else if (c === ";") {
+        if (stack[stack.length - 1] !== "{") return -1;
+        k++;
+      } else if (TYPE_LIST_CHAR.test(c)) {
+        k++;
+      } else {
+        return -1;
+      }
+    }
+    return -1;
+  };
+  // Moves `i` to `end`, counting the line breaks passed.
+  const skipTo = (end: number): void => {
+    for (; i < end; i++) if (src[i] === "\n") newline(i);
+  };
+  // In TSX mode, whether `prev` (the last token) puts the `<` at `i` in a type position: after `:` (an annotation,
+  // an object type's member, a parameter), or after the `=` of a type alias (`type F =`).
+  const inTypePosition = (): boolean => {
+    const t = tokens.length;
+    const prev = tokens[t - 1];
+    if (substitutionAt === t || !prev || prev.type !== "punct") return false;
+    if (prev.value === ":") return true;
+    return prev.value === "=" && tokens[t - 2]?.type === "id" && tokens[t - 3]?.value === "type" && tokens[t - 4]?.value !== ".";
+  };
+
   // In JSX mode, whether the `<` at `i` opens a JSX element rather than comparing or opening type parameters.
   const startsJsx = (): boolean => {
     const next = src[i + 1] ?? "";
@@ -2097,7 +2164,20 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
     if (name === "const" && /\s/.test(src[k] ?? "")) return false;
     while (k < n && /\s/.test(src[k]!)) k++;
     if (src[k] === "," || src[k] === "=") return false;
-    return !(src.startsWith("extends", k) && /\s/.test(src[k + 7] ?? ""));
+    if (src.startsWith("extends", k) && /\s/.test(src[k + 7] ?? "")) return false;
+    // In TSX, `<T>(…) =>` in a type position is a generic function type (issue #192). Read as JSX it could not be
+    // valid: the `>` of `=>` would be in JSX text, since the parameter list holds no element (no `/`, no `=`) and
+    // pairs every `{`.
+    if (tsx && name !== "" && src[k] === ">" && inTypePosition()) {
+      let j = k + 1;
+      while (j < n && /\s/.test(src[j]!)) j++;
+      let end = src[j] === "(" ? typeListEnd(j) : -1;
+      if (end >= 0) {
+        while (end < n && /\s/.test(src[end]!)) end++;
+        if (src[end] === "=" && src[end + 1] === ">") return false;
+      }
+    }
+    return true;
   };
 
   // Skips whitespace, and in a tag also comments.
@@ -2151,6 +2231,12 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
         i++;
         const name = src[i] === ">" ? "" : readJsxName();
         if (name === "" && src[i] !== ">") return fault("malformed JSX tag", at);
+        // In TSX, type arguments written directly after a name of identifiers (`<Table<Row>`, `<Ui.List<Item>`);
+        // a list that is not surely one is left in place, and the tag faults on its `<` as before (issue #192).
+        if (tsx && src[i] === "<" && TSX_TAG_NAME.test(name)) {
+          const end = typeListEnd(i);
+          if (end >= 0) skipTo(end);
+        }
         tree.tags.push({ name, ...at });
         mode = "tag";
       } else if (mode === "tag") {
