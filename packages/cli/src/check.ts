@@ -857,7 +857,11 @@ function matchesPrefix(prefix: string[], parts: string[]): boolean {
  * `nested` marks a token inside a template literal's `${…}` substitution or a JSX expression container: their
  * braces are not tokens, so such a token belongs to an expression whatever line it is on (issue #186).
  */
-type Token = { type: "id" | "str" | "punct"; value: string; line: number; quoted?: true; template?: TemplateText; nested?: true };
+type Token = {
+  type: "id" | "str" | "punct"; value: string; line: number; quoted?: true; template?: TemplateText; nested?: true;
+  /** A `<` or `(` written directly after a letter, digit, `_`, `$` or `>`, with no space or comment between (rule A). */
+  joined?: true;
+};
 
 /**
  * The text of a template literal as written (issue #182). `parts` is the literal text between its `${…}`
@@ -1505,7 +1509,9 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  * Phase 4 (`.each` templates): whether the runner's API is used only in ways the scan reads. A template may take a
  * report entry only when no test the scan cannot see could have produced it, so:
  * - A. a runner binding may appear only as
- *   the callee of a direct call or of a modifier chain call with plain argument lists; any other occurrence (a
+ *   the callee of a direct call or of a modifier chain call with plain argument lists (a binding that is no test or
+ *   suite function may take type arguments before its call, `vi.fn<() => number>()`, read by `typeArguments`, issue
+ *   #188); any other occurrence (a
  *   value in an object, array, argument, assignment or return, `typeof`, an element access, a spread, an optional
  *   call, a parenthesised or comma callee, `.call` / `.apply` / `.bind`, `test.extend`, a property outside the test
  *   API), an alias of a test or suite function, and a namespace or default import of the runner block the file.
@@ -1625,6 +1631,11 @@ function runnerUse(tokens: Token[]): Pick<JsScan, "blocked" | "external"> & { na
         else if (api && !TEST_API.has(modifier)) reason = `${tok.value}.${modifier}`;
         else if (api && modifier === "extend") reason = `${tok.value}.extend`;
         j += 2;
+      } else if (t.value === "<" && !api) {
+        // `vi.fn<() => number>()`: type arguments of a call on a binding that is no test or suite function.
+        const end = typeArguments(tokens, j);
+        if (end < 0) break;
+        j = end + 1;
       } else if (t.value === "(") {
         if (tokens[j + 1]?.value === "." && tokens[j + 2]?.value === "." && tokens[j + 3]?.value === ".") reason ??= `${tok.value}(...spread)`;
         called = true;
@@ -1641,6 +1652,47 @@ function runnerUse(tokens: Token[]): Pick<JsScan, "blocked" | "external"> & { na
     else if (!called) block(tok, `${tok.value} used as a value${next ? ` before "${next}"` : ""}`);
   }
   return { ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(importsRunner ? { names: imported } : {}) };
+}
+
+/** The most tokens `typeArguments` reads, so that a file full of unclosed `<` stays linear to scan. */
+const TYPE_ARGUMENTS_MAX = 1000;
+
+/**
+ * Rule A: the index of the `>` that closes a list of type arguments opening at `open`, or `-1`. A list is read only
+ * when it cannot be mistaken for a comparison: the `<` directly follows a name (no space or comment), the closing
+ * `>` is directly followed by `(`, every bracket inside pairs up (a `>` closes only a `<`, `=>` is an arrow), and
+ * it holds only names, quoted strings and `, | & : ? . [ ] { } ( ) < > =>` (`;` only inside `{…}`); at most
+ * `TYPE_ARGUMENTS_MAX` tokens. Anything else (an operator, `=`, a template literal, a space) returns `-1`. Runner
+ * names inside the list are still checked on their own: this only decides how the name before `<` is used.
+ */
+function typeArguments(tokens: Token[], open: number): number {
+  if (!tokens[open]?.joined) return -1;
+  const stack: string[] = [];
+  const last = Math.min(tokens.length, open + TYPE_ARGUMENTS_MAX);
+  for (let i = open; i < last; i++) {
+    const t = tokens[i]!;
+    if (t.type === "id") continue;
+    if (t.type === "str") {
+      if (t.quoted !== true) return -1;
+      continue;
+    }
+    const v = t.value;
+    if (v === "<" || v === "(" || v === "[" || v === "{") stack.push(v);
+    else if (v === ")" || v === "]" || v === "}") {
+      if (stack.pop() !== { ")": "(", "]": "[", "}": "{" }[v]) return -1;
+    } else if (v === "=") {
+      if (tokens[i + 1]?.value !== ">") return -1;
+      i++; // `=>`
+    } else if (v === ">") {
+      if (stack.pop() !== "<") return -1;
+      if (stack.length === 0) return tokens[i + 1]?.value === "(" && tokens[i + 1]!.joined ? i : -1;
+    } else if (v === ";") {
+      if (stack[stack.length - 1] !== "{") return -1;
+    } else if (![",", "|", "&", ":", "?", "."].includes(v)) {
+      return -1;
+    }
+  }
+  return -1;
 }
 
 function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
@@ -2195,7 +2247,9 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
         const opener = open.pop();
         if (!opener || CLOSE[opener.value] !== c) return { tokens, fault: { line, column: column(i), message: `unmatched '${c}'` } };
       }
-      emit({ type: "punct", value: c, line });
+      const tok: Token = { type: "punct", value: c, line };
+      if ((c === "<" || c === "(") && i > 0 && /[\w$>]/.test(src[i - 1]!)) tok.joined = true;
+      emit(tok);
       i++;
     }
   }
