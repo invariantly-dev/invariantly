@@ -165,6 +165,11 @@ const RUNNER_MODULES = new Set(["vitest", "@jest/globals"]);
 /** One level of a test's title chain. */
 export interface TitleLevel {
   title?: string;
+  /**
+   * For a title that is a whole template literal with no escape (issue #182): its literal text between the `${…}`
+   * substitutions, as written. `title` is then unset; each substitution may render any text.
+   */
+  template?: string[];
   each?: true;
 }
 
@@ -623,6 +628,8 @@ function joinLevels(levels: TitlePattern[]): TitlePattern {
 
 function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, floating = false): Omit<PatternTest, "line"> {
   const level = (l: TitleLevel, strict: boolean, nfc = true): TitlePattern => {
+    // A template literal's substitutions may render any text (issue #182); in `.each` / `.for`, so may its placeholders.
+    if (l.title === undefined && l.template) return templateLiteral(l.template, l.each === true, nfc);
     if (l.title === undefined) return ["", ""];
     const title = nfc ? l.title.normalize("NFC") : l.title;
     return l.each ? compileTemplate(title, strict) : [title];
@@ -642,6 +649,19 @@ function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, f
     ...(levels.some((l) => l.each && l.title !== undefined && !/[\p{L}\p{N}]/u.test(compileTemplate(l.title, true).join("")))
       ? { literalFree: true as const } : {}),
   };
+}
+
+/**
+ * The generous pattern of a template-literal title (issue #182): every `${…}` substitution is a placeholder that may
+ * render any text, the empty text included; in `.each` / `.for` every possible placeholder in its literal text is one
+ * too. Used only to rule entries out (`liberal`), never to attribute one: the test has no literal title.
+ */
+function templateLiteral(parts: readonly string[], each: boolean, nfc: boolean): TitlePattern {
+  // Consecutive pieces of a pattern have a placeholder between them, so the parts' pieces are simply concatenated.
+  return parts.flatMap((part) => {
+    const text = nfc ? part.normalize("NFC") : part;
+    return each ? compileTemplate(text, false) : [text];
+  });
 }
 
 /**
@@ -831,8 +851,17 @@ function matchesPrefix(prefix: string[], parts: string[]): boolean {
 /**
  * `quoted` marks a `'…'` or `"…"` string literal (not a template, regex or JSX placeholder) whose value is
  * exact: it holds no escape other than `\\`, `\'` and `\"` (escapes such as `\n` or `\u00e9` are not decoded).
+ * `template` is set on the token of a template literal (issue #182): see `TemplateText`.
  */
-type Token = { type: "id" | "str" | "punct"; value: string; line: number; quoted?: true };
+type Token = { type: "id" | "str" | "punct"; value: string; line: number; quoted?: true; template?: TemplateText };
+
+/**
+ * The text of a template literal as written (issue #182). `parts` is the literal text between its `${…}`
+ * substitutions (`n` substitutions give `n + 1` parts); `exact` is unset when the text holds a backslash or a carriage
+ * return, whose value the scanner does not decode (escapes, line continuations, CRLF normalisation); `end` is the index
+ * of the first token after the closing backtick, set when the literal closes.
+ */
+type TemplateText = { parts: string[]; exact: boolean; end?: number };
 
 const SUITES = new Set(["describe", "suite", "fdescribe"]);
 const TESTS = new Set(["it", "test", "fit"]);
@@ -1705,7 +1734,11 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
     const parameterized = top.parameterized || each.each ? { parameterized: true as const } : {};
     // The title is known only when the literal is the whole first argument (not `"adds " + n`).
     const whole = nameTok?.quoted === true && (tokens[call + 2]?.value === "," || tokens[call + 2]?.value === ")");
-    const levels = [...top.levels, { ...(whole ? { title: name } : {}), ...each }];
+    // A whole template literal (issue #182) keeps its literal text: it fits only titles that text can render.
+    const text = nameTok?.template;
+    const after = text?.end === undefined ? undefined : tokens[text.end]?.value;
+    const template = text?.exact === true && (after === "," || after === ")") ? { template: [...text.parts] } : {};
+    const levels = [...top.levels, { ...(whole ? { title: name } : template), ...each }];
     found.push({ kind: isSuite ? "suite" : "test", name, line: tok.line, active, ownMarkers, markers, titles, ...parameterized, ...each, levels, ...floating });
     callees.push(base);
     pending.set(call, {
@@ -1811,20 +1844,25 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
       const c = src[i]!;
       if (c === "\\") {
         tok.value += src[i + 1] ?? "";
+        tok.template!.exact = false;
         if (src[i + 1] === "\n") newline(i + 1);
         i += 2;
       } else if (c === "`") {
+        tok.template!.end = tokens.length;
         i++;
         return undefined;
       } else if (c === "$" && src[i + 1] === "{") {
         tok.value += "${…}";
+        tok.template!.parts.push("");
         open.push({ value: "${", line, column: column(i), template });
         substitutionAt = tokens.length;
         i += 2;
         return undefined;
       } else {
         if (c === "\n") newline(i);
+        if (c === "\r") tok.template!.exact = false;
         tok.value += c;
+        tok.template!.parts[tok.template!.parts.length - 1] += c;
         i++;
       }
     }
@@ -2043,7 +2081,7 @@ function tokenize(src: string, jsx = false): { tokens: Token[]; fault?: LexicalF
       i++;
       tokens.push(tok);
     } else if (c === "`") {
-      const tok: Token = { type: "str", value: "", line };
+      const tok: Token = { type: "str", value: "", line, template: { parts: [""], exact: true } };
       const template = { tok, line, column: column(i) };
       tokens.push(tok);
       i++;

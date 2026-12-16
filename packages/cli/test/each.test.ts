@@ -38,7 +38,8 @@ describe("scanner: .each / .for", () => {
     ]);
     expect(by("deep for %#").levels.at(-1)).toEqual({ title: "deep for %#", each: true });
     expect(by("under dynamic").levels).toEqual([{ title: "outer [INV-07]" }, {}, { title: "under dynamic" }]);
-    expect(by("[INV-06] template ${…}").levels).toEqual([{}]);
+    // Issue #182: a whole template literal keeps its literal text (never as a `title`, which only a literal has).
+    expect(by("[INV-06] template ${…}").levels).toEqual([{ template: ["[INV-06] template ", ""] }]);
   });
 });
 
