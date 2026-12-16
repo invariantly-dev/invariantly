@@ -45,6 +45,9 @@ const suite = (header: string, inner: string, semi = "") => `${header}describe('
 
 const attributed = (source: string) => {
   expect(scanTests(source).blocked).toBeUndefined();
+  // In a .tsx file a `<` after a name is no JSX element either.
+  expect(scanTests(source, { jsx: true })).not.toHaveProperty("blocked");
+  expect(scanTests(source, { jsx: true }).fault).toBeUndefined();
   for (const format of FORMATS) expect(attribute(source, PAYS, format).states).toEqual(PAID);
 };
 const blocked = (source: string, reason?: string) => {
@@ -141,6 +144,8 @@ describe("rule A: what keeps blocking next to type arguments", () => {
     ["a semicolon outside an object type", "const c = vi.x<a; b>(c)"],
     ["a template literal inside", "const c = vi.x<`a${b}`>(c)"],
     ["a closing parenthesis inside", "const c = f(vi.x<a)>(c)"],
+    ["a parenthesis closing a <", "const c = [f(vi.x<a), g<b>(c)]"],
+    ["a > closing a parenthesis", "const c = f(vi.x<(a>b>(c)))"],
     ["an unclosed list", "const c = vi.x<a"],
     ["an instantiation expression", "const f = vi.fn<number>"],
     ["an instantiation expression before a member", "const f = vi.fn<number>.name"],
