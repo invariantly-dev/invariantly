@@ -2,40 +2,48 @@
 
 Extends: .ai/specs/2026-12-15-local-runner.md
 
-**Status: skeleton, waiting for the owner's answers to Q1–Q12.** Nothing below *Open Questions* is final until they are answered; the design sections are a sketch of the recommended answers so the questions can be judged, not a design to implement. No code changes with this spec.
+**Status: Q1–Q12 answered by the owner on 2026-12-16, all as recommended (D39). A fresh-context review then raised three points the answers do not settle (Q13–Q15, below); the design is final once they are answered.** No code changes with this spec.
 
-**Contract change when implemented.** The implementation changes `packages/cli/src/local-runner.ts` and `packages/cli/src/local-tools.ts` (contract paths), and re-words INV-14 and INV-32 (and, depending on the answers, INV-16 and INV-18), in `invariants.yaml` (contract path). Every implementation PR is labelled `contract-change` and needs a human review (AGENTS.md, *Always* 1 and *Ask First*). This spec PR itself changes only this file.
+**Contract change when implemented.** The implementation changes `packages/cli/src/local-runner.ts` and `packages/cli/src/local-tools.ts` (contract paths) and `invariants.yaml`'s INV-14, INV-16, INV-18 and INV-32, and adds one rule (`invariants.yaml` is a contract path). It also adds a flag to `analyze` and optional fields to `analyze --json` (`BACKWARD_COMPATIBILITY.md` §3 and §4). Every implementation PR is labelled `contract-change` and needs a human review (AGENTS.md, *Always* 1 and *Ask First*). This spec PR changes only this file and the D39 row of `.ai/specs/product-brief.md`.
 
 ## 📝 TLDR
 
-Today `analyze --runner local` explores the repository in **one conversation** with one read budget derived from `--context` (about 50 KiB at 32768, about 110 KiB at 65536). Measured on one setup, the model then reads little and picks what it reads by itself: 5.9% coverage with the budget used up on two source files (#171) and 11.8% at a larger context where the model stopped by itself after about 30 KiB (#173).
+Today `analyze --runner local` explores the repository in **one conversation** with one read budget derived from `--context` (about 50 KiB at 32768, about 110 KiB at 65536). On one measured setup the model then reads little, and it picks what to read by itself. Coverage was 5.9% when the budget was used up on two source files (#171). It was 11.8% at a larger context, where the model stopped by itself after about 30 KiB (#173).
 
-Proposed (future behaviour, opt-in): one `analyze --runner local` invocation runs **several passes one after another, never in parallel**. Each pass is a fresh conversation with its own read budget and a **scope chosen by invariantly** without a model (first the documentation, then parts of the source tree). The candidates of all passes are merged with the existing candidate handling. Without the new flag the runner behaves exactly as today, byte for byte.
+Proposed (future behaviour, opt-in, experimental): `analyze --runner local --passes <n>` runs **up to `n` passes one after another, never in parallel**. Each pass is a fresh conversation with its own read budget. Each covers a **scope that invariantly derives from the work tree without a model**: first the documentation, then disjoint parts of the source tree. The tools refuse paths outside the pass's scope. The candidates of all passes are merged in pass order and exact duplicates are removed. Without `--passes`, nothing changes, byte for byte.
 
-## 📝 Open Questions (hard gate: answers needed before the design is final)
-
-Each question has a recommendation; the owner decides. Answers are recorded in the *Owner answer* column and, as for D36 and D38, as a decision row in `.ai/specs/product-brief.md`.
+## 📝 Open Questions (answered 2026-12-16; the design below applies the answers)
 
 | # | Question | Options | Recommendation | Why | Owner answer |
 |---|---|---|---|---|---|
-| Q1 | **Who chooses the scopes?** | (a) invariantly derives them from the work tree, without a model, deterministically; (b) the user names them (`--scope <path>`, repeatable); (c) both: derived by default, user scopes replace them when given. | **(a)** in the first version; (c) later only if a measurement shows the derived plan is the limit. | A derived plan is reproducible (same tree, same flags → same plan) and is what a pre-registered measurement needs. User scopes add a flag, path validation of user input against the tree and a second way to get different results from the same repository. | |
-| Q2 | **How is the plan derived, and what is skipped?** | (a) pass 1 = documentation files; then the rest of the tree grouped by top-level directory in byte order of the path, a directory larger than a pass's target split into its subdirectories (recursively), small neighbours packed into one pass, every readable file in exactly one pass; a fixed skip list; (b) as (a) without splitting or packing (one pass per top-level directory); (c) no directory structure: sorted file list cut into equal-size buckets. | **(a)**. | (b) gives one huge pass for `src/` and many tiny ones; (c) cuts across modules, so a pass sees half a feature. (a) follows the tree, bounds every pass and covers every readable file once. Skip list (stated in the notice with counts per category, never file names): what the tools already skip (`.git`, symbolic links, binary files, `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages`), plus lockfiles by fixed name (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `Cargo.lock`, `poetry.lock`, `Gemfile.lock`, `composer.lock`, `go.sum`, …), minified and map files (`*.min.js`, `*.min.css`, `*.map`) and files over a fixed size (256 KiB). `.gitignore` is still not read (documented limit of the local runner). "Documentation" = `*.md`, `*.mdx`, `*.rst`, `*.adoc`, `*.txt` at any depth, plus `README*`, `CONTRIBUTING*`, `SECURITY*` without extension; `CHANGELOG*` is skipped (history, not promises). Tests stay with their directory. | |
-| Q3 | **How is a scope given to the model and enforced?** | (a) only a hint: an extra user message names the scope, tools still read the whole tree; (b) the hint, and the tools refuse paths outside the pass's scope; (c) as (b), and `list_files` / `search` without a path start at the scope, not the root. | **(c)**. A read outside the scope gets an error result (`outside this pass's scope`), reads nothing, and is **not** counted towards the 10 refused calls (it is not a confinement breach; the turn cap bounds it); the count is reported per pass. | A hint alone lets the model spend the pass's budget where the previous one already read, which is the failure measured in #171. (c) keeps the scope cheap to follow. The hint is a new, versioned text (`local-pass-v1`), sent as a second user message after the command's prompt, so `candidates-v3` stays byte for byte (local-runner spec, Q6). INV-31 is unchanged: the scope narrows the tree, it never widens it. | |
-| Q4 | **Flag surface and default.** | (a) opt-in `--passes <n>` (2–12), with `--runner local` only, on `analyze` only; without it nothing changes; (b) `--passes` on `analyze`, `propose`, `link` and `init` at once; (c) passes on by default for `--runner local`. | **(a)**. `propose` follows in a later PR after a measurement, as `analyze` went first in the local-runner spec (its Q7). | `analyze` writes nothing (INV-17), so the new code is measured before any command writes from it. A default would change every existing local run and its `promptVersion`; the single-pass path must stay byte for byte (requests, notice, output). `n` is the **number of passes**, not a pass size: invariantly packs the whole readable tree into at most `n` passes (1 documentation pass + up to `n − 1` source passes), so no part of the tree is silently dropped; when the tree is smaller, fewer passes run and the notice says so. | |
-| Q5 | **Time bound.** | (a) `--timeout` keeps its meaning, **per pass** (as today, per job); the notice states the worst case `n × --timeout`; (b) `--timeout` becomes the bound for the whole run, split evenly between passes; (c) a second flag `--total-timeout`. | **(a)**. | The local-runner spec already defines the timeout per job, and a pass is a job; (b) changes the meaning of an existing flag between modes and makes late passes depend on early ones; (c) is one more flag. The notice makes the worst case visible before anything is sent (see *Notice*, below). `--timeout` stays 1–480; with `n = 12` the worst case is long, and the notice says it. | |
-| Q6 | **Merging and duplicates.** | (a) candidates concatenated in pass order; an exact duplicate (same statement after `propose`'s `normaliseStatement`) is dropped with a `statement-repeated` warning naming both candidates; anything else, near-duplicates included, is kept and visible; (b) no duplicate removal in `analyze` (as today), left to `propose`; (c) a final model pass that merges similar candidates. | **(a)**, in passes mode only. | (a) reuses the one rule the project already has for "the same statement" (`propose.ts`, `filterCandidates`), so scorers see each statement once. A near-duplicate is never dropped silently and never dropped by a model: (c) would let a model remove a found rule unseen, and would be one more request outside the measured prompts. `statement-repeated` is already a known code in the open `warnings[]` set. | |
-| Q7 | **A pass fails or returns nothing.** | (a) **continue**: a pass that ends in a model-side outcome (`invalid-output`, `empty`, `denied-tool`, `context-exhausted`, `timeout` of that pass) is recorded (stderr line and a `pass-failed` warning), the next pass runs; a server or environment failure (`unreachable`, `redirect`, `refused-auth`, `server-error`, `invalid-response`, `ci`, `bad-options`) **stops the run**, exit `2`, nothing used; at the end exit `0` if at least one candidate is kept, else `1`; (b) first failure stops the run, nothing used (today's `runLocalAgents` rule); (c) as (a), but exit `1` whenever any pass failed, with the candidates still printed. | **(a)**. No pass is ever repeated, whatever its outcome. | With (b) one bad pass out of eight throws away seven good ones, the outcome measured as "0%" three times already. (c) prints a result and exits non-zero, which INV-18 forbids (on failure stdout is empty). A server failure stops the run because the next pass would hit the same server. A run where some passes failed exits `0` with warnings; scripts see the failed passes in `warnings[]` and, if Q9 is answered (b), in `passes[]`. This changes what exit `0` means for this mode: INV-16 and INV-18 are re-worded (*Contract impact*). | |
-| Q8 | **INV-14 and INV-32: re-word or add a rule?** | (a) re-word INV-14 and INV-32 minimally (text in *Contract impact*) and add **one new rule** (next free id) for the plan and scope: deterministic plan, every readable file in at most one pass, passes strictly one after another, scope enforced by the tools, never repeated; (b) put everything into INV-14 and INV-32; (c) only a new rule, no re-wording. | **(a)**. | INV-14 says the local runner "runs one job at a time, never repeats exploration": passes keep both, but the reader must see that one run may now hold several jobs, each run once. INV-32 talks of "a job" and "the final answer": it must say it holds per pass, and that the D38 correction is per pass (at most one per pass). (b) makes two already long statements longer; (c) leaves them reading as if one run were one job. | |
-| Q9 | **`promptVersion` and `--json`.** | (a) no new JSON field: `promptVersion` gains `+local-pass-v1+<12 hex>+plan-<12 hex>` and stderr lists the passes; (b) as (a), plus an optional top-level `passes[]` (`index`, `scope` as directory prefixes, `status` — `ok` or a failure kind —, `candidates` kept from that pass, `bytesRead`), present only with `--passes`; candidates keep their shape and are in pass order, so `passes[]` counts attribute them; (c) as (b), plus a `pass` field on each candidate. | **(b)**. | (a) loses per-pass facts a measurement and a script need. (c) changes the shape of `candidates[]`, which `propose --json` shares (INV-20). (b) is additive at the top level, but `BACKWARD_COMPATIBILITY.md` §3 and INV-18 say `analyze --json` prints **exactly** its keys, so it needs the owner's explicit approval, recorded there, like D37's additive fields. `plan-<12 hex>` is a hash of the plan (scopes in order, skip list version, `n`), so two runs with the same `promptVersion` saw the same split. Without `--passes`, `promptVersion` and the document are unchanged. | |
-| Q10 | **How is A02 run for this mode?** | (a) a new, separately pre-registered measurement on the same blind copy, same scoring and pass bar (D18), `n` and `--context` fixed in advance, never pooled with single-pass results; pre-checks: (1) a full `--passes` run on a three-file repository with that build and setup, (2) the plan of the blind copy inspected before registration (number of passes, bytes per pass, skip counts) without sending anything, (3) the synthetic-request timing at that context, (4) worst-case wall time `n × --timeout` accepted; (b) as (a) and also a sweep over several `n`, each its own registration. | **(a)**, one `n` per registration; a sweep only after a first result. | Each measurement so far changed one thing; keeping that rule keeps results readable. Pre-check (2) needs a way to see the plan without contacting a server: see Q11. | |
-| Q11 | **Seeing the plan without sending anything.** | (a) no new flag: the plan is printed in the notice, before the first request; for the pre-check the user points `--endpoint` at a loopback port where nothing listens (the notice prints, the run exits `2` `unreachable`, nothing is sent); (b) a flag `--plan-only` that prints the plan and exits `0`, never connecting. | **(b)**. | (a) is zero new surface but makes a documented step out of a failure path. (b) is one small flag, testable, never connects, and lets a user see what would be sent before a long run, which matches the local runner's aim (content goes only where and as the user expects). Exit `0` for a printed plan. In the first version `--plan-only` rejects `--json` (exit `2`), so the `--json` contract is untouched. It reads `CI` like every agent command and stays refused in CI. | |
-| Q12 | **The `claude` runner.** | (a) out of scope: listed under *Later*, its own spec and measurement; (b) the same mechanism for `--runner claude` in this spec. | **(a)**. | Independently deployable (the split check of the spec-writing process): the `claude` runner already reaches 56–79% in one conversation, its agent reads with its own tools (scope enforcement would need different means), and it would change the measured `claude` path, which INV-14's "at most two agents" also governs. | |
+| Q1 | **Who chooses the scopes?** | (a) invariantly derives them from the work tree, without a model, deterministically; (b) the user names them (`--scope <path>`, repeatable); (c) both: derived by default, user scopes replace them when given. | **(a)** in the first version; (c) later only if a measurement shows the derived plan is the limit. | A derived plan is reproducible (same tree, same flags → same plan) and is what a pre-registered measurement needs. User scopes add a flag, path validation of user input against the tree and a second way to get different results from the same repository. | 2026-12-16: **(a)**, as recommended. |
+| Q2 | **How is the plan derived, and what is skipped?** | (a) pass 1 = documentation files; then the rest of the tree grouped by directory in byte order of the path, a directory larger than a pass's target split into its children (recursively), neighbours packed into one pass, every planned file in exactly one pass; a fixed skip list; (b) as (a) without splitting or packing (one pass per top-level directory); (c) no directory structure: sorted file list cut into equal-size buckets. | **(a)**. | (b) gives one huge pass for `src/` and many tiny ones; (c) cuts across modules, so a pass sees half a feature. (a) follows the tree, bounds every pass and covers every planned file once. Skipped files are counted per category in the notice, never named. | 2026-12-16: **(a)**, as recommended. |
+| Q3 | **How is a scope given to the model and enforced?** | (a) only a hint: an extra user message names the scope, tools still read the whole tree; (b) the hint, and the tools refuse paths outside the pass's scope; (c) as (b), and `list_files` / `search` without a path work on the scope, not the root. | **(c)**. An out-of-scope read gets an error result, reads nothing, and is **not** counted towards the 10 refused calls. | A hint alone lets the model spend the pass's budget where an earlier pass already read, which is the failure measured in #171. The hint is a new, versioned text (`local-pass-v1`), sent as a second user message, so `candidates-v3` stays byte for byte. INV-31 is unchanged: the scope narrows the tree, it never widens it. | 2026-12-16: **(c)**, as recommended. |
+| Q4 | **Flag surface and default.** | (a) opt-in `--passes <n>` (2–12), with `--runner local` only, on `analyze` only; (b) `--passes` on `analyze`, `propose`, `link` and `init` at once; (c) passes on by default for `--runner local`. | **(a)**. `propose` follows in a later PR after a measurement. | `analyze` writes nothing (INV-17), so the new code is measured before any command writes from it. A default would change every existing local run. `n` is the **most passes**, not a pass size: the whole planned tree is packed into at most `n` passes. | 2026-12-16: **(a)**, as recommended. |
+| Q5 | **Time bound.** | (a) `--timeout` keeps its meaning, **per pass**; the notice states the worst case `n × --timeout`; (b) `--timeout` for the whole run, split evenly; (c) a second flag `--total-timeout`. | **(a)**. | The local-runner spec defines the timeout per job, and a pass is a job; (b) changes an existing flag's meaning between modes; (c) is one more flag. | 2026-12-16: **(a)**, as recommended. |
+| Q6 | **Merging and duplicates.** | (a) candidates concatenated in pass order; an exact duplicate (same statement after `propose`'s `normaliseStatement`) dropped with a `statement-repeated` warning; near-duplicates kept and visible; (b) no duplicate removal in `analyze`; (c) a final model pass that merges similar candidates. | **(a)**, in passes mode only. | Reuses the one "same statement" rule the project has (`propose.ts`). A near-duplicate is never dropped silently and never by a model. | 2026-12-16: **(a)**, as recommended. |
+| Q7 | **A pass fails or returns nothing.** | (a) continue on a model-side pass outcome, report it; stop on a server or environment failure (exit `2`, nothing used); at the end exit `0` with at least one kept candidate, else `1`; (b) first failure stops the run; (c) as (a), but exit `1` whenever any pass failed, with candidates printed. | **(a)**. No pass is ever repeated. | (b) throws away good passes for one bad one; (c) prints a result with a failure exit, which INV-18 forbids. | 2026-12-16: **(a)**, as recommended. |
+| Q8 | **INV-14 and INV-32: re-word or add a rule?** | (a) re-word INV-14 and INV-32 minimally and add one new rule for the plan and scope; (b) everything into INV-14 and INV-32; (c) only a new rule. | **(a)**. | Each existing rule must still read true for a run that holds several jobs; the new behaviour gets its own testable promise. | 2026-12-16: **(a)**, as recommended. |
+| Q9 | **`promptVersion` and `--json`.** | (a) no new JSON field: `promptVersion` only; (b) as (a), plus an optional top-level `passes[]`, present only with `--passes`; (c) as (b), plus a `pass` field on each candidate. | **(b)**. | (a) loses per-pass facts; (c) changes `candidates[]`, which `propose --json` shares (INV-20). (b) is additive at the top level, but `analyze --json` is documented as printing *exactly* its keys (§3, INV-18), so the owner's approval is recorded (D39). | 2026-12-16: **(b)**, as recommended; the additive field is approved for §3. |
+| Q10 | **How is A02 run for this mode?** | (a) a new, separately pre-registered measurement per `n`, same blind copy, scoring and pass bar, never pooled with single-pass results, with the pre-checks listed under *Measurement*; (b) as (a) and a sweep over several `n` from the start. | **(a)**; a sweep only after a first result. | One change per measurement keeps results readable. | 2026-12-16: **(a)**, as recommended. |
+| Q11 | **Seeing the plan without sending anything.** | (a) no new flag: notice plus a closed loopback port; (b) `--plan-only` prints the plan and exits `0`, never connecting. | **(b)**. | Small, testable, never connects; lets a user see what would be sent before a long run. | 2026-12-16: **(b)**, as recommended. |
+| Q12 | **The `claude` runner.** | (a) out of scope: *Later*, its own spec and measurement; (b) in this spec. | **(a)**. | Independently deployable; the `claude` runner reads with its own tools, so scope enforcement would need other means, and its measured path would change. | 2026-12-16: **(a)**, as recommended. |
 
-No other split: plan derivation, scoped passes and merging do not work without each other.
+### Raised by the review after the answers (open)
+
+| # | Question | Options | Recommendation | Why | Owner answer |
+|---|---|---|---|---|---|
+| Q13 | **Which pass outcomes stop the run?** Q7 (a) listed `timeout` and `context-exhausted` as model-side (continue). But a hung server shows up as `timeout`, not `unreachable`. A `context-exhausted` from the estimate, or from the server's refusal or report, depends on `--context` and the server, so it would repeat in every pass. | (a) as answered: both continue; (b) both stop the run (exit `2`); continue only on `invalid-output`, `denied-tool` and a pass with no candidate; (c) `context-exhausted` stops the run; a `timeout` continues only when that pass had received at least one reply, and stops the run when no reply came. | **(c)**. | With (a) a hung server costs `n × --timeout`, up to 12 h. With (b) one slow final answer ends a run whose other passes would have worked. With (c) a hung server costs at most two timeouts: the pass in which it hung, and the next pass's first request. A model that is merely slow in one pass costs only that pass. | |
+| Q14 | **Exit code when no candidate is kept** and passes ended in different ways. | (a) always `1`; (b) `2` when any pass ended in a kind that is `2` in single-pass mode (in practice `timeout` after a reply, given Q13 (c)), else `1`; (c) the last pass's own code. | **(b)**. | INV-16 maps a timeout to `2` (usage or environment), and a script should not read a run that only timed out as "the model's output was bad". (a) changes that meaning; (c) depends on pass order. | |
+| Q15 | **A large documentation pass.** Q2 put all documentation into pass 1, but the packing bound `T` covers only source files, so in a repository that is mostly documentation, pass 1 is most of the tree. | (a) as answered: one documentation pass, whatever its size; (b) documentation is packed the same way, into as many passes as its share of the total bytes gives (at least 1, counted towards `n`), and always before the source passes. | **(b)**. | It keeps the intent of Q2 (documentation first, never mixed with code) and the bound on every pass. In a typical repository, (b) and (a) give the same plan. | |
+
+The *Proposed Solution* below is written for the recommended answers to Q13–Q15 and is adjusted if the owner answers otherwise.
+
+No other split: plan derivation, scoped passes and merging do not work without each other. `--plan-only` and duplicate removal could each ship later on their own. They are bundled by the owner's choice (Q6, Q11), because the measurement's pre-checks and scoring rely on both.
 
 ## 📝 Problem Statement
 
-Recorded measurements of `analyze --runner local --final-answer plain` with `local-system-v3`, one setup (a 24 GB Apple Silicon machine, one local OpenAI-compatible server, one reasoning model of about 20B parameters), on the blind copy of Pilot A (1,468 files, about 11.6 MB):
+These are the recorded measurements of `analyze --runner local --final-answer plain` with `local-system-v3`. They come from one setup: a 24 GB Apple Silicon machine, one local OpenAI-compatible server, and one reasoning model of about 20B parameters. The input was the blind copy of Pilot A (1,468 files, about 11.6 MB).
 
 | Measurement | `--context` | Read budget | Read | Proposals | Coverage | Noise | Notes |
 |---|---|---|---|---|---|---|---|
@@ -45,52 +53,396 @@ Recorded measurements of `analyze --runner local --final-answer plain` with `loc
 What these show, on this one setup only:
 
 - The technical path now works: exploration, final request, validation and output end with a valid answer (measurement 4: exit `0`, no warnings).
-- **Coverage is limited by what and how much the model reads in one conversation.** At 32768 it spent the whole budget on two source files; at 65536 it had twice the budget and used less than a third of it. A larger context alone did not make it read more or more widely.
-- Neither the answer format (valid in both) nor only the context size is the limit. The local-runner spec already lists "splitting the work by directory into several jobs" under *Later*, "only with its own A02 measurement" (*Later*, *Read budget, derived*). This spec is that follow-up.
+- **Coverage is limited by what the model reads in one conversation, and by how much.** At 32768 it spent the whole budget on two source files. At 65536 it had about twice the budget and used less than a third of it. A larger context alone did not make it read more, or more widely.
+- The limit is not the answer format, which was valid both times. It is not only the context size either. The local-runner spec already lists "splitting the work by directory into several jobs" under *Later*, "only with its own A02 measurement". This spec is that follow-up.
 
-Nothing here says a local model can or cannot pass; no model has passed. The `claude` runner reached 56% and 79% on the same copy in one conversation each.
+Nothing here says whether a local model can pass; no model has passed yet. The `claude` runner reached 56% and 79% on the same copy, in one conversation each, with an earlier prompt version; those numbers are for reference, not like-for-like.
 
-## 📝 Proposed direction (sketch of the recommended answers; not final)
+## 📝 Research
+
+- **Map-reduce over a repository** is the common pattern for long-input summarisation with small windows: split the input deterministically, run the same instruction per chunk, merge. Tools that let a model choose its own reading (agentic exploration) cover more in large windows and less in small ones; that is what measurements 4 and 5 show. This spec keeps the agentic exploration *inside* each chunk and makes only the chunking deterministic.
+- **What it skips that others carry:** no embedding index, no ranking of files by relevance, no model-written plan, and no model-based merge or summary step. Each of those would add a request or a model judgement that is not in the measured prompts. Each would also make a run harder to reproduce.
+- **What others get right that is kept:** tree-ordered chunks (a chunk sees one module whole where it fits), a fixed skip list for lockfiles and generated files, and an upfront statement of how much will be sent.
+
+## 📝 Proposed Solution
 
 ### One run, several passes
 
-- `analyze --runner local --passes <n> …` (Q4). invariantly derives a **plan** from the work tree before any connection (Q1, Q2): an ordered list of at most `n` scopes, each a set of path prefixes (directories or single files) under the root. Pass 1 holds the documentation; later passes hold the rest, in byte order of the path.
-- The passes run **strictly one after another** in plan order through the existing `runLocalAgents` loop, which already runs a list of jobs one at a time. Each pass is a fresh conversation: system message `local-system-v3` unchanged, the command's prompt byte for byte, then one more user message from `local-pass-v1` naming the pass's scope (number of the pass, the prefixes, that tools outside them return an error). Each pass has its own read budget `B`, its own turn cap (24), its own refused-call count and its own D38 correction (at most one), all computed as today with the pass message counted in `F`.
-- The tools of a pass refuse paths outside its scope (Q3); everything INV-31 promises stays as it is.
-- After the last pass, the candidates of all successful passes go through the existing handling (`checkSources` in `analyze.ts`), then exact-duplicate removal by `normaliseStatement` (Q6), then output.
+1. **Options** (before anything else, as today): `CI` first (INV-12), then the local options, then `--passes` (an integer 2–12; with `--runner local` only; on `analyze` only) and `--plan-only` (needs `--passes`). Any failure: exit `2`, nothing contacted.
+2. **Plan** (no model, no connection; see *The plan*): an ordered list of at most `n` passes, each a set of files under the root. A tree with nothing to plan exits `2` (`bad-options`, "nothing to analyse with --passes").
+3. **`--plan-only`**: print the plan to stdout (see *The plan, printed*) and exit `0`. No connection is opened and no endpoint is needed. `--endpoint` and `--model` are optional with `--plan-only`, and are validated when given. `--json` is refused with `--plan-only` (exit `2`).
+4. **Notice** (stderr, before the first request; see *The notice*).
+5. **Passes, strictly one after another, in plan order**, through the existing `runLocalAgents` job loop. Each pass is one job, and each job is a fresh conversation:
+   - system message: `local-system-v3`, unchanged;
+   - first user message: the command's prompt (`candidates-v3`), byte for byte;
+   - second user message: `local-pass-v1`, filled in for this pass (see *The pass message*);
+   - its own read budget `B_k`, computed as today with the pass message counted in `F`; its own 24-turn cap, refused-call count, timeout (`--timeout`) and at most one D38 correction;
+   - tools confined to the pass's scope (see *Scope enforcement*), in addition to everything INV-31 already promises.
+6. **After each pass**: a progress line (see *Progress and failures*). A model-side failure is recorded and the run goes on. A server or environment failure stops the run.
+7. **Merge**, after the last pass: the candidates of the successful passes, in pass order, then the order within each pass. They go through the existing `checkSources` (unchanged), then exact-duplicate removal (see *Merging*), then output.
+8. **Exit**: `0` when at least one candidate is kept, `1` otherwise, `2` when the run was stopped by a server or environment failure. stdout is empty on every non-zero exit (INV-18).
 
-### Bounds
+### The plan (`plan-v1`)
 
-- Passes: `n` from 2 to 12; plan has at most `n` passes, fewer for a small tree.
-- Time: `--timeout` per pass (Q5); worst case `n × --timeout`.
-- Content sent: each pass sends at most its `F + B` plus the final request; at most `n × B` of repository text in the whole run.
-- Never in parallel, never a pass repeated, no retry of an HTTP request, never a fallback to `claude`.
+Deterministic: the same tree, the same file contents' sizes and kinds, the same `n` and the same `plan-v1` give the same plan, on any platform the runner supports.
 
-### Notice (printed before the first request; single-pass notice unchanged byte for byte)
+**Walk.** Starting at the root, through the same file-system seam and confinement as the tools (`lstat` from the root down, no symbolic link, no `.git` segment in any letter case, regular files only). The directories the tools already skip (`SKIPPED_DIRS` in `local-tools.ts`: `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages`) and every `.git` are not entered. Other dot-directories (such as `.github`) are entered, as the tools enter them. Paths are relative to the root, joined with `/`. They are sorted by their UTF-8 bytes, so the order does not depend on the platform's locale or on its directory order. The walk stops with `bad-options` (exit `2`, "the tree has more than 20,000 files; --passes is not available for it") after 20,000 files.
 
-Adds, only with `--passes`: the number of passes and the scope of each (directory prefixes of the user's own tree, with control and bidirectional characters removed, as for other paths), the read budget per pass and the most repository text the run can send (`n × B`), the worst-case time (`n × --timeout`), and the skip counts per category (lockfiles, minified or map files, files over 256 KiB, binary files, skipped directories), never file names of skipped files.
+**Skipped** (in no pass, so unreadable in passes mode). Each category is counted, and no name is printed:
 
-### Failure handling (Q7)
+| Category | Rule |
+|---|---|
+| skipped directories | `.git` (any case), `node_modules`, `dist`, `build`, `coverage`, `venv`, `site-packages` (the existing list) |
+| symbolic links | any, at any depth |
+| binary | first 8 KiB contain a NUL byte or are not valid UTF-8 (the tools' rule) |
+| lockfiles | base name exactly one of `pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lockb`, `Cargo.lock`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `Gemfile.lock`, `composer.lock`, `go.sum`, `flake.lock`, `packages.lock.json`, `pubspec.lock`, `mix.lock` |
+| generated | base name ends with `.min.js`, `.min.css` or `.map` |
+| large | size over 256 KiB (`lstat` size) |
+| history | base name starting with `CHANGELOG` or `HISTORY` (any case) |
 
-Per pass, after it ends: one stderr progress line (`pass 3 of 6: invalid-output (not valid JSON); continuing`) in invariantly's own words, never model or server text. Server and environment failures stop the run with exit `2` and nothing used. At the end: exit `0` with at least one kept candidate, `1` otherwise. stdout stays empty on any non-zero exit (INV-18).
+`.gitignore` is not read, as in the local runner today; this is a documented limit.
 
-## 📝 Contract impact (proposed wording, for the owner's review with Q8)
+**Documentation passes.** A file is documentation when its extension (lower case) is one of `.md`, `.mdx`, `.rst` or `.adoc`, or when its base name, in any case and with or without an extension, starts with `README`, `CONTRIBUTING`, `SECURITY` or `LICENSE`. A plain `.txt` is not documentation by extension (it would pull in `requirements.txt` and test fixtures). With `D` documentation bytes and `S` source bytes, the documentation gets `k_d = max(1, round(n × D ÷ (D + S)))` passes, but never all `n` when source files exist. The source gets `k = n − k_d` (Q15 (b)). Both are packed by the rule below, and the documentation passes come first. When there is no documentation, `k_d = 0` and `k = n`.
 
-- **INV-14**, local part, from "the `local` runner runs one job at a time, never repeats exploration or retries failed HTTP requests, and asks for the final answer once more only after a format refusal under INV-32" to: "the `local` runner runs one job at a time — with `--passes`, the passes of one run strictly one after another, each a new conversation started at most once —, never repeats exploration or a pass, never retries failed HTTP requests, and asks for a job's final answer once more only after a format refusal under INV-32."
-- **INV-32**: "The local runner stops a job …" gains, at the start: "For each job (with `--passes`, each pass), …"; the rest is unchanged and holds per pass, including at most one D38 correction per pass.
-- **INV-16 and INV-18** (if Q7 (a)): exit `0` also when, with `--passes`, at least one pass produced a kept candidate and other passes ended with a model-side failure, reported in `warnings[]`; stdout stays empty on any failure exit.
-- **New rule** (if Q8 (a), next unused id at implementation time): "With `--passes`, invariantly derives the plan from the work tree without a model, the same tree and flags give the same plan, every readable file is in at most one pass, the tools of a pass refuse paths outside its scope, and the passes run one after another, each at most once."
-- **`BACKWARD_COMPATIBILITY.md`** §3 (if Q9 (b)): `analyze --json` gains optional `passes[]`, present only with `--passes`; §4: `--passes` (and `--plan-only`, if Q11 (b)) with `--runner local` only; existing invocations unchanged.
-- **Docs**: `docs/agent-runner.md` and `docs/commands.md` describe the mode as experimental, with measured numbers once measured; no model, no server product named (INV-15).
+**Packing** (the same for documentation and source files: a file list of `S` bytes in total, the sum of `lstat` sizes, goes into at most `k` passes):
+
+1. **Units.** The files are sorted by the UTF-8 bytes of their full relative path. The files under one directory (`dir/` prefix) are then always a contiguous run. A directory whose files in this list total at most `T = ⌈S ÷ k⌉` bytes is one unit. Larger directories are split into their subdirectories and their own files, recursively, starting from the root. A single file is always one unit, and no file is larger than 256 KiB. **Units are ordered by their first file's position in the sorted list**, so the order is defined by full paths alone, never by name comparison of siblings.
+2. **Packing.** Units stay in byte order and are cut into at most `k` contiguous groups, minimising the largest group's size. This is the smallest capacity `C ≥` the largest unit for which a greedy left-to-right fill needs at most `k` groups, found by binary search over whole bytes. The greedy fill is monotone in `C`, so the search is exact and deterministic. Each group is one pass.
+3. A tree smaller than `k` units gives fewer passes; the notice and the plan say so.
+
+**Why not equal by count or by budget.** A pass's size and its read budget `B` are independent: a pass may hold more than `B`, and then the model still chooses within it. What the plan guarantees is that the passes are disjoint and together cover every planned file. Sizing passes to `B` would make the number of passes depend on `--context`, and so on hardware, rather than on the user's `n`.
+
+**Plan hash.** `plan-v1+<12 hex>` is the first 12 hex digits of SHA-256 over the canonical JSON `{"plan":"plan-v1","n":<n>,"passes":[[<path>,…],…]}`, with paths in pass order and then byte order. Two runs with the same hash planned the same files into the same passes. File contents are not hashed: the plan depends on sizes and kinds only, and the run reads contents later.
+
+### The plan, printed (`--plan-only`, and summarised in the notice)
+
+```text
+plan-v1+3f2a9c41b0de: 6 passes for 1,204 files (8.9 MB); --passes 6
+  pass 1 (documentation): 41 files, 312 KiB
+  pass 2: 213 files, 1.7 MB — src/a/, src/b/
+  pass 3: 198 files, 1.7 MB — src/c/
+  …
+  skipped: 3 lockfiles, 12 generated, 9 large (over 256 KiB), 37 binary, 2 history, 4 symbolic links; directories not entered: node_modules, dist
+  each pass can read 47–49 KiB at --context 32768 (the budget depends on the pass message)
+```
+
+The path prefixes shown for a pass are the smallest set of directories (or files) whose planned files are exactly that pass's files. At most 5 are shown, then `and N more`. They are paths of the user's own tree, printed after removing control and bidirectional characters, as other paths are. Skipped files are counted, never named. The format is for people and is not a contract; `--plan-only` prints no `--json`.
+
+### The pass message (`prompts/local-pass-v1.md`)
+
+A fixed text with three placeholders, filled in by invariantly: the pass number, the number of passes, and the scope list (the prefixes above, one per line, at most 2 KiB as sent; a longer list is cut at a whole line and ends with `… and N more`). In substance, it says:
+
+- this conversation is pass `<i>` of `<n>`; other passes cover other parts of the repository, so propose only what this scope shows, and do not propose a rule about files outside it;
+- the tools work only on these paths: (the list); a path outside them returns an error and costs a turn;
+- for the documentation pass: these are the project's documentation files; promises stated here are `documented`.
+
+The text is versioned like the other prompts, copied into `dist/prompts`, and part of `promptVersion` (`local-pass-v1+<12 hex>` over the file's bytes). Its exact wording is written in the implementation PR, and it is reviewed there with the code. It is never changed after a measurement without a new version.
+
+### Scope enforcement (`local-tools.ts`)
+
+The scope of a pass is its **exact set of files**. The prefixes are only for display. The scope check runs **first**, on the path as parsed from the arguments (`pathSegments`). It is a lookup in the pass's file set, before `walkSegments`, `lstat` or `readText`, so an out-of-scope path is never stat-ed or opened, a binary file included. In-scope paths then go through INV-31's checks unchanged, in the same order as today:
+
+| Tool | In passes mode |
+|---|---|
+| `read_file` | refused with `outside this pass's scope` unless the path is a file of the pass |
+| `search` | without `path`: scans only the pass's files; with `path`: refused unless the path is an ancestor directory of at least one pass file, and then scans only pass files under it |
+| `list_files` | without `path`: lists, from the root, only entries that are pass files or directories leading to one; with `path`: the same rule as `search` |
+
+A scope refusal is not a confinement breach: nothing was opened. It is **not** counted towards the 10 refused calls (`denied-tool`), because the turn cap already bounds it. It is counted per pass, and reported in that pass's progress line and in `passes[].outOfScope`. Out of passes mode, the tools are unchanged byte for byte.
+
+### Merging
+
+- Concatenate the candidates of the successful passes in pass order. Within a pass, keep the model's order.
+- Run `checkSources` as today (`source-outside`, `source-missing`, `source-unverified`).
+- **Exact duplicates.** Compare `normaliseStatement(statement)`. `analyze` imports the existing pure export from `merge.ts`, which is pinned by a test to `propose`'s copy. Neither file changes; `merge.ts` stays pure and still loads no runner (INV-24). Keep the first candidate with each key. Each later one is dropped with `statement-repeated: candidate <m>: same statement as candidate <k>; dropped`. Here `<m>` and `<k>` are 1-based positions in the merged list before duplicates are removed. This is the code `propose` already uses; it is new in `analyze`'s open set of warning codes, and only in passes mode.
+- **Near-duplicates are kept.** No similarity measure, no model, nothing else is dropped. A scorer or a later `propose` sees them.
+- Without `--passes`, `analyze` removes no duplicates, as today.
+
+### Progress and failures (Q7)
+
+Per pass, invariantly's own words and numbers only. There is never a path, model text or server text in a progress line:
+
+```text
+  pass 2 of 6: started (213 files in scope; read budget 49 KiB)
+  pass 2 of 6, turn 3: 2 tool calls (1 outside the scope); 12 of 49 KiB read; 4 min 10 s elapsed
+  pass 2 of 6: 5 candidates; 49 of 49 KiB read; 6 min 02 s
+  pass 3 of 6: invalid-output (not valid JSON); continuing with pass 4
+```
+
+The existing per-turn line gains the `pass i of n,` prefix in passes mode only. A pass ends in one of three ways:
+
+| Outcome of a pass | Kinds | Run |
+|---|---|---|
+| ok | candidates validated (possibly after the D38 correction) | continues |
+| **model-side failure** | `invalid-output`, `denied-tool`, `empty` (new per pass: a valid answer with no candidate; today `empty` is raised only once, for the whole run), and `timeout` when the pass had received at least one reply (Q13 (c)) | recorded (progress line, `pass-failed` warning, `passes[].status`), **continues** with the next pass |
+| **server or environment failure** | `unreachable`, `redirect`, `refused-auth`, `server-error`, `invalid-response`, `context-exhausted` (any cause), and `timeout` before the pass's first reply (and `ci`, `bad-options`, `unsupported-platform`, which happen before the first pass) | **stops** the run; exit `2`; nothing is used, stdout empty; the message names the pass |
+
+`pass-failed: pass <i> of <n>: <kind> (<detail>)` is one string in `warnings[]` (an open set), with the same wording as the failure's own message detail. It holds no model or server text. A pass is **never repeated**, whatever its outcome; the next pass is a different scope, not a retry. At the end, exit `0` needs at least one kept candidate, after `checkSources` and duplicate removal. Otherwise the run fails, with the warnings printed first and then one message of its own: `✖ analyze: no pass produced a usable candidate (<m> of <n> passes failed); nothing was used`. Its exit is `2` when any pass ended in `timeout`, and `1` otherwise (Q14 (b)). Single-pass mode keeps every exit as today.
+
+### The notice (passes mode only; the single-pass notice is unchanged byte for byte)
+
+```text
+ℹ analyze: sending content of <root> to the model server you named: http://127.0.0.1:8080/v1, model <name>
+  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.
+  API key: none (INVARIANTLY_LOCAL_API_KEY not set)
+  Context: 32768 tokens (--context); about 49 KiB of the repository can be read in each pass.
+  Passes: 6, one after another (plan-v1+3f2a9c41b0de); at most 294 KiB of repository text in this run.
+  Skipped: 3 lockfiles, 12 generated, 9 large, 37 binary, 2 history, 4 symbolic links (see --plan-only).
+  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).
+  One pass at a time, no retries, each pass stopped after 60 min (at most 6 h in total). Nothing is written.
+```
+
+"At most … of repository text" is the sum of the passes' `B_k`. The per-pass scopes are not repeated in the notice; `--plan-only` prints them. With `--final-answer plain` the existing `Final answer:` line follows the `Context:` line, as today.
+
+### `promptVersion` and `--json`
+
+- `promptVersion` with `--passes`: `candidates-v3+<12 hex>+local-system-v3+<12 hex>+local-pass-v1+<12 hex>+plan-v1+<12 hex>`. Without `--passes` it is unchanged.
+- `analyze --json` with `--passes` adds one top-level field after `warnings`. It is absent without `--passes`, so that document stays byte for byte:
+
+```json
+"passes": [
+  { "index": 1, "kind": "documentation", "scope": ["docs/", "README.md"], "files": 41,
+    "status": "ok", "candidates": 4, "bytesRead": 50176, "turns": 9, "outOfScope": 0, "correction": false }
+]
+```
+
+`kind` is `documentation` or `source` (an open set). `scope` is the displayed prefixes, at most 5, and is not a complete file list. `status` is `ok` or the failure kind of that pass (an open set, the kinds above). `candidates` is how many of the final `candidates[]` came from that pass. Because candidates are in pass order, consecutive slices of `candidates[]` belong to consecutive passes. `bytesRead` is the job's `E`, as in the progress line. `correction` says whether the D38 correction was sent. `candidates[]` keeps its shape (INV-20 untouched); `schemaVersion` stays `1`.
+
+### Measurement before any recommendation (Q10)
+
+- **Method:** A02 as in the local-runner spec: the same blind copy of Pilot A and the same private baseline (17 rules plus 1 owner-added rule), scoring pre-registered on its own issue, judged by the owner, pass bar D18 unchanged.
+- **One `n` per registration.** `n`, `--context`, `--timeout`, `--final-answer` and the expected `promptVersion` (with the plan hash) are fixed before the run. Results are **never pooled** with single-pass results, with each other, or across `n`. They are listed side by side for reference only.
+- **Pre-checks before registration**, all outside the blind copy, except (2), which reads the blind copy's file tree but sends nothing:
+  1. a full `--passes` run on a small repository (at least two passes) with this exact build and setup: exit `0`, a valid non-empty result;
+  2. `--plan-only` on the blind copy: number of passes, files and bytes per pass, skip counts, and the plan hash recorded in the registration;
+  3. a synthetic request at the chosen context, timed (as for #171 and #173);
+  4. the worst-case wall time `n × --timeout` accepted in advance.
+- **Repeat rule:** as for #171. The run may be repeated once, only when the server or the machine fails as a whole. A pass that ends with a model-side failure is a result of this run, recorded in the note, and never a reason to repeat.
+- **Recorded with the result:** everything the local-runner spec lists, plus `n`, the plan hash, and per pass: status, candidates, bytes read, turns, out-of-scope calls, whether the correction was used, and wall time. As before, no machine, person, model or server-product names, and no pilot paths or file names. Scopes are given only as pass numbers and sizes.
+- Docs keep the experimental label until a measurement passes; a pass is a statement about one model, one setup and one `n`.
+
+## 📝 Delta
+
+### Capability: local-runner
+
+#### ADDED Requirement: Directed passes, opt-in
+
+WHEN `analyze --runner local --passes <n>` is given with `n` from 2 to 12, THEN invariantly derives the plan without a model and runs at most `n` passes one after another, each a new conversation started once, each with its own read budget, turn cap, timeout and at most one D38 correction.
+
+Frozen by: none (new behaviour; guarded by new `[INV-NN]` tests, the next unused id at implementation time).
+
+##### Scenario: Default unchanged
+- WHEN `--passes` is not given
+- THEN requests, notice, progress lines, stdout, `--json` and `promptVersion` are byte for byte those of today
+
+##### Scenario: Bad value or wrong runner
+- WHEN `--passes` is 1, 13, not an integer, or given without `--runner local`, or on another command
+- THEN exit `2`, nothing contacted
+
+##### Scenario: Never in parallel, never repeated
+- WHEN a run has several passes
+- THEN the fake server never sees two requests open at once, each pass's first request is sent once, and no pass's messages are sent again after it ends
+
+#### ADDED Requirement: Deterministic plan
+
+##### Scenario: Same tree, same plan
+- WHEN the plan is made twice for the same tree and `n`, with directory entries returned in different orders
+- THEN both plans and their hashes are identical
+
+##### Scenario: Disjoint and complete
+- WHEN a plan is made
+- THEN every walked regular file is either in exactly one pass or counted in exactly one skip category
+
+##### Scenario: Documentation first
+- WHEN the tree has documentation files
+- THEN pass 1 holds exactly them; WHEN it has none, THEN no documentation pass exists
+
+##### Scenario: Too many files
+- WHEN the walk exceeds 20,000 files
+- THEN exit `2`, nothing contacted
+
+#### ADDED Requirement: Scope enforced by the tools
+
+##### Scenario: Read outside the scope
+- WHEN the model asks `read_file` for a planned file of another pass, or for a binary or skipped file
+- THEN it gets the error result `outside this pass's scope`, the fake file system records no `lstat` and no open of that path, the refused-call count is unchanged and the pass's out-of-scope count rises
+
+##### Scenario: Listing and search
+- WHEN `list_files` or `search` is called without a path
+- THEN only pass files (and directories leading to them) are listed or scanned
+
+#### ADDED Requirement: Continue after a model-side pass failure
+
+##### Scenario: One pass invalid, others fine
+- WHEN pass 2 of 3 returns an invalid final answer (after its one correction) and passes 1 and 3 return candidates
+- THEN exit `0`, `candidates[]` holds those of passes 1 and 3, and `warnings[]` holds `pass-failed: pass 2 of 3: invalid-output (…)`
+
+##### Scenario: Server failure stops
+- WHEN the server returns `500` in pass 2
+- THEN no further request is sent, exit `2`, stdout empty, and the message names pass 2
+
+##### Scenario: All passes fail
+- WHEN every pass ends with `invalid-output`, `denied-tool` or `empty`
+- THEN exit `1`, stdout empty; WHEN at least one of them ended in `timeout` after a reply, THEN exit `2`
+
+##### Scenario: Hung server
+- WHEN the server accepts pass 2's first request and never answers
+- THEN pass 2 ends with `timeout` before any reply, the run stops with exit `2`, and pass 3 is never started
+
+##### Scenario: Context exhausted
+- WHEN any pass ends with `context-exhausted`
+- THEN the run stops with exit `2`, nothing used
+
+#### ADDED Requirement: Exact duplicates removed in passes mode
+
+##### Scenario: Same statement in two passes
+- WHEN passes 1 and 3 each return a candidate whose statements are equal after `normaliseStatement`
+- THEN the first is kept, the second is dropped with `statement-repeated`, and a candidate that differs in any other word is kept
+
+#### ADDED Requirement: `--plan-only`
+
+##### Scenario: Plan without a connection
+- WHEN `analyze --runner local --passes 4 --plan-only` is run
+- THEN the plan is printed to stdout, exit `0`, and no connection is opened (the fake server sees nothing; no socket is created)
+
+##### Scenario: With `--json`, or in CI
+- WHEN `--json` is added, or `CI` is set
+- THEN exit `2`, nothing printed to stdout
+
+#### ADDED Requirement: Passes in `--json` and `promptVersion`
+
+##### Scenario: Passes recorded
+- WHEN `--passes` and `--json` are given and the run succeeds
+- THEN the document has `passes[]` with one entry per planned pass, and `promptVersion` ends with `+local-pass-v1+<12 hex>+plan-v1+<12 hex>`
+
+#### MODIFIED Requirement: At most two agents, one by default, never retried (INV-14)
+
+WHEN the `local` runner runs, THEN it runs one job at a time (with `--passes`, the passes strictly one after another, each a new conversation started at most once), never repeats exploration or a pass, never retries a failed HTTP request, and asks for a job's final answer once more only after a format refusal under INV-32.
+
+Frozen by: the existing `[INV-14]` tests in `packages/cli/test/local-runner.test.ts`, `local-analyze-boundary.test.ts`, `runner.test.ts` and `runner-boundary.test.ts`, run unchanged before the change.
+
+#### MODIFIED Requirement: Context window never silently exceeded (INV-32)
+
+WHEN a job runs (with `--passes`, each pass), THEN every limit and check of INV-32 applies to it on its own, including at most one D38 correction per pass. The exits INV-32 names (`2` for an exhausted context, `1` for a cut-off final answer) end the run in single-pass mode. With `--passes`, an exhausted context also ends the run with exit `2` (Q13 (c)), and a cut-off final answer ends only its pass.
+
+Frozen by: the existing `[INV-32]` tests in `packages/cli/test/local-runner.test.ts` and `local-analyze-boundary.test.ts`, run unchanged before the change.
+
+### Capability: analyze
+
+#### MODIFIED Requirement: Exit codes and stdout (INV-16, INV-18)
+
+WHEN `--passes` is given, THEN exit `0` also covers a run in which at least one candidate is kept and other passes ended with a model-side failure, reported in `warnings[]`; a server or environment failure is exit `2`; with no kept candidate the exit is `2` if any pass timed out, else `1`; stdout stays empty on every non-zero exit; `--json` is the E03 report plus `passes[]`.
+
+Frozen by: the existing `[INV-16]` tests in `packages/cli/test/candidates.test.ts`, `local-runner.test.ts`, `local-analyze-boundary.test.ts`, `runner.test.ts` and `runner-boundary.test.ts`, and the `[INV-18]` tests in `analyze.test.ts`, `analyze-boundary.test.ts`, `local-analyze-boundary.test.ts` and `cli.test.ts`, run unchanged before the change.
+
+## 📝 Architecture
+
+```mermaid
+flowchart TD
+  A[analyze.ts: --passes, --plan-only — changed] --> P[local-plan.ts: walk, skip, pack, hash — new, pure over an fs seam]
+  P -->|--plan-only| O[stdout: printed plan]
+  P -->|plan| R[local-runner.ts: runLocalAgents, one job per pass — changed]
+  R --> S[(user's server, unchanged boundary: local-http.ts)]
+  R --> T[local-tools.ts: + scope filter — changed]
+  R -->|per pass: candidates or failure| A
+  A --> M[merge: checkSources, then normaliseStatement dedupe — imported from merge.ts, unchanged]
+  M --> J[toJsonReport + passes[] — changed, additive]
+```
+
+Takeaway: the only new module is `local-plan.ts`, which makes no network call, no model call and no write. The network code (`local-http.ts`) is unchanged. The runner's job loop already runs jobs one at a time; what changes is that a model-side failure of one job no longer stops the others, in passes mode only.
+
+- **`local-plan.ts`** (new; proposed as a contract path, since INV-31's confinement and the new rule depend on it): `makePlan(root, n, fs) → Plan`, using the same injectable file-system seam as `local-tools.ts`, so the walk follows the same confinement and can be tested with a fake tree. Plus `planHash(plan)` and `describePlan(plan)`.
+- **`local-tools.ts`**: an optional `scope: ReadonlySet<string>` in the tool context. When it is absent, behaviour is byte for byte today's.
+- **`local-runner.ts`**: `runLocalAgents` gains an option, `continueOnModelFailure` (set only by passes mode), plus per-job results (`status`, counts) for `passes[]`. The notice and progress gain their passes-mode lines. Without the option, "the first failure stops the rest" holds as today.
+- **`analyze.ts`**: flag handling, plan, merge, the `passes[]` field, and the printed plan.
+- **`merge.ts`, `propose.ts`**: unchanged. `analyze` imports the pure `normaliseStatement` that `merge.ts` already exports.
+- **`prompts/local-pass-v1.md`**: new, copied into `dist/prompts` by the build.
+- **Consumers:** only `analyze`. `propose`, `link`, `init` and the `claude` runner are unchanged; `propose --passes` is *Later*.
+
+## 📝 Edge Cases & Failure Scenarios
+
+| Case | Behaviour |
+|---|---|
+| Tree smaller than `n` units | fewer passes; notice and plan say `<m> passes (fewer than --passes <n>: the tree is small)` |
+| Only documentation, or no documentation | one documentation pass only; or source passes only |
+| No planned file at all (everything skipped) | exit `2`, `bad-options`, nothing contacted |
+| A pass's files exceed its read budget | normal: the model chooses within the pass; the budget ends exploration as today |
+| A file changes size between plan and read | the plan is not redone. The tools read the file as it is now, within their caps. The plan hash records the plan, not the contents |
+| A planned file becomes a symbolic link or disappears | the tools' existing checks refuse it (INV-31), and it counts as a refused call as today |
+| The model asks for a skipped file (lockfile, generated, large) | `outside this pass's scope`; skipped files are in no scope |
+| The pass message exceeds 2 KiB | cut at a whole line, `… and N more`; enforcement is by the tools, not by the list |
+| `F` grows with the pass message so `B_k < 8 KiB` | `bad-options` before any connection, naming the smallest `--context` that works (as today) |
+| Timeout in pass 3 of 6 after at least one reply | pass 3 recorded as `timeout`; pass 4 starts with its own clock; worst case `n × --timeout` was stated in the notice |
+| Timeout before any reply (server hung) | the run stops with exit `2` (Q13 (c)); at most two timeouts are spent on a hung server |
+| Server down from pass 2 on | pass 2 fails `unreachable`, the run stops with exit `2`, and the candidates of pass 1 are not used (stdout empty, INV-18) |
+| User presses Ctrl-C | as today: the process ends, nothing was written |
+| Two passes propose the same rule in different words | both kept (near-duplicates are never dropped) |
+| `CI` set with `--plan-only` | exit `2` (INV-12), before the walk |
+
+## 📝 Risks & Impact Review
+
+- **Longer runs.** At `n = 12` and the default 60-minute timeout, the worst case is 12 hours of a model that answers slowly; a hung server stops the run after at most two timeouts (Q13 (c)). Mitigation: the notice states it before the first request, `--timeout` stays the user's choice, and the measurement accepts the worst case in advance.
+- **More content sent.** Up to `n × B` of repository text instead of `B`. It is still sent only to the loopback endpoint the user named, and the notice states the total. Skipped categories reduce what is planned, never what INV-31 allows.
+- **Exit `0` with failed passes.** Scripts that read only the exit code see success. Mitigation: the `pass-failed` warning and `passes[].status`; documented in `docs/commands.md`. This is a behaviour change only under the new flag.
+- **Scope can hide context.** A pass cannot follow an import into another pass's files, so it may propose less, or propose with less evidence. That is accepted, and the measurement shows the net effect. User scopes stay a possible later answer (Q1 (c)).
+- **Deterministic, not optimal.** The packing follows the tree, not relevance. A relevance ranking would add a model judgement and is out of scope.
+- **Reversibility.** The flag is opt-in and experimental. Removing it later is a breaking change under §4, so it ships labelled experimental, as `--final-answer` did. No file format, registry field or credential path is added.
+- **Contract surfaces.** INV-14, INV-16, INV-18 and INV-32 are re-worded, and one rule is added. `BACKWARD_COMPATIBILITY.md` §3 (`passes[]`, approved in D39) and §4 (`--passes`, `--plan-only`) are compatible additions.
+
+## 📝 Proposed rules (Ask First; approved or changed by the maintainer in the implementation PR; re-check the next unused id before committing)
+
+- **INV-14** (re-word): "The `claude` runner runs one agent at a time by default and never more than two at once, and starts each agent at most once; the `local` runner runs one job at a time — with `--passes`, the passes of one run strictly one after another, each a new conversation started at most once —, never repeats exploration or a pass, never retries failed HTTP requests, and asks for a job's final answer once more only after a format refusal under INV-32."
+- **INV-32** (re-word): the start becomes "For each job (with `--passes`, each pass), the local runner stops it at its timeout, …". The exit clause becomes "…exits `2` without using any output (with `--passes`, the whole run) when … ; a final answer cut off by the limit exits `1` (with `--passes`, it ends only that pass)". Everything else is unchanged, so every limit, including the one D38 correction, holds per pass.
+- **INV-16** (re-word, local part): add "with `--passes`, an invalid, empty or refused-tools outcome of one pass, or its timeout after a reply, ends only that pass and is reported as a warning; any other failure ends the run with exit 2; a run that keeps no candidate exits 2 if a pass timed out, else 1".
+- **INV-18** (re-word): exit `0` "when at least one candidate is kept (with `--passes`, also when other passes failed on the model side)"; "with `--json` stdout is exactly the E03 report, plus `passes[]` with `--passes`".
+- **INV-NN** (new): "With `--passes`, invariantly derives the plan from the work tree without a model or a connection; the same tree and flags give the same plan and plan hash; every planned file is in exactly one pass and every other walked file in one skip category; the local runner's tools refuse every path outside the current pass's files before opening it; `--plan-only` opens no connection." Components: `local-plan.ts`, `local-tools.ts`, `local-runner.ts`, `analyze.ts`. Check: integration.
 
 ## 📝 Constraints kept unchanged
 
-Loopback only (INV-30); read-only, confined tools (INV-31); no credential but `INVARIANTLY_LOCAL_API_KEY`, only to the endpoint (INV-11, D36); model and server text never printed or logged (INV-16); never in CI (INV-12); docs name no model and no server product (INV-15); `analyze` writes nothing (INV-17). Tests use the fake server only; no agent runs a real model. This spec names no content, file or path of the private pilot repository.
+- loopback only (INV-30);
+- read-only, confined tools (INV-31);
+- no credential except `INVARIANTLY_LOCAL_API_KEY`, sent only to the endpoint (INV-11, D36);
+- model and server text never printed or logged (INV-16);
+- never in CI (INV-12);
+- docs name no model and no server product (INV-15);
+- `analyze` writes nothing (INV-17);
+- never a fallback to `claude`;
+- no new runtime dependency.
+
+Tests use the fake server only; no agent runs a real model. This spec names no content, file or path of the private pilot repository.
 
 ## 📝 Decisions in play
 
-- D34 (local models, measured before recommended), D36 (the one credential variable), D38 (one correction per final answer, here per pass), D18 (A02 pass bar, unchanged). None is superseded. The owner's answers to Q1–Q12 become a new decision row in `.ai/specs/product-brief.md`. Approver: project owner.
+- **D39** (2026-12-16): the owner's answers to Q1–Q12 of this spec, including the additive `passes[]` field of `analyze --json`.
+- **Relied on, not changed:** D34 (local models, measured before recommended), D36 (the one credential variable), D38 (one correction per final answer, here per pass), D18 (A02 pass bar).
+- None is superseded. Approver: project owner.
 
-## 📝 To be written after the answers
+## 📝 Later
 
-Delta (with `Frozen by:` characterization tests for INV-14, INV-16, INV-18, INV-32), Architecture, the plan algorithm in full (packing rule, pass target size, tie-breaks), `local-pass-v1` text, Edge Cases & Failure Scenarios, Risks & Impact Review, Phasing and Implementation Plan (expected: phase 1 one `contract-change` PR for `analyze --passes`; phase 2 a pre-registered A02 measurement; `propose` only after that).
+- `propose --passes` (and then `link` and `init`), each after a passes-mode measurement of `analyze`.
+- User-given scopes (`--scope`, Q1 (c)), only if a measurement shows the derived plan is the limit.
+- Passes for the `claude` runner (Q12): its own spec and measurement.
+- A sweep over `n`, after the first passes-mode result.
+
+## 📋 Phasing
+
+| Phase | PR | Content | Gate |
+|---|---|---|---|
+| 1 | PR 1 (`contract-change`, `risk-high`) | `local-plan.ts`, scope filter, passes in `runLocalAgents`, `analyze --passes` and `--plan-only`, `local-pass-v1`, merge and `passes[]`, docs labelled experimental, `BACKWARD_COMPATIBILITY.md` §3 and §4, rule re-wordings and the new rule | Q1–Q12 answered (2026-12-16, D39) |
+| 2 | measurement (no code; research note and docs numbers) | A02 on the blind copy with one pre-registered `n` | PR 1 released; the pre-checks done |
+
+## 📋 Implementation Plan
+
+### Phase 1: `analyze --runner local --passes`
+
+1. **Characterization.** Run the existing `[INV-14]`, `[INV-16]`, `[INV-18]` and `[INV-32]` tests unchanged. Add a test that pins today's single-pass requests, notice, progress and `--json` byte for byte against the fake server, if no such test exists. Everything passes before any change.
+2. **Statement key.** `analyze` imports `normaliseStatement` from `merge.ts` (no change to `merge.ts` or `propose.ts`). A test asserts that `analyze`'s duplicate key and `propose`'s `statement-repeated` key agree on the same inputs.
+3. **`local-plan.ts`.** Walk, skip categories, documentation pass, units, packing, hash and printed form, over a fake file-system seam. Tests: determinism under shuffled directory order, disjoint and complete, every skip category, the 20,000-file cap, small trees, no documentation, packing bounds (`k` groups, minimal largest group on hand-checked cases).
+4. **Scope filter in `local-tools.ts`.** An optional scope set. Tests: each tool in and out of scope, the out-of-scope count, the refused-call count unchanged, and behaviour without a scope byte for byte.
+5. **Passes in `local-runner.ts`.** `continueOnModelFailure`, per-job results, the pass message (`prompts/local-pass-v1.md`, build copy), `F` with the pass message, the passes-mode notice and progress lines. Tests against the fake server: strictly sequential requests, no repeat, a model-side failure continues, a server failure stops, one D38 correction per pass, per-pass budgets.
+6. **`analyze.ts`.** `--passes`, `--plan-only` (no connection: assert no socket), the merge with `statement-repeated`, `passes[]`, `promptVersion` and exit codes. CLI tests run against `dist/`.
+7. **Rules and docs.** Re-word INV-14, INV-16, INV-18 and INV-32; add the new rule with its `[INV-NN]` tests. Update `docs/agent-runner.md`, `docs/commands.md`, `BACKWARD_COMPATIBILITY.md` §3 and §4, and `CHANGELOG.md`. Add `local-plan.ts` to `contract_paths` and to AGENTS.md's task router. Then run `pnpm test`, `pnpm run validate` and `pnpm run check`.
+
+### Phase 2: measurement
+
+8. Do the pre-checks, then register the measurement on its own issue (with `n`, `--context`, `--timeout`, `--final-answer`, the expected `promptVersion` and the plan hash), run it once and record the research note. Update the docs' numbers; the experimental label stays unless the run passes.
