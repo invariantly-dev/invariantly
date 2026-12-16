@@ -216,3 +216,83 @@ describe("check reads type arguments on a JSX element in .tsx (issue #192)", () 
     expect(scanOptionsFor("ui.test.tsx")).toEqual({ jsx: true, typescript: true });
   });
 });
+
+// The edges of the .tsx reading, each pinned so that loosening one of its conditions changes a result.
+describe("check pins the edges of the .tsx type reading (issue #192)", () => {
+  /** `line`, then a test marked INV-01 on the next line, scanned as .tsx. */
+  const scan = (line: string) => scanTests(`${line}\nit("[INV-01] z", () => {});\n`, scanOptionsFor("ui.test.tsx"));
+
+  it("[INV-07] reads type arguments of exactly 4,000 characters and faults on 4,001", () => {
+    // The list runs from its `<` to its `>`, both included.
+    const exact = scan(`render(<Table<${"A".repeat(3998)}> />);`);
+    expect(exact.fault).toBeUndefined();
+    expect(exact.tests.map((t) => t.name)).toEqual(["[INV-01] z"]);
+    const longer = scan(`render(<Table<${"A".repeat(3999)}> />);`);
+    expect(longer.fault).toEqual({ line: 1, column: 14, message: "malformed JSX tag" });
+    expect(longer.tests).toEqual([]);
+  });
+
+  it("[INV-07] faults on a generic function type whose parameters are longer than 4,000 characters", () => {
+    expect(scan(`let f: <T>(${"a".repeat(3998)}) => T;`).fault).toBeUndefined();
+    expect(scan(`let f: <T>(${"a".repeat(3999)}) => T;`).fault).toMatchObject({ line: 1, message: "'>' in JSX text" });
+  });
+
+  it.each([
+    ["an escaped backslash", `render(<Table<"a\\\\"> />);`, 14],
+    ["an escaped quote", `render(<Table<'a\\'b'> />);`, 14],
+    ["an escaped quote, then a string holding '>'", `render(<Table<'a\\'b' | '>'> />);`, 14],
+  ])("[INV-07] faults at the tag on a quoted string with a backslash escape in .tsx type arguments: %s", (_label, line, column) => {
+    const result = scan(line);
+    expect(result.fault).toEqual({ line: 1, column, message: "malformed JSX tag" });
+    expect(result.tests).toEqual([]);
+  });
+
+  it.each([
+    ["in a JSX expression container after :", `const c = { a: <p>{<T>(x) => y}</p> };`, 28],
+    ["in a JSX attribute container after :", `const c = { a: <p q={<T>(x) => y} /> };`, 30],
+    ["in a template substitution after :", "const c = { a: `${<T>(x) => y}` };", 27],
+  ])("[INV-07] reads <T>(…) => as JSX, not a type, when it is the first token of a substitution: %s", (_label, line, column) => {
+    // A substitution starts an expression, so `<T>` there opens an element, and its text holds the `>` of `=>`.
+    const result = scan(line);
+    expect(result.fault).toEqual({ line: 1, column, message: "'>' in JSX text" });
+    expect(result.tests).toEqual([]);
+  });
+
+  it.each([
+    ["an assignment to a member named type", `x.type = <T>(v) => v;`, 1, 18],
+    ["a member named type, then an assignment on the next line", `x.type\nF = <T>(v) => v;`, 2, 13],
+  ])("[INV-07] does not read = after a member named type as a type alias: %s", (_label, line, l, column) => {
+    const result = scan(line);
+    expect(result.fault).toEqual({ line: l, column, message: "'>' in JSX text" });
+    expect(result.tests).toEqual([]);
+  });
+
+  it.each([
+    ["a fragment", `const c = { a: <>(v) => z</> };`, 23],
+    ["an element whose text opens with a container", `const c = { a: <p>{x} => y</p> };`, 24],
+    ["an element whose text opens with a bracket", `const c = { a: <p>[x] => y</p> };`, 24],
+  ])("[INV-07] still fails closed after : on JSX that is not a generic function type: %s", (_label, line, column) => {
+    const result = scan(line);
+    expect(result.fault).toEqual({ line: 1, column, message: "'>' in JSX text" });
+    expect(result.tests).toEqual([]);
+  });
+
+  it("[INV-07] reports the line of a test declared after type arguments that span several lines", async () => {
+    const source = [
+      `import { it } from "vitest";`,
+      `render(<Table<`,
+      `  Row,`,
+      `  { id: number }`,
+      `> rows={rows} />);`,
+      `it("[INV-01] after", () => {});`,
+      ``,
+    ].join("\n");
+    const result = scanTests(source, scanOptionsFor("ui.test.tsx"));
+    expect(result.fault).toBeUndefined();
+    expect(result.tests.map((t) => [t.name, t.line])).toEqual([["[INV-01] after", 6]]);
+    const { links, warnings, result: checked } = await run(["INV-01"], { "ui.test.tsx": source });
+    expect(warnings).toEqual([]);
+    expect(links).toEqual(["INV-01:[INV-01] after:true"]);
+    expect(checked.links[0]).toMatchObject({ file: "ui.test.tsx", line: 6 });
+  });
+});
