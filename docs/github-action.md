@@ -29,6 +29,29 @@ jobs:
 - **Inputs.** `file` (default `invariants.yaml`) is the registry path relative to the workspace. `reports` and `report-roots` (both default empty) check execution; see [Check that linked tests ran](#check-that-linked-tests-ran). `require-provenance` (default `"false"`) refuses reports that do not belong to this commit and run; see [Require report provenance](#require-report-provenance). `require-execution` (default `"false"`) fails the job for linked rules that no supplied report shows as executed; see [Require execution](#require-execution). There are no outputs.
 - **Runners.** The Action is tested on ubuntu-latest only.
 
+## Several packages
+
+With one registry per package, run the Action once per registry, for example with a matrix. `file` is relative to the workspace:
+
+```yaml
+jobs:
+  invariants:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [packages/a, packages/b]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: invariantly-dev/invariantly@<full commit SHA>
+        with:
+          file: ${{ matrix.package }}/invariants.yaml
+```
+
+Each run checks only the tests below its registry, so both packages may use the same ids. With `reports`, pass each package only its own reports, and set `report-roots` to the package's directory as the reports name it (for example `/__w/repo/repo/packages/a`). Keep registries in directories that do not contain each other; see [Several registries in one repository](commands.md#several-registries-in-one-repository). The Action has no `--scope` input and never runs an agent command.
+
 ## Check that linked tests ran
 
 > **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references from `0.0.9` on (the `0.0.9` release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked, and its summary has no Execution section and no `Execution not checked` line. If you pass `reports` and the summary shows neither, the pinned Action is too old.

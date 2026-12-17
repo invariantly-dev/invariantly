@@ -30,6 +30,8 @@ Requires [Node.js 22+](https://nodejs.org/en/download). Run commands in the proj
 
 A passing provenance check covers only the reports you pass to `check`: a test job whose report is not passed is not noticed. Without `--require-execution`, a linked rule that no supplied report covers is only counted and `check` still passes; with it, `check` fails (CLI since 0.0.15, Action input `require-execution` since 0.0.16). [CLI](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#require-execution---require-execution) · [Action](https://github.com/invariantly-dev/invariantly/blob/main/docs/github-action.md#require-execution).
 
+Large repository? Not in a release yet: `--scope packages/a` limits `init`, `propose`, `link`, `analyze` and `apply` to one directory with its own registry ([details](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#work-on-one-directory---scope)).
+
 **Commands that use AI** run the `claude` CLI you installed and signed in to, read-only. They send content of your repository files to the model provider through that CLI, and they need macOS, Linux or WSL. You are responsible for staying within your own agreement with the provider. Experimental, since 0.0.14: `analyze --runner local` connects only to a loopback endpoint you name, such as a model server you run on this machine ([details](https://github.com/invariantly-dev/invariantly/blob/main/docs/agent-runner.md#the-local-runner-experimental)). `check`, `validate` and `apply` use no AI and work on Windows too.
 
 ## Example without AI

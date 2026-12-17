@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Added
+
+- **`--scope <dir>` for `analyze`, `propose`, `link`, `init` and `apply`: work on one directory of a larger repository** (.ai/specs/2026-12-17-directory-scope.md, owner decision D41). The selected directory takes the place of the work-tree root: its own `invariants.yaml`, drafts, temporary files, tests and sources, with paths relative to it. `--scope` is resolved from the current directory, `[dir]` still only finds the repository. Outside paths, `.git`, nested repositories and symbolic links are refused before an agent starts. The installed `claude` CLI is started in the directory and asked to read only there, which invariantly cannot enforce; a warning says so before each run. The `local` runner's tools and the `--passes` plan are confined to it. Drafts written with `--scope` carry `draftScope`, and `apply` refuses them for any other target. Without the flag, or with the work-tree root, prompts, output, files and exit codes are unchanged byte for byte. `promptVersion` gets `+scope-v1` in scoped runs. No change to the registry format, `check`, `stamp` or the Action. INV-19, INV-21, INV-24, INV-25, INV-26, INV-31 and INV-33 re-worded; INV-34 added; `scope.ts` is a contract path. See [Work on one directory](docs/commands.md#work-on-one-directory---scope).
+
 ## 0.0.18 — 2026-12-16
 
 **`check` reads more valid TypeScript test files: code without semicolons, typed mocks on an imported runner object, function types, JSX bodies and, in `.tsx`, JSX type arguments and generic function types.** Four scanner fixes from trials of 0.0.17 on a large TypeScript repository; no change to exit codes, `--json` field names or report formats.

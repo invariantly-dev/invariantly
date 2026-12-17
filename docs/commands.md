@@ -15,6 +15,7 @@ New to invariantly? [getting-started.md](getting-started.md) shows how a rule an
 - [`propose`](#write-a-draft-registry-propose)
 - [`link`](#propose-test-links-for-uncovered-rules-link)
 - [`apply`](#merge-a-reviewed-draft-into-the-registry-apply)
+- [`--scope`](#work-on-one-directory---scope): `analyze`, `init`, `propose`, `link` and `apply` on one directory of a larger repository (unreleased)
 
 ## Validate the registry: `validate`
 
@@ -293,7 +294,7 @@ invariantly analyze [dir] [--json]
 
 `analyze` asks one agent, read-only, which promises the repository already makes, in its docs and in its code, and prints them as candidate rules. It writes nothing: no registry, no draft file, nothing in the repository or anywhere else, and it never opens a path named in the agent's final output (rule INV-17); with `--runner local`, the only files opened at the model's request are opened by the runner's confined read-only tools (rule INV-31). The output is a draft for you to review, not a verified list: the agent can miss rules, and rules it missed must come from you.
 
-- **What it analyses.** The git work tree that contains `[dir]` (default: the current directory), from its root. A directory outside a git repository, a repository the built-in reader cannot read (SHA-256 or reftable), or a repository holding nothing but `.git` exits `2` without starting an agent.
+- **What it analyses.** The git work tree that contains `[dir]` (default: the current directory), from its root; with [`--scope`](#work-on-one-directory---scope), one directory of it. A directory outside a git repository, a repository the built-in reader cannot read (SHA-256 or reftable), or a repository holding nothing but `.git` exits `2` without starting an agent.
 - **What is sent where.** Before the agent starts, `analyze` prints a notice to stderr naming the repository. The agent reads files in it and sends their content to the model provider through your own `claude` CLI; you are responsible for staying within your own agreement with the provider. There is no confirmation prompt.
 - **One agent, bounded.** One agent job with all seven lenses of the prompt, never retried, stopped after 15 minutes. Each run is one agent session of your own CLI. It does not run in CI.
 - **The prompt is versioned.** The prompt ships in the package (`dist/prompts/candidates-v3.md`). `promptVersion` in the output is `candidates-v3+` followed by the first 12 hex digits of the prompt file's SHA-256, so two outputs with the same `promptVersion` came from the same prompt.
@@ -316,7 +317,7 @@ Exit codes (rule INV-18): `0` at least one candidate kept; `1` the agent ran but
 invariantly init [dir]
 ```
 
-`init` goes from no registry to a checked `invariants.yaml` in one command, on a repository that has none. It asks the `claude` CLI you installed and signed in to, read-only, which promises the repository makes (the analysis of [`propose`](#write-a-draft-registry-propose)), writes those rules to `invariants.yaml`, then asks it which of your existing tests check them (the analysis of [`link`](#propose-test-links-for-uncovered-rules-link)) and adds the tests invariantly verified to the rules' `tests:` lists, through the same merge [`apply`](#merge-a-reviewed-draft-into-the-registry-apply) uses. The repository must be a git work tree; `invariants.yaml` is created at the root of the work tree that contains `[dir]` (default: the current directory). No rule is ever written as `approved` (rules INV-26, INV-27).
+`init` goes from no registry to a checked `invariants.yaml` in one command, on a repository that has none. It asks the `claude` CLI you installed and signed in to, read-only, which promises the repository makes (the analysis of [`propose`](#write-a-draft-registry-propose)), writes those rules to `invariants.yaml`, then asks it which of your existing tests check them (the analysis of [`link`](#propose-test-links-for-uncovered-rules-link)) and adds the tests invariantly verified to the rules' `tests:` lists, through the same merge [`apply`](#merge-a-reviewed-draft-into-the-registry-apply) uses. The repository must be a git work tree; `invariants.yaml` is created at the root of the work tree that contains `[dir]` (default: the current directory), or in the directory [`--scope`](#work-on-one-directory---scope) names. No rule is ever written as `approved` (rules INV-26, INV-27).
 
 **The result is an unreviewed registry.** Every rule is `proposed` (from documentation) or `to-confirm` (inferred from code, and may describe a bug), and every link was found by an agent: invariantly checked that each linked test exists, is unique and is active, not that it fails when the rule is broken. Until you review a rule, `check` counts a linked rule as guarded. Review the file, delete what is wrong, set `status: approved` on the rules you accept, then run `invariantly check`.
 
@@ -355,7 +356,7 @@ Exit codes (rule INV-27): `0` `invariants.yaml` was written, also with rules wit
 invariantly propose [dir] [--json]
 ```
 
-`propose` runs the same one-agent, read-only analysis as `analyze` and writes the candidate rules to a draft registry, `invariants.proposed.yaml`, at the root of the git work tree that contains `[dir]` (default: the current directory). That file is the only one it ever creates; it never changes `invariants.yaml` or any other file (rule INV-19). The draft is a starting point to complete, not a finished registry: the agent misses rules, every rule needs your approval, and `invariantly check` fails until each rule has a test marked with its id.
+`propose` runs the same one-agent, read-only analysis as `analyze` and writes the candidate rules to a draft registry, `invariants.proposed.yaml`, at the root of the git work tree that contains `[dir]` (default: the current directory), or in the directory [`--scope`](#work-on-one-directory---scope) names. That file is the only one it ever creates; it never changes `invariants.yaml` or any other file (rule INV-19). The draft is a starting point to complete, not a finished registry: the agent misses rules, every rule needs your approval, and `invariantly check` fails until each rule has a test marked with its id.
 
 The workflow:
 
@@ -383,7 +384,7 @@ Exit codes (rule INV-20): `0` a draft with at least one rule was written; `1` th
 invariantly link [dir] [--json]
 ```
 
-`link` asks the `claude` CLI you installed and signed in to, read-only, which of your existing tests guard the rules that have no active test yet, and writes the links it proposes, each with a one-sentence reason, to a draft, `invariants.links.proposed.yaml`, at the root of the git work tree that contains `[dir]` (default: the current directory). That file is the only one it ever creates. It never changes `invariants.yaml`, never edits, runs or adds a test, and never opens a path named in the agent's output (rule INV-21). You review the draft, delete the links you reject, and run [`invariantly apply`](#merge-a-reviewed-draft-into-the-registry-apply) to add the rest to each rule's `tests:` list, or copy them yourself (see [docs/format.md](format.md#test-identifiers) for registry links).
+`link` asks the `claude` CLI you installed and signed in to, read-only, which of your existing tests guard the rules that have no active test yet, and writes the links it proposes, each with a one-sentence reason, to a draft, `invariants.links.proposed.yaml`, at the root of the git work tree that contains `[dir]` (default: the current directory), or in the directory [`--scope`](#work-on-one-directory---scope) names. That file is the only one it ever creates. It never changes `invariants.yaml`, never edits, runs or adds a test, and never opens a path named in the agent's output (rule INV-21). You review the draft, delete the links you reject, and run [`invariantly apply`](#merge-a-reviewed-draft-into-the-registry-apply) to add the rest to each rule's `tests:` list, or copy them yourself (see [docs/format.md](format.md#test-identifiers) for registry links).
 
 **Copying a link.** The draft lists each proposal as `test` plus `reason`. Copy only the value of `test`, as a string, into the rule's `tests:` list; the reason is for your review and does not go into `invariants.yaml`. A draft entry:
 
@@ -427,9 +428,9 @@ Exit codes (rule INV-22): `0` a draft with at least one link was written, the ag
 invariantly apply [draft]
 ```
 
-`apply` merges a draft you have reviewed, from [`propose`](#write-a-draft-registry-propose) or [`link`](#propose-test-links-for-uncovered-rules-link), into `invariants.yaml` at the root of the git work tree that contains the current directory. It is plain code: it starts no agent, makes no network call and does not run in CI. It takes **everything still in the draft**: reject a rule or a link by deleting it from the draft before you run `apply`. It writes only after every item passed its checks, and then deletes the draft (rules INV-24, INV-25).
+`apply` merges a draft you have reviewed, from [`propose`](#write-a-draft-registry-propose) or [`link`](#propose-test-links-for-uncovered-rules-link), into `invariants.yaml` at the root of the git work tree that contains the current directory, or in the directory [`--scope`](#work-on-one-directory---scope) names. It is plain code: it starts no agent, makes no network call and does not run in CI. It takes **everything still in the draft**: reject a rule or a link by deleting it from the draft before you run `apply`. It writes only after every item passed its checks, and then deletes the draft (rules INV-24, INV-25).
 
-- **Which draft.** With `draft`, that file, relative to the current directory. Without it, `invariants.proposed.yaml` and `invariants.links.proposed.yaml` at the work-tree root: if one exists, `apply` uses it; if both exist, it applies both in one run, the rules first, with one write; if neither exists, it exits `2` (`no draft found: run invariantly propose or invariantly link first`). `invariants.yaml` itself as `draft` exits `2`. No flags in this release: `--json`, `--base`, any other flag or a second argument exits `2`.
+- **Which draft.** With `draft`, that file, relative to the current directory. Without it, `invariants.proposed.yaml` and `invariants.links.proposed.yaml` at the work-tree root: if one exists, `apply` uses it; if both exist, it applies both in one run, the rules first, with one write; if neither exists, it exits `2` (`no draft found: run invariantly propose or invariantly link first`). `invariants.yaml` itself as `draft` exits `2`. Apart from `--scope` it takes no flag: `--json`, `--base`, any other flag or a second argument exits `2`.
 - **A draft is recognised by its content, never by its name**, so a renamed draft works and a file of the wrong shape is refused whatever its name. It must be UTF-8 text of at most 4 MiB holding one YAML document. A *rules draft* has the top-level keys `version` and `rules` and must be a valid registry (every problem is reported at once); `contract_paths` in it is refused (`apply adds rules and links only; change contract_paths by hand`). A *links draft* has `links` (a list of `{ id, tests: [ { test, reason } ] }`, `reason` optional) and optionally `no_test_found`, which is ignored. Anything else exits `1`: `<file> is not a draft written by invariantly propose or invariantly link`. The header comment is not required.
 - **What it adds.** From a rules draft, every rule with every field as written, appended to the end of `rules` in draft order. Statuses stay as written: `proposed` and `to-confirm` stay, and an `approved` you typed stays too. From a links draft, every `test` value, appended to its rule's `tests:` list (a `tests:` key is added at the end of a rule that has none). The draft's comments and every `reason` stay out of `invariants.yaml`; the reasons are printed. With no `invariants.yaml`, a rules draft creates it (its rules, without the draft's comments); a links draft then exits `2` (`no invariants.yaml: run invariantly init, or apply a rules draft first`).
 - **Checks before writing**, on the whole input, every failure reported in one run: `invariants.yaml` is a regular file of UTF-8 text and valid (otherwise exit `2`; run `invariantly validate`); no draft rule's id is already in `invariants.yaml` (`apply` never renumbers); no draft rule's statement equals an existing or earlier one, compared as `propose` compares them (one trailing `.` ignored; case and inner spaces kept); each link names a rule in the registry or in this run's rules draft, resolves to exactly one active test of `check`'s own read-only scan (not found, ambiguous, a suite, skipped or todo, deselected, or outside the test set are refused), is not already in that rule's `tests:`, and is not repeated in the draft. A link to a rule whose `tests:` list (or the rule itself) is a YAML anchor or alias is refused, since appending to it would change another rule too; add such a link by hand. A link to a rule that already has a test is accepted. A path in a draft is only compared, as a string, with identifiers built from the scan; it is never opened. Finally the merged registry must be valid, and every existing rule and `contract_paths` must be unchanged in value. If anything fails, nothing is written, the draft is kept, and `apply` exits `1`:
@@ -459,3 +460,46 @@ invariantly apply [draft]
 - **Platforms.** Works on native Windows (it needs no `claude`). In CI (`CI` set to anything but empty, `false` or `0`) it exits `2` before reading anything: `apply` exists for a person who has just reviewed a draft, and a committed draft merged by automation would skip that review.
 
 Exit codes (rule INV-25): `0` `invariants.yaml` was written (created or replaced), also when a draft was kept or a formatting warning was printed; `1` the draft is not a recognised draft, or at least one item failed a check (nothing written, the draft kept); `2` usage error, `CI` set, not in a git work tree, no draft found, a draft missing, unreadable, not UTF-8 text or over 4 MiB, a draft that is the registry, `invariants.yaml` unreadable, invalid or not a regular file, a links draft with no registry, the test files unreadable, a leftover temporary file, `invariants.yaml` or the draft changed while `apply` ran, or writing or renaming failed (nothing written).
+
+## Work on one directory: `--scope`
+
+> **Unreleased.** On `main`, not in `@invariantly/cli@0.0.18`.
+
+```bash
+invariantly analyze|propose|link|init [dir] --scope <dir>
+invariantly apply [draft] --scope <dir>
+```
+
+In a large repository, `--scope <dir>` points an agent command, and the `apply` that follows it, at one directory, for example one package. That directory takes the place of the work-tree root: its `invariants.yaml`, drafts, temporary files, tests and sources are used, and nothing above or beside it (rule INV-34). Without `--scope`, or when it names the work-tree root, every command works exactly as described in its own section.
+
+```bash
+cd my-repo
+npx @invariantly/cli init --scope packages/a                  # creates packages/a/invariants.yaml
+npx @invariantly/cli check packages/a/invariants.yaml         # check takes the file, not --scope
+
+npx @invariantly/cli propose --scope packages/a               # later: packages/a/invariants.proposed.yaml
+npx @invariantly/cli apply --scope packages/a                 # after you reviewed the draft
+```
+
+- **Which directory.** `--scope` is relative to the current directory (or absolute); `[dir]` still only says which repository to use and never changes what `--scope` means. From `packages/a`, `--scope .` selects `packages/a` and `--scope ../b` selects its sibling. It must be an existing, non-empty directory inside that work tree. A path outside it, a file, anything in `.git`, a nested git repository, or a path that goes through a symbolic link inside the work tree exits `2` before an agent starts, and nothing is written. The flag takes one directory and may be given once; `validate`, `check`, `doctor` and `stamp` do not accept it.
+- **What the agent may read.** The `claude` runner starts your CLI in the selected directory, with a fixed extra instruction to read only there (`dist/prompts/scope-v1.md`; `promptVersion` gets `+scope-v1` after the task's own version). **invariantly cannot enforce that:** your CLI may still load instruction files from parent directories or read other files, and send their content to the model provider. A warning says so before every scoped run. If you need isolation, use a separate checkout that holds only that directory. With `analyze --runner local`, invariantly's own tools refuse every path outside the directory, and the plan of `--passes` covers only its files.
+- **What the agent does not see.** Promises stated only in a parent README or a shared document are not in scope. Add those rules yourself, or keep them in a registry at the root.
+- **Paths.** `source` values, test identifiers and `contract_paths` in `packages/a/invariants.yaml` are relative to `packages/a`.
+- **Drafts are bound to their directory.** A draft written with `--scope` carries one extra line, `draftScope: "packages/a"`. Keep it. `apply` merges such a draft only with the same `--scope`; renamed, copied to the root, or offered to another package, it is refused with exit `1`, nothing is written, and the message names the right command. `apply` never copies the line into `invariants.yaml`. It prevents mistakes, not someone who edits the line. Until it is applied, a scoped rules draft is not a registry, so `validate` refuses it; a version of invariantly without `--scope` refuses it too. A draft you wrote by hand needs no such line.
+- **`apply --scope`.** Looks for the default drafts, the registry and linked tests only in the selected directory. A `[draft]` you name is relative to the current directory, as always, and must lie inside the selected one; a draft or registry that is a symbolic link is refused.
+- **If the directory is replaced during a run** (for example by a branch switch), the command stops with exit `2` and writes and deletes nothing through the new path; `init`, once its first write is done, keeps the rules and warns. This guards against accidents, not against a program racing the last system call: use a checkout you trust.
+
+### Several registries in one repository
+
+Keep one registry per package, in directories that do not contain each other, and check each by its file name:
+
+```bash
+npx @invariantly/cli check packages/a/invariants.yaml --base main
+npx @invariantly/cli check packages/a/invariants.yaml --report reports/a.json --require-execution
+npx @invariantly/cli check packages/b/invariants.yaml --base main
+```
+
+- **Ids are per registry.** Both packages may have an `INV-01`; each `check` scans only below its own registry.
+- **Avoid a registry above another one.** `check` on a parent directory still scans the packages below it, so a marker `[INV-01]` in `packages/a` counts for the parent's own `INV-01`, or is reported there as naming no rule. `--scope` does not change that.
+- **Reports.** Run `check --report` once per package, with every shard of that package. Test files in a report must be relative to the package or absolute below it; for a report written elsewhere, name the package there: `--report-root /ci/tree/packages/a`. Paths relative to the repository root (`packages/a/test/x.test.ts`) do not match; configure the test runner to run in the package. A sibling's report with the same relative paths can match by mistake, so pass only the package's own.
+- **CI.** One step of [the GitHub Action](github-action.md#several-packages) per package. There is no combined result.

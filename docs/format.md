@@ -53,6 +53,10 @@ Required for every rule: `id` (`INV-` plus at least two digits, unique), `statem
 |---|---|---|---|
 | New optional rule field `tests` (registry links, see [Test identifiers](#test-identifiers)) | yes, by a maintainer, in [#110](https://github.com/invariantly-dev/invariantly/pull/110) (2026-12) | stay valid and mean the same | `@invariantly/cli` 0.0.6 and earlier, and a GitHub Action pinned to them, report a registry that uses `tests` as invalid (`unknown field "tests"`, exit `1`). Registry links are supported since 0.0.7. |
 
+## Drafts are not registries
+
+A draft that `propose` or `link` writes with [`--scope`](commands.md#work-on-one-directory---scope) (unreleased) has one more top-level key, `draftScope`, the directory it was written for. It belongs to the draft only: it is not part of this format, `validate` refuses it, and `apply` removes it when it merges the draft.
+
 ## Linking tests to rules
 
 A test that guards a rule carries its id: `[INV-02]` in the test name (or an enclosing `describe` name) in vitest, `@pytest.mark.invariant("INV-02")` in pytest. A rule can also name its tests in the registry, in its `tests` list (see [Test identifiers](#test-identifiers)). `invariantly check` links tests to rules and fails when a rule has no active test, a marker names a rule that does not exist, or a `tests` entry names no test or several. It reads files as text and never runs Python or pytest.
