@@ -1548,8 +1548,10 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  *   (globals mode) uses the fixed names `it`, `test`, `describe`, `suite` and their aliases. No scope is tracked:
  *   a local that shadows an imported runner name still blocks, and an un-imported global used as a value in a file
  *   that imports other runner names is not seen (a documented limit);
+ *   In a TypeScript file `jest` and `vi` may also name a type (`as jest.Mock`, issue #201): see `typePositions`;
  * - B. a dynamic import or a CommonJS require whose argument is not a string literal naming another module, `import.meta.vitest`,
  *   and `globalThis` / `global` / `window` access to a runner name (or the global object used as a value) block the file;
+ *   the uses that cannot reach a test function are listed in `harmlessGlobalUse` (issue #201);
  * - C. `external` is the first import of a module other than the runner and Node's built-ins, even for side effects.
  */
 function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "external"> & { names?: ReadonlySet<string> } {
@@ -1567,6 +1569,9 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
   // Local runner bindings from static imports, and which of them are test or suite functions.
   const imported = new Set<string>();
   const importedApi = new Set<string>();
+  // Local names of the runner's namespaces (`jest`, `vi`), and the tokens of imports from the runner's modules.
+  const namespaces = new Set<string>();
+  const runnerImports = new Set<number>();
   let importsRunner = false;
   const skip = new Set<number>(); // tokens of import statements
 
@@ -1614,6 +1619,7 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
       }
       const module = tokens[j]?.type === "str" ? tokens[j]!.value : "";
       skip.add(j);
+      if (RUNNER_MODULES.has(module)) for (let i = k; i <= j; i++) runnerImports.add(i);
       if (typeOnly || !module) continue;
       if (RUNNER_MODULES.has(module) && tok.value === "import") {
         importsRunner = true;
@@ -1623,6 +1629,7 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
           if (globals.has(name) && local !== name) block(tok, `${name} imported as ${local}`);
           imported.add(local);
           if (globals.has(name)) importedApi.add(local);
+          if (RUNNER_NAMESPACES.has(name)) namespaces.add(local);
         }
       } else {
         importOf(tok, module);
@@ -1633,14 +1640,18 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
 
   const runner = importsRunner ? imported : globals;
   const runnerApi = importsRunner ? importedApi : globals;
+  const syntax = syntaxOf(tokens, typed);
+  const types = typed && namespaces.size > 0 ? typePositions(syntax) : undefined;
+  const reaches = (name: string): boolean => globals.has(name) || runner.has(name);
   for (let k = 0; k < tokens.length; k++) {
     const tok = tokens[k]!;
     if (tok.type !== "id" || skip.has(k)) continue;
     const previous = tokens[k - 1]?.value;
     const next = tokens[k + 1]?.value;
-    if (["globalThis", "global", "window"].includes(tok.value) && previous !== ".") {
+    // A `.` before the name makes it a member (`dom.window`), but `...window` spreads the global object itself.
+    if (GLOBAL_OBJECTS.has(tok.value) && (previous !== "." || isSpread(tokens, k))) {
       // `globalThis.it`, `globalThis["it"]`, and the global object as a value (`const { it } = globalThis`).
-      if (next !== "." || globals.has(tokens[k + 2]?.value ?? "") || runner.has(tokens[k + 2]?.value ?? "")) {
+      if (next === "." ? reaches(tokens[k + 2]?.value ?? "") : !harmlessGlobalUse(syntax, k, reaches, runnerImports)) {
         block(tok, `${tok.value} access to the runner`);
       }
       continue;
@@ -1649,6 +1660,8 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
     // An object key (`{ test: 1 }`, a type literal), not the binding.
     if (next === ":" && (previous === "{" || previous === "," || previous === ";")) continue;
     const api = runnerApi.has(tok.value);
+    // A type (`as jest.Mock`), not the object. `typeof jest.fn` names the value, so it is checked like one.
+    if (types?.has(k) && namespaces.has(tok.value) && next === "." && tokens[k + 2]?.type === "id" && previous !== "typeof") continue;
     let j = k + 1;
     let called = false;
     let reason: string | undefined;
@@ -1696,6 +1709,12 @@ const TYPE_ARGUMENTS_MAX = 1000;
  */
 function typeArguments(tokens: Token[], open: number): number {
   if (!tokens[open]?.joined) return -1;
+  const end = typeListClose(tokens, open);
+  return end >= 0 && tokens[end + 1]?.value === "(" && tokens[end + 1]!.joined ? end : -1;
+}
+
+/** The index of the `>` that closes the list of types opening with the `<` at `open`, or `-1`: see `typeArguments`. */
+function typeListClose(tokens: Token[], open: number): number {
   const stack: string[] = [];
   const last = Math.min(tokens.length, open + TYPE_ARGUMENTS_MAX);
   for (let i = open; i < last; i++) {
@@ -1714,7 +1733,7 @@ function typeArguments(tokens: Token[], open: number): number {
       i++; // `=>`
     } else if (v === ">") {
       if (stack.pop() !== "<") return -1;
-      if (stack.length === 0) return tokens[i + 1]?.value === "(" && tokens[i + 1]!.joined ? i : -1;
+      if (stack.length === 0) return i;
     } else if (v === ";") {
       if (stack[stack.length - 1] !== "{") return -1;
     } else if (![",", "|", "&", ":", "?", "."].includes(v)) {
@@ -1733,6 +1752,321 @@ function typeArguments(tokens: Token[], open: number): number {
 function testTypeArguments(tokens: Token[], open: number): number {
   if (tokens[open - 2]?.value === "." && !TYPED_TEST_API.has(tokens[open - 1]!.value)) return -1;
   return typeArguments(tokens, open);
+}
+
+/** The names of the global object rule B follows. */
+const GLOBAL_OBJECTS = new Set(["globalThis", "global", "window"]);
+/** Properties of the global object that are, or return, the global object again (in a browser-like environment too). */
+const GLOBAL_SELF = new Set([...GLOBAL_OBJECTS, "self", "frames", "parent", "top", "valueOf"]);
+/** The runner's namespace objects: no member of theirs registers a test. */
+const RUNNER_NAMESPACES = new Set(["jest", "vi"]);
+const DECLARES = new Set(["let", "const", "var"]);
+const FUNCTION = new Set(["function"]);
+const TYPEOF = new Set(["typeof"]);
+const DELETE_OR_TYPEOF = new Set(["delete", "typeof"]);
+/** Keywords directly before a `(` that opens a group. Not `of`, which may be a function's name. */
+const GROUP_AFTER = new Set([
+  "return", "typeof", "case", "do", "else", "in", "new", "delete", "void", "throw", "instanceof", "yield", "await", "default",
+]);
+/** Punctuation directly before a `(` that opens a group; `!`, `.`, `>`, `)` and `}` are decided in `isGroup`. */
+const GROUP_AFTER_PUNCT = new Set(["=", "(", ",", "[", "{", ";", ":", "?", "&", "|", "+", "-", "*", "/", "%", "^", "~", "<"]);
+/** Statement heads: `if (…)` is followed by a statement, not by a call's argument list. */
+const STATEMENT_HEADS = new Set(["if", "for", "while", "with", "switch", "catch"]);
+const BLOCK_AFTER = new Set(["else", "try", "finally", "catch", "do"]);
+/** Operators a type may start with. */
+const TYPE_PREFIX = new Set(["keyof", "typeof", "readonly", "unique"]);
+
+/** The tokens with their brackets paired. The tokenizer faults on an unpaired bracket, so every file read has a full map. */
+interface Syntax {
+  tokens: Token[];
+  typed: boolean;
+  /** The index of the bracket that pairs with the `(`, `[`, `{` or closing bracket at an index. */
+  partner: Map<number, number>;
+  /** The index of the innermost bracket open around each token; `-1` at the top level. */
+  parent: number[];
+  /** The index of the first token after each template literal: no expression or type inside one goes on there. */
+  afterTemplate: Set<number>;
+}
+
+function syntaxOf(tokens: Token[], typed: boolean): Syntax {
+  const partner = new Map<number, number>();
+  const parent: number[] = [];
+  const afterTemplate = new Set<number>();
+  const open: number[] = [];
+  tokens.forEach((tok, k) => {
+    const closes = tok.type === "punct" && (tok.value === ")" || tok.value === "]" || tok.value === "}");
+    if (closes) {
+      const at = open.pop();
+      if (at !== undefined) partner.set(at, k).set(k, at);
+    }
+    parent.push(open[open.length - 1] ?? -1);
+    if (tok.type === "punct" && CLOSE[tok.value]) open.push(k);
+    if (tok.template?.end !== undefined) afterTemplate.add(tok.template.end);
+  });
+  return { tokens, typed, partner, parent, afterTemplate };
+}
+
+const isPunct = (tok: Token | undefined, value: string): boolean => tok?.type === "punct" && tok.value === value;
+const isArrow = (tokens: Token[], k: number): boolean => isPunct(tokens[k], "=") && isPunct(tokens[k + 1], ">");
+
+/** Whether `...` directly precedes token `k`. */
+function isSpread(tokens: Token[], k: number): boolean {
+  return isPunct(tokens[k - 1], ".") && isPunct(tokens[k - 2], ".") && isPunct(tokens[k - 3], ".");
+}
+
+/** A keyword, not a property spelled like one (`x.return`). */
+function isKeyword(tokens: Token[], k: number, words: ReadonlySet<string>): boolean {
+  return tokens[k]?.type === "id" && words.has(tokens[k]!.value) && !isPunct(tokens[k - 1], ".");
+}
+
+/** Whether `let`, `const` or `var` at `k` declares what follows it on its line; after `as const`, a line break follows. */
+function isDeclarator(tokens: Token[], k: number): boolean {
+  return isKeyword(tokens, k, DECLARES) && tokens[k + 1]?.line === tokens[k]!.line;
+}
+
+/**
+ * Rule B (issue #201): whether the global object named at `k`, with no `.` directly after it, is used in a way that
+ * cannot reach a test function. Only these uses are; any other one blocks the file, as before:
+ * - the name is not the global object: `declaresName`. No scope is tracked, so every other use of the name in the
+ *   file is still read as the global object;
+ * - `typeof window` with nothing read from the result;
+ * - the first argument of `jest.spyOn` / `vi.spyOn` before a string literal that names another property;
+ * - in a TypeScript file, a member with another literal name read through a cast in parentheses (`castMember`).
+ */
+function harmlessGlobalUse(syntax: Syntax, k: number, reaches: (name: string) => boolean, runnerImports: ReadonlySet<number>): boolean {
+  const { tokens } = syntax;
+  return declaresName(syntax, k) ||
+    (isKeyword(tokens, k - 1, TYPEOF) && operandEnds(tokens, k + 1)) ||
+    spiesOnProperty(tokens, k, reaches, runnerImports) ||
+    castMember(syntax, k, reaches);
+}
+
+/** Whether the operand of `typeof` ends before `k`: no computed access, call, optional chain, non-null `!` or template. */
+function operandEnds(tokens: Token[], k: number): boolean {
+  const tok = tokens[k];
+  if (!tok) return true;
+  if (tok.type === "str") return false;
+  if (isPunct(tok, "!")) return isPunct(tokens[k + 1], "="); // `!==`
+  if (isPunct(tok, "?")) return !isPunct(tokens[k + 1], ".");
+  return !(isPunct(tok, ".") || isPunct(tok, "[") || isPunct(tok, "("));
+}
+
+/**
+ * Whether the name at `k` is only declared or used as a key there, so it is no use of the global object: a variable
+ * (`const window = …`), an object key or an annotated member or parameter (`{ window: 30 }`, `(window?: Window)`), a
+ * parameter of an arrow function or of a `function` (`(window) => …`, `window => …`), or a name in a destructuring
+ * pattern of a declaration or such a parameter (`const { window } = dom`). A default value is an expression.
+ */
+function declaresName(syntax: Syntax, k: number): boolean {
+  const { tokens, partner, parent } = syntax;
+  const prev = tokens[k - 1];
+  if (isDeclarator(tokens, k - 1) || isArrow(tokens, k + 1)) return true;
+  const first = isPunct(prev, "(") || isPunct(prev, "{") || isPunct(prev, ",");
+  const annotated = isPunct(tokens[k + 1], ":") || (isPunct(tokens[k + 1], "?") && isPunct(tokens[k + 2], ":"));
+  if (annotated && (first || isPunct(prev, ";"))) return true;
+  if (!first) return false;
+  const open = parent[k]!;
+  if (isParameterList(syntax, open)) return true;
+  if (!isPunct(tokens[open], "{") || partner.get(open) === undefined) return false;
+  const beforePattern = tokens[open - 1];
+  return isDeclarator(tokens, open - 1) ||
+    ((isPunct(beforePattern, "(") || isPunct(beforePattern, ",")) && isParameterList(syntax, parent[open]!));
+}
+
+/** Whether the bracket at `open` opens the parameters of an arrow function without a return type, or of a `function`. */
+function isParameterList({ tokens, partner }: Syntax, open: number): boolean {
+  if (!isPunct(tokens[open], "(")) return false;
+  const named = tokens[open - 1]?.type === "id" && !isKeyword(tokens, open - 1, FUNCTION) ? open - 2 : open - 1;
+  return isArrow(tokens, partner.get(open)! + 1) || isKeyword(tokens, named, FUNCTION);
+}
+
+/**
+ * Whether the name at `k` is the first argument of `jest.spyOn(…)` or `vi.spyOn(…)` and the second is a whole string
+ * literal that names neither a runner function nor the global object again. `jest` and `vi` count only when the file
+ * uses each of them as the runner's object: every occurrence outside an import from the runner is followed by `.`
+ * (or is a key), so no local or foreign binding of that name exists.
+ */
+function spiesOnProperty(tokens: Token[], k: number, reaches: (name: string) => boolean, runnerImports: ReadonlySet<number>): boolean {
+  const namespace = tokens[k - 4];
+  if (!isPunct(tokens[k - 1], "(") || tokens[k - 2]?.value !== "spyOn" || !isPunct(tokens[k - 3], ".")) return false;
+  if (!isKeyword(tokens, k - 4, RUNNER_NAMESPACES)) return false;
+  const name = tokens[k + 2];
+  if (!isPunct(tokens[k + 1], ",") || name?.quoted !== true || reaches(name.value) || GLOBAL_SELF.has(name.value)) return false;
+  if (!isPunct(tokens[k + 3], ",") && !isPunct(tokens[k + 3], ")")) return false;
+  return tokens.every((tok, i) => tok.type !== "id" || tok.value !== namespace!.value || runnerImports.has(i) ||
+    isPunct(tokens[i + 1], ".") || (isPunct(tokens[i - 1], ".") && !isSpread(tokens, i)) ||
+    (isPunct(tokens[i + 1], ":") && (isPunct(tokens[i - 1], "{") || isPunct(tokens[i - 1], ","))));
+}
+
+/**
+ * Whether the global object at `k` is cast in parentheses that hold nothing else (`(globalThis as T)`, also nested:
+ * `((window as unknown) as T)`) and only a member with a literal name is read from it, or written. A name that leads to
+ * the global object again (`(globalThis as any).window`) is read on: it needs such a member itself, or is only
+ * assigned to, deleted or the operand of `typeof`.
+ */
+function castMember(syntax: Syntax, k: number, reaches: (name: string) => boolean): boolean {
+  const { tokens, typed, partner } = syntax;
+  if (!typed) return false;
+  let start = k;
+  let end = k; // the last token of the operand read so far
+  while (isCast(tokens, end + 1)) {
+    let after = end + 1;
+    while (isCast(tokens, after)) {
+      after = typeEnd(syntax, after + 1);
+      if (after < 0) return false;
+    }
+    if (!isPunct(tokens[start - 1], "(") || partner.get(start - 1) !== after) return false;
+    start--;
+    end = after;
+  }
+  if (start === k || !isGroup(syntax, start)) return false;
+  while (isPunct(tokens[end + 1], ".") && tokens[end + 2]?.type === "id") {
+    const name = tokens[end + 2]!.value;
+    if (reaches(name)) return false;
+    if (!GLOBAL_SELF.has(name)) return true;
+    end += 2;
+  }
+  if (isPunct(tokens[end + 1], "=") && !isPunct(tokens[end + 2], "=")) return true;
+  return isKeyword(tokens, start - 1, DELETE_OR_TYPEOF) && operandEnds(tokens, end + 1);
+}
+
+/** Whether `as` or `satisfies` at `k` goes on with the expression before it: TypeScript wants it on the same line. */
+function isCast(tokens: Token[], k: number): boolean {
+  const tok = tokens[k];
+  return tok?.type === "id" && (tok.value === "as" || tok.value === "satisfies") && tokens[k - 1]?.line === tok.line;
+}
+
+/**
+ * Whether the `(` at `open` surely groups an expression. The `(` of a call (`f(window as any)`, also after `?.`, `!`,
+ * type arguments or a line break) passes its content on, so anything not listed here is `false`.
+ */
+function isGroup(syntax: Syntax, open: number): boolean {
+  const { tokens, partner, afterTemplate } = syntax;
+  if (open === 0) return true;
+  if (afterTemplate.has(open)) return false; // a tagged template's result is called
+  const prev = tokens[open - 1]!;
+  if (prev.template) return true; // the start of a `${…}` substitution
+  if (prev.type === "id") return isKeyword(tokens, open - 1, GROUP_AFTER);
+  if (prev.type !== "punct") return prev.quoted === true; // no string can be called (`import './a'` without a `;`)
+  if (prev.value === ".") return isSpread(tokens, open);
+  if (prev.value === ">") return isPunct(tokens[open - 2], "="); // `=> (…)`
+  if (prev.value === "!") return isGroup(syntax, open - 1); // prefix `!`, not `x!(…)`
+  if (prev.value === ")") return isKeyword(tokens, partner.get(open - 1)! - 1, STATEMENT_HEADS);
+  if (prev.value === "}") {
+    // A block, not a function expression that is called: `if (…) {}`, `else {}`, `=> {}`.
+    const head = partner.get(open - 1)! - 1;
+    return isKeyword(tokens, head, BLOCK_AFTER) || (isPunct(tokens[head], ">") && isPunct(tokens[head - 1], "=")) ||
+      (isPunct(tokens[head], ")") && isKeyword(tokens, partner.get(head)! - 1, STATEMENT_HEADS));
+  }
+  return GROUP_AFTER_PUNCT.has(prev.value);
+}
+
+/**
+ * The index after the type that starts at `start`, or `-1` when it is not read. A type is names (`a.B`), string
+ * literals, `{…}`, `[…]`, `(…)`, `(…) => T`, with type arguments, `[]` and `['key']` after them, joined by `|` and `&`.
+ * It ends as early as it may: what follows is read as code, where a runner name blocks.
+ */
+function typeEnd({ tokens, partner, afterTemplate }: Syntax, start: number): number {
+  // Nothing goes on past the end of a template literal that began before the type.
+  const at = (k: number, value: string): boolean => isPunct(tokens[k], value) && !afterTemplate.has(k);
+  let i = start;
+  if (at(i, "|") || at(i, "&")) i++;
+  for (;;) {
+    while (isKeyword(tokens, i, TYPE_PREFIX)) i++;
+    const tok = tokens[i];
+    if (tok?.type === "id") {
+      i++;
+      while (at(i, ".") && tokens[i + 1]?.type === "id") i += 2;
+      if (at(i, "<") && tokens[i]!.line === tokens[i - 1]!.line) {
+        const close = typeListClose(tokens, i);
+        if (close < 0) return -1;
+        i = close + 1;
+      }
+    } else if (tok?.quoted === true) {
+      i++;
+    } else if (at(i, "(") || at(i, "{") || at(i, "[")) {
+      const parameters = at(i, "(");
+      i = partner.get(i)! + 1;
+      if (parameters && isArrow(tokens, i)) {
+        i += 2;
+        continue; // the type the function returns
+      }
+    } else {
+      return -1;
+    }
+    while (at(i, "[") && tokens[i]!.line === tokens[i - 1]!.line) {
+      const close = tokens[i + 1]?.quoted === true ? i + 2 : i + 1;
+      if (!isPunct(tokens[close], "]")) break;
+      i = close + 1;
+    }
+    // `|` and `&` join types; `||` and `&&` are operators on the expression before.
+    const joins = (at(i, "|") || at(i, "&")) && !isPunct(tokens[i + 1], "|") && !isPunct(tokens[i + 1], "&");
+    if (!joins) return i;
+    i++;
+  }
+}
+
+/**
+ * Rule A (issue #201): the tokens of a TypeScript file that are surely in a type: after `as` / `satisfies`, in the
+ * annotation of a variable or a parameter, in a type alias or an interface, and in the type arguments of a call. A name
+ * there is erased before the file runs. Any other position (a return type, a class field, `<T>x`) is not listed, so a
+ * runner name in it blocks as before. `{ load: jest.Mock }` is an object type only inside one of these.
+ */
+function typePositions(syntax: Syntax): Set<number> {
+  const { tokens, partner } = syntax;
+  const types = new Set<number>();
+  for (let k = 0; k < tokens.length; k++) {
+    const start = typeAnchor(syntax, k);
+    if (start < 0) continue;
+    const opening = tokens[start]!;
+    const end = isPunct(opening, "<") ? typeArguments(tokens, start)
+      : tokens[k]!.value === "interface" ? partner.get(start)!
+      : typeEnd(syntax, start);
+    if (end <= start) continue;
+    for (let i = start; i < end; i++) types.add(i);
+    k = end - 1;
+  }
+  return types;
+}
+
+/** The index where a type starts because of token `k`, or `-1`; see `typePositions`. */
+function typeAnchor(syntax: Syntax, k: number): number {
+  const { tokens, partner, parent } = syntax;
+  const tok = tokens[k]!;
+  const prev = tokens[k - 1];
+  if (isCast(tokens, k)) {
+    // `x as T`: an operand directly before, and not a call of something named `as`.
+    const operand = prev!.type === "str" || (prev!.type === "id"
+      ? !OPERAND_FOLLOWS.has(prev!.value) || isPunct(tokens[k - 2], ".") || (prev!.value === "const" && isCast(tokens, k - 2))
+      : [")", "]", "}", "!"].includes(prev!.value) || (prev!.value === ">" && !isPunct(tokens[k - 2], "=")));
+    return operand && tokens[k + 1]?.joined !== true ? k + 1 : -1;
+  }
+  if (isPunct(tok, "<")) return prev?.type === "id" ? k : -1;
+  if (isPunct(tok, ":")) {
+    // `let name: T`, `let name!: T`; `(name: T`, `(name?: T`, `, { a, b }: T` directly in a parameter list.
+    let name = isPunct(prev, "!") || isPunct(prev, "?") ? k - 2 : k - 1;
+    if (tokens[name]?.type === "id" && isDeclarator(tokens, name - 1)) return k + 1;
+    if (isPunct(tokens[name], "}") || isPunct(tokens[name], "]")) name = partner.get(name)!;
+    else if (tokens[name]?.type !== "id") return -1;
+    return (isPunct(tokens[name - 1], "(") || isPunct(tokens[name - 1], ",")) && isPunct(tokens[parent[k]!], "(") ? k + 1 : -1;
+  }
+  const next = tokens[k + 1];
+  if (tok.type !== "id" || isPunct(prev, ".") || next?.type !== "id" || next.line !== tok.line) return -1;
+  if (tok.value !== "type" && tok.value !== "interface") return -1;
+  // `type Name<…> = T`, `interface Name<…> extends A, B {…}`
+  let i = k + 2;
+  if (isPunct(tokens[i], "<")) {
+    i = typeListClose(tokens, i) + 1;
+    if (i === 0) return -1;
+  }
+  if (tok.value === "type") return isPunct(tokens[i], "=") && !isPunct(tokens[i + 1], "=") ? i + 1 : -1;
+  if (tokens[i]?.value === "extends") {
+    do {
+      i = typeEnd(syntax, i + 1);
+      if (i < 0) return -1;
+    } while (isPunct(tokens[i], ","));
+  }
+  return isPunct(tokens[i], "{") ? i : -1;
 }
 
 /** `typed`: the file is TypeScript, so a test or suite call may have type arguments (`testTypeArguments`). */
