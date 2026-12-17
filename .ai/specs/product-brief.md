@@ -136,6 +136,34 @@ Lessons from the A02 blind runs (inputs for `propose`; runs 1–2 on Pilot A, ru
 - Success for `check` (the check-only part of 0.1, D15 step 1; 0.1 is not narrowed) means reliable rule-to-test linking, detection of every supported weakening case (removed safeguards), and a useful contract-change report. The check-only pilot is judged on these. Bug detection beyond that, including the seeded-violation target, is judged only once `analyze`/`generate` exist. `[DOCUMENT]` D23; owner answers to Q10, Q12
 - What must not get worse: provider terms compliance (R02) and the safety of running untrusted repository code (R04). `[DOCUMENT]` D05, D10
 
+## Definition of success
+
+Owner decision 2026-12-17 (D42). `[DOCUMENT]` D42
+
+**Summit (step 0).** In an external project, a person working alone with AI agents, without help from the author of invariantly, detects before merge, thanks to an invariantly warning, a real regression of a rule approved earlier. On the same commit their existing checks were green. They reproduce the fault, fix it, and keep the result of the same probe after the fix. The safe version reaches the main branch.
+
+- The moment of success is the merge of the fix with the evidence kept. Durability of the evidence and repetition in a second project are measured separately.
+- A real catch in the author's own pilot is "first evidence of effectiveness", not the summit.
+- A deliberately planted fault never counts as the summit.
+- "Proof of protection lost" (a reason to review) and "violation reproduced" (a real regression) are always kept apart in the CLI, the docs and any export.
+
+**Steps back from the summit:**
+
+| Step | What must be true |
+|---|---|
+| -1 | An external person uses the tool unaided in normal work. |
+| -2 | The result lets them tell apart a product fault, a missing report, a weakened test, a safe refactoring and a deliberate rule change. |
+| -3 | A changed or weakened test does not silently inherit an earlier confirmation. |
+| -4 | For a rule there is a positive and a negative probe: the test passes on correct code and fails on the right assertion after a deliberate violation. |
+| -5 | The result belongs to the right commit, package, job and attempt. |
+| -6 | The owner names the promise, the consequence of breaking it, and allowed, forbidden and borderline examples. |
+| -7 | The tool starts on someone else's repository with one command, also a large one. |
+| -8 | An outside person understands what the tool is for. |
+
+**Rule for choosing work.** Every larger task names its step, a concrete user problem and an acceptance probe. Counts of features, releases, matched entries or generated proposals are not measures of success.
+
+**State on 2026-12-17 (0.0.19).** Step -7 and the basics of -6 exist but are unverified with outside users; -5 is partial; -4 and -3 are not built; -2 to 0 need outside users.
+
 ## Scope
 
 - **Now (0.1, owner decision):**
@@ -240,6 +268,7 @@ Lessons from the A02 blind runs (inputs for `propose`; runs 1–2 on Pilot A, ru
 | D39 | 2026-12-16 | Owner answers Q1–Q15 of `.ai/specs/2026-12-16-local-runner-directed-passes.md`, all as recommended: `analyze --runner local --passes <n>` (opt-in, 2–12, `analyze` only) runs passes one after another, each a fresh conversation over a scope invariantly derives from the work tree without a model (documentation first, then the source tree split and packed by directory, fixed skip list); the tools refuse paths outside the pass's scope; `--timeout` per pass; candidates merged in pass order with exact duplicates removed by `propose`'s statement rule, near-duplicates kept; a model-side pass failure is reported and the run continues, a server or environment failure stops it (refined by Q13); INV-14 and INV-32 re-worded plus one new rule, and INV-16 and INV-18 re-worded for the new exit meaning (Q7); optional `passes[]` in `analyze --json` (additive, approved here for `BACKWARD_COMPATIBILITY.md` §3); `--plan-only` prints the plan without connecting; one pre-registered A02 per `n`, never pooled; the `claude` runner is out of scope. Q13 (c): `context-exhausted` stops the run (exit `2`); a pass `timeout` continues only when that pass had received a reply, otherwise it stops the run. Q14 (b): with no kept candidate the run exits `2` when any pass timed out, else `1`. Q15 (b): documentation is packed like source, into passes in proportion to its share of the bytes (at least 1, counted towards `n`), always before the source passes. | A02 measurements 4 and 5 (#171, #173): valid output but 5.9% and 11.8% coverage; the model read two source files, or stopped by itself, so what one conversation reads is the limit. | project owner | active (spec answered; phase 1 may start) | when the first passes-mode measurement is recorded | owner approves a superseding row | `[DOCUMENT]` owner answers of 2026-12-16 in `.ai/specs/2026-12-16-local-runner-directed-passes.md` (*Owner answer* column) | none |
 | D40 | 2026-12-16 | Owner answer Q16 of `.ai/specs/2026-12-16-local-runner-directed-passes.md`, amending D39 (Q2, the walk): in passes mode the plan's walk enters no directory whose name starts with a dot, at any depth. Such directories are listed with the skipped directories ("directories not entered": names, deduplicated, byte order, cleaned for printing); `.git` stays unlisted; files whose own name starts with a dot are still planned. Because a pass's scope is its planned files, the tools refuse those paths in passes mode as out of scope. Single-pass mode is unchanged byte for byte. The name `plan-v1` is kept (not released, not measured). Known limit: real documentation or source kept under a dot-directory is not planned. | `--plan-only --passes 12` on a private pilot repository put 8 of 12 passes on documentation that was almost entirely agent tooling under dot-directories at the root (about 60% of the planned bytes), left the product's own documentation at the end of the eighth pass, put the whole API source into one pass, and entered a virtual-environment directory. | project owner | active (applied in the phase-1 implementation PR #177) | when the first passes-mode measurement is recorded | owner approves a superseding row | `[DOCUMENT]` owner decision of 2026-12-16 on PR #177, recorded as Q16 in `.ai/specs/2026-12-16-local-runner-directed-passes.md` | amends D39 (Q2) |
 | D41 | 2026-12-17 | init, propose, link and analyze can be narrowed to one directory of the repository. The owner amended Q5 on 2026-12-17 to include scoped apply in the same design. | A fixed reading budget sampled only 6 of about 100 packages in a root run. | project owner | active (implemented in 0.0.19, PR #197; acceptance trial passed on 2026-12-17) | before accepting the implementation PR | owner approves a superseding row | `[DOCUMENT]` owner instruction of 2026-12-17, recorded in `.ai/specs/2026-12-17-directory-scope.md` | none |
+| D42 | 2026-12-17 | Definition of success: the summit is a real regression of an approved rule, detected before merge thanks to an invariantly warning while the existing checks were green, by a person working alone with AI agents in an external project without help from the author, then reproduced, fixed and merged with the evidence kept. Eight steps (-1 to -8) lead back from it; every larger task names its step, a concrete user problem and an acceptance probe. Full text, including what does not count: see Definition of success. | Until now the project measured whether the tool works (rules found, entries matched), not whether it reaches its purpose; planning needs one observable end point and the steps that lead to it. | project owner | active | at the pilot summary on 2027-01-12 | owner approves a superseding row | `[DOCUMENT]` owner decision of 2026-12-17, recorded in this brief (*Definition of success*) | none |
 
 ## Riskiest assumptions
 
