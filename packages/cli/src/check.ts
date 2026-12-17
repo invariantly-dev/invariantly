@@ -151,6 +151,13 @@ const TEST_API = new Set([
   "skip", "only", "todo", "each", "for", "concurrent", "sequential", "fails", "failing", "skipIf", "runIf",
   "extend", "scoped", "shuffle", "override",
 ]);
+/**
+ * Members of `TEST_API` that may take type arguments before their call (issue #198): those called with a table or a
+ * title. Not `extend`, `scoped`, `override` (fixtures), `skipIf` or `runIf` (a condition).
+ */
+const TYPED_TEST_API = new Set([
+  "skip", "only", "todo", "each", "for", "concurrent", "sequential", "fails", "failing", "shuffle",
+]);
 
 const INVOKE = new Set(["call", "apply", "bind"]);
 /** Node's built-in modules imported without `node:` (a helper there registers no test). */
@@ -905,6 +912,8 @@ export interface ScanOptions {
   /**
    * With `jsx`, the file is TSX (`.tsx`): an element's tag name may carry type arguments (`<Table<Row> />`), and
    * `<T>(…) => …` after `:` or in a type alias is a generic function type, not an element (issue #192).
+   * With `jsx` and without this, the file is JavaScript: it has no type arguments, so a `<` after a test or suite
+   * function is a comparison (issue #198).
    */
   typescript?: boolean;
 }
@@ -1515,9 +1524,10 @@ export interface JsScan {
 /** Scans a vitest/jest test file: its tests and suites, and the first lexical fault, if any. */
 export function scanTests(source: string, options: ScanOptions = {}): JsScan {
   const { tokens, fault } = tokenize(source, options.jsx === true, options.jsx === true && options.typescript === true);
-  const { blocked, external, names } = runnerUse(tokens);
+  const typed = options.jsx !== true || options.typescript === true;
+  const { blocked, external, names } = runnerUse(tokens, typed);
   const callees: string[] = [];
-  const tests = testsIn(tokens, callees);
+  const tests = testsIn(tokens, typed, callees);
   if (names) tests.forEach((t, i) => {
     if (!names.has(callees[i]!)) t.outsideRunner = true;
   });
@@ -1528,9 +1538,9 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  * Phase 4 (`.each` templates): whether the runner's API is used only in ways the scan reads. A template may take a
  * report entry only when no test the scan cannot see could have produced it, so:
  * - A. a runner binding may appear only as
- *   the callee of a direct call or of a modifier chain call with plain argument lists (a binding that is no test or
- *   suite function may take type arguments before its call, `vi.fn<() => number>()`, read by `typeArguments`, issue
- *   #188); any other occurrence (a
+ *   the callee of a direct call or of a modifier chain call with plain argument lists (type arguments before a call
+ *   are read by `typeArguments` on a binding that is no test or suite function, `vi.fn<() => number>()`, issue #188,
+ *   and by `testTypeArguments` on one that is, `it.each<Row>(rows)(…)`, issue #198); any other occurrence (a
  *   value in an object, array, argument, assignment or return, `typeof`, an element access, a spread, an optional
  *   call, a parenthesised or comma callee, `.call` / `.apply` / `.bind`, `test.extend`, a property outside the test
  *   API), an alias of a test or suite function, and a namespace or default import of the runner block the file.
@@ -1542,7 +1552,7 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  *   and `globalThis` / `global` / `window` access to a runner name (or the global object used as a value) block the file;
  * - C. `external` is the first import of a module other than the runner and Node's built-ins, even for side effects.
  */
-function runnerUse(tokens: Token[]): Pick<JsScan, "blocked" | "external"> & { names?: ReadonlySet<string> } {
+function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "external"> & { names?: ReadonlySet<string> } {
   let blocked: JsScan["blocked"];
   let external: JsScan["external"];
   const block = (tok: Token, reason: string): void => {
@@ -1650,9 +1660,9 @@ function runnerUse(tokens: Token[]): Pick<JsScan, "blocked" | "external"> & { na
         else if (api && !TEST_API.has(modifier)) reason = `${tok.value}.${modifier}`;
         else if (api && modifier === "extend") reason = `${tok.value}.extend`;
         j += 2;
-      } else if (t.value === "<" && !api) {
-        // `vi.fn<() => number>()`: type arguments of a call on a binding that is no test or suite function.
-        const end = typeArguments(tokens, j);
+      } else if (t.value === "<") {
+        // Type arguments of a call: `vi.fn<() => number>()`, `it.each<Row>(rows)(…)`.
+        const end = !api ? typeArguments(tokens, j) : typed ? testTypeArguments(tokens, j) : -1;
         if (end < 0) break;
         j = end + 1;
       } else if (t.value === "(") {
@@ -1714,8 +1724,22 @@ function typeArguments(tokens: Token[], open: number): number {
   return -1;
 }
 
-function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
+/**
+ * The index of the `>` that closes type arguments opening at `open` in the chain of a test or suite call (issue #198),
+ * or `-1`: a list `typeArguments` reads, directly after the function itself (`it<Ctx>(…)`) or after a member that
+ * takes a table or a title (`it.each<Row>(…)`). `runnerUse` and `testsIn` both use it, so a file is no longer blocked
+ * exactly when the test is read.
+ */
+function testTypeArguments(tokens: Token[], open: number): number {
+  if (tokens[open - 2]?.value === "." && !TYPED_TEST_API.has(tokens[open - 1]!.value)) return -1;
+  return typeArguments(tokens, open);
+}
+
+/** `typed`: the file is TypeScript, so a test or suite call may have type arguments (`testTypeArguments`). */
+function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): FoundTest[] {
   const found: FoundTest[] = [];
+  // Type arguments read in a test or suite call's chain: the index of `<` → the index of the `>` that closes them.
+  const typeLists = new Map<number, number>();
   type Frame = {
     close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true; levels: TitleLevel[];
     /** Opened by a test or suite call (its argument list). */
@@ -1744,6 +1768,12 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
   let lastTemplate: Token | undefined;
 
   for (let k = 0; k < tokens.length; k++) {
+    const listEnd = typeLists.get(k);
+    if (listEnd !== undefined) {
+      // Nothing inside type arguments is code: no test call, title or marker, and no arrow function.
+      k = listEnd;
+      continue;
+    }
     const tok = tokens[k]!;
     const top = stack[stack.length - 1]!;
     if (tok.template && !tok.nested) lastTemplate = tok;
@@ -1791,6 +1821,11 @@ function testsIn(tokens: Token[], callees: string[] = []): FoundTest[] {
       if (t.type === "punct" && t.value === "." && next?.type === "id") {
         modifiers.push(next.value);
         j += 2;
+      } else if (typed && t.value === "<") {
+        const end = testTypeArguments(tokens, j);
+        if (end < 0) break;
+        typeLists.set(j, end);
+        j = end + 1;
       } else if (t.type === "punct" && t.value === "(") {
         const end = matchingParen(tokens, j);
         const after = tokens[end + 1];
