@@ -8,6 +8,7 @@ import { parse } from "yaml";
 // @ts-expect-error -- plain ESM script without type declarations
 import { main, render } from "../../../action/run.mjs";
 import { QUIET_GIT_ENV } from "./quiet-git.js";
+import { cli, put, PY_TEST, pytestReport, registry, repository, SLOW } from "./report-directory-fixture.js";
 
 // The GitHub Action (action.yml + action/run.mjs). Tests marked [INV-10] guard: no AI call, no secret, and
 // a job result driven only by coverage (exit 1) or setup errors (exit 2), never by a contract change.
@@ -620,6 +621,148 @@ describe("action render()", () => {
             summary: [`Provenance: not required; 1 of 3 reports match ${TARGET}; 1 mismatch; 1 not checked.`],
             log: ["Provenance: not required; 1 of 3 reports match commit 9dbfde5 and run 102 attempt 1; 1 mismatch; 1 not checked."],
           });
+        });
+      });
+
+      /** The report's directory (.ai/specs/2026-12-17-report-directory-binding.md, step 6; CLIs from 0.0.20 on). */
+      describe("Provenance line of a registry below the work-tree root", () => {
+        const provenanceLines = (r: Rendered) => ({
+          summary: r.summary.split("\n").filter((line) => line.startsWith("Provenance:")),
+          log: r.log.split("\n").filter((line) => line.startsWith("Provenance:")),
+        });
+        const inDirectory = (report: ReturnType<typeof status>, directory: unknown) => ({ ...report, directory });
+        const withDirectory = (required: boolean, reports: Array<ReturnType<typeof status>>, directory: unknown, change: (d: Record<string, any>) => void = () => {}) =>
+          doc(required, reports, (d) => { d.provenance.directory = directory; change(d); });
+
+        it("[INV-10] names the registry's directory between the commit and the run, in the summary and the log", () => {
+          const cases: Array<[boolean, Array<ReturnType<typeof status>>, string]> = [
+            [true, [inDirectory(status("match"), "packages/a")], "Provenance: required; 1 of 1 report matches commit `9dbfde5`, directory `packages/a` and run `102` attempt `1`."],
+            [false, [inDirectory(status("mismatch", ["directory"]), "packages/b")], "Provenance: not required; 0 of 1 report matches commit `9dbfde5`, directory `packages/a` and run `102` attempt `1`; 1 mismatch."],
+            [false, [inDirectory(status("unchecked", ["directory-not-recorded"]), null)], "Provenance: not required; 0 of 1 report matches commit `9dbfde5`, directory `packages/a` and run `102` attempt `1`; 1 not checked."],
+          ];
+          for (const [required, reports, line] of cases) {
+            const stdout = withDirectory(required, reports, "packages/a");
+            const r = required ? strict(stdout, 0) : withReports(stdout, 0);
+            expect(r.exit).toBe(0);
+            expect(provenanceLines(r)).toEqual({ summary: [line], log: [line.replaceAll("`", "")] });
+          }
+          // The reasons the CLI gives (an open set) are listed per report, as before.
+          const mismatch = withReports(withDirectory(false, [inDirectory(status("mismatch", ["directory"]), "packages/b")], "packages/a"), 0);
+          expect(mismatch.summary).toContain("- `r1.json` vitest-json, 5 entries, 4 matched; provenance: mismatch (directory)\n");
+        });
+
+        it("[INV-10] names it without a CI run and without a HEAD commit too", () => {
+          const noRun = withDirectory(true, [status("match")], "a", (d) => { d.provenance.run = null; });
+          expect(provenanceLines(strict(noRun, 0))).toEqual({
+            summary: ["Provenance: required; 1 of 1 report matches commit `9dbfde5` and directory `a` (no CI run identity)."],
+            log: ["Provenance: required; 1 of 1 report matches commit 9dbfde5 and directory a (no CI run identity)."],
+          });
+          const noHead = withDirectory(false, [status("unchecked")], "a", (d) => { d.provenance.commit = null; });
+          expect(provenanceLines(withReports(noHead, 0)).summary).toEqual(["Provenance: not required; 0 of 1 report matches (no HEAD commit to compare with; registry directory `a`); 1 not checked."]);
+        });
+
+        it("[INV-10] makes a directory's text inert in the summary and keeps it on one line", () => {
+          const r = withReports(withDirectory(false, [status("match")], "a`b/<img src=x>/*c*"), 0);
+          expect(provenanceLines(r).summary).toEqual(["Provenance: not required; 1 of 1 report matches commit `9dbfde5`, directory ``a`b/<img src=x>/*c*`` and run `102` attempt `1`."]);
+        });
+
+        it("[INV-10] a null directory (registry outside the work tree) and a null recorded one render as without the field", () => {
+          const reports = [status("match"), status("unchecked")];
+          const without = withReports(doc(false, reports), 0);
+          const nulls = withReports(withDirectory(false, reports.map((report) => inDirectory(report, null)), null), 0);
+          expect(nulls).toEqual(without);
+          // A recorded directory alone (registry at the root never has one) does not change the line either.
+          const recorded = withReports(doc(false, reports.map((report) => inDirectory(report, "packages/a"))), 0);
+          expect(recorded).toEqual(without);
+        });
+
+        const malformedDirectory: Array<[string, unknown]> = [
+          ["a number", 7], ["an array", ["a"]], ["an object", { path: "a" }], ["a boolean", true],
+          ["a string with a newline", "a\nb"], ["a string with an escape character", "e\u001b[31mvil"],
+          ["a string with a NUL", "a\u0000"], ["a string with a bidirectional control", "a\u202eb"], ["a string with a line separator", "a\u2028b"],
+        ];
+        it.each(malformedDirectory)("[INV-10] exits 2 with 'unexpected CLI output' for provenance.directory as %s", (_name, value) => {
+          for (const mode of [withReports, strict]) {
+            const r = mode(withDirectory(mode === strict, [status("match")], value), 0);
+            expect(r.exit).toBe(2);
+            expect(r.summary).toContain("## ⛔ invariantly check: unexpected CLI output");
+            expect(r.summary).toContain("provenance is malformed");
+          }
+        });
+        it.each(malformedDirectory)("[INV-10] exits 2 with 'unexpected CLI output' for reports[].provenance.directory as %s", (_name, value) => {
+          const r = withReports(withDirectory(false, [status("match"), inDirectory(status("mismatch", ["directory"]), value)], "a"), 0);
+          expect(r.exit).toBe(2);
+          expect(r.summary).toContain("## ⛔ invariantly check: unexpected CLI output");
+          expect(r.summary).toContain("reports[1].provenance is malformed");
+        });
+
+        /** Documents of the built CLI of this repository: packages `a` and `b`, each with `test_price.py::test_price`. */
+        describe("with documents from the built CLI", () => {
+          const RUN_ID = ["--run-id", "123"];
+          const packages = () => {
+            const r = repository({
+              "a/invariants.yaml": registry("test_price.py::test_price"), "a/test_price.py": PY_TEST,
+              "b/invariants.yaml": registry("test_price.py::test_price"), "b/test_price.py": PY_TEST,
+              "invariants.yaml": registry("test_price.py::test_price"), "test_price.py": PY_TEST,
+            });
+            put(r.dir, { "py.xml": pytestReport() });
+            return r;
+          };
+          const stampIn = (r: ReturnType<typeof repository>, dir: string) => {
+            const s = cli(join(r.dir, dir), "stamp", join(r.dir, "py.xml"), ...RUN_ID);
+            expect(s.status, s.stderr).toBe(0);
+          };
+          const checked = (r: ReturnType<typeof repository>, file: string, strictMode: boolean) => {
+            const out = cli(r.dir, "check", file, "--report", "py.xml", ...RUN_ID, "--json", ...(strictMode ? ["--require-provenance"] : []));
+            const rendered = render({ stdout: out.stdout, stderr: out.stderr, exit: out.status, base: undefined, version, reports: true, requireProvenance: strictMode });
+            return { out, rendered };
+          };
+
+          it("[INV-10] [INV-35] the package's own report: the line names the directory, required and advisory", () => {
+            const r = packages();
+            stampIn(r, "a");
+            const at = r.head.slice(0, 7);
+            for (const strictMode of [true, false]) {
+              const { out, rendered } = checked(r, "a/invariants.yaml", strictMode);
+              expect(out.status, out.stderr).toBe(0);
+              expect(JSON.parse(out.stdout).provenance.directory).toBe("a");
+              expect(rendered.exit).toBe(0);
+              const line = `Provenance: ${strictMode ? "required" : "not required"}; 1 of 1 report matches commit \`${at}\`, directory \`a\` and run \`123\` attempt \`1\`.`;
+              expect(provenanceLines(rendered)).toEqual({ summary: [line], log: [line.replaceAll("`", "")] });
+              expect(rendered.summary).toContain("- `py.xml` junit, 1 entries, 1 matched; provenance: match\n");
+            }
+          }, SLOW);
+
+          it("[INV-10] [INV-35] a sibling's report: advisory names both directories, required is refused with the CLI's reason", () => {
+            const r = packages();
+            stampIn(r, "b");
+            const at = r.head.slice(0, 7);
+            const advisory = checked(r, "a/invariants.yaml", false);
+            expect(advisory.out.status, advisory.out.stderr).toBe(0);
+            const docJson = JSON.parse(advisory.out.stdout);
+            expect(docJson.reports[0].provenance).toMatchObject({ status: "mismatch", reasons: ["directory"], directory: "b" });
+            expect(advisory.rendered.exit).toBe(0);
+            expect(provenanceLines(advisory.rendered).summary).toEqual([`Provenance: not required; 0 of 1 report matches commit \`${at}\`, directory \`a\` and run \`123\` attempt \`1\`; 1 mismatch.`]);
+            expect(advisory.rendered.summary).toContain("provenance: mismatch (directory)");
+            expect(advisory.rendered.summary).toContain("- py.xml: provenance mismatch: directory b ≠ registry directory a; its evidence still counts (set require-provenance: true to refuse it)\n");
+            const required = checked(r, "a/invariants.yaml", true);
+            expect(required.out.status).toBe(2);
+            expect(required.out.stdout).toBe("");
+            expect(required.rendered.exit).toBe(2);
+            expect(required.rendered.summary).toContain("## ⛔ invariantly check: provenance refused\n\nProvenance: required; 1 of 1 report refused; nothing was checked.\n\n- `py.xml` provenance mismatch: directory b ≠ registry directory a\n");
+          }, SLOW);
+
+          it("[INV-10] a registry at the root: the document has no directory, and the line is the one pinned above", () => {
+            const r = packages();
+            stampIn(r, "b");
+            for (const strictMode of [true, false]) {
+              const { out, rendered } = checked(r, "invariants.yaml", strictMode);
+              expect(out.status, out.stderr).toBe(0);
+              expect(out.stdout).not.toContain("directory");
+              const line = `Provenance: ${strictMode ? "required" : "not required"}; 1 of 1 report matches commit \`${r.head.slice(0, 7)}\` and run \`123\` attempt \`1\`.`;
+              expect(provenanceLines(rendered).summary).toEqual([line]);
+            }
+          }, SLOW);
         });
       });
 
