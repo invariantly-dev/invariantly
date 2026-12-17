@@ -356,6 +356,7 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
   if (!result.ok) return fail(exitCodeFor(result.failure) as 1 | 2, describeFailure(result.failure));
 
   // 5. Sources: checked, never opened.
+  if (scope !== undefined && !scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
   const { kept, warnings } = await checkSources(root, result.candidates, { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
   if (kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneUsed()]);
 
@@ -402,6 +403,7 @@ async function analyzeLocal(
   if (!result.ok) return fail(runner.localExitCodeFor(result.failure as LocalFailure), runner.describeLocalFailure(result.failure));
 
   const version = `${promptVersion}+${system.version}`;
+  if (scope !== undefined && !scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
   const { kept, warnings } = await checkSources(root, result.candidates, { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
   const all = [...result.warnings, ...warnings];
   if (kept.length === 0) return fail(1, [...all.map((w) => `⚠ ${w}`), ...MESSAGES.noneUsed()]);
@@ -510,6 +512,7 @@ async function analyzePasses(
   // Merge: pass order, then the model's order within a pass; sources checked; exact duplicates dropped.
   const merged = result.reports.flatMap((r) => r.candidates.map((candidate) => ({ candidate, pass: r.index })));
   const origin = new Map(merged.map((m, i) => [m.candidate, { position: i + 1, pass: m.pass }]));
+  if (scope !== undefined && !scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
   const { kept, warnings } = await checkSources(root, merged.map((m) => m.candidate), { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
   const { normaliseStatement } = await import("./merge.js");
   const first = new Map<string, number>();

@@ -111,6 +111,7 @@ describe("no subscription advertising", () => {
       ...SCOPE_MESSAGES.invalid("analyze", "../x", "it is outside the work tree"),
       ...SCOPE_MESSAGES.empty("analyze", "packages/a"),
       ...SCOPE_MESSAGES.replaced("init", "packages/a"),
+      SCOPE_MESSAGES.leftover(".invariants.yaml.apply.tmp"),
       ...SCOPE_MESSAGES.brokenInstall("link"),
       SCOPE_MESSAGES.selected("packages/a"),
       ...SCOPE_MESSAGES.bestEffort(),
@@ -119,7 +120,7 @@ describe("no subscription advertising", () => {
       SCOPE_MESSAGES.retry(scope, "apply"),
       ...readFileSync(join(pkgDir, "prompts", "scope-v1.md"), "utf8").split("\n"),
     ];
-    expect(Object.keys(SCOPE_MESSAGES)).toHaveLength(9);
+    expect(Object.keys(SCOPE_MESSAGES)).toHaveLength(10);
     expect(texts.filter((line) => DENY.test(line))).toEqual([]);
     expect(SCOPE_MESSAGES.bestEffort().join(" ")).toMatch(/cannot enforce/);
   });

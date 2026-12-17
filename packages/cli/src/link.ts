@@ -109,9 +109,9 @@ export const MESSAGES = {
     ? "✖ link: no invariants.yaml: run invariantly propose and approve a registry first"
     : `✖ link: no invariants.yaml in ${scope.name}: run ${scope.command("init")}, or ${scope.command("propose")} and then ${scope.command("apply")}, first`],
   registryUnreadable: (file: string, code: string) => [`✖ link: cannot read ${path(file)} (${printable(code, 40)}); nothing was written`],
-  registryInvalid: (file: string, count: number) => [
+  registryInvalid: (file: string, count: number, scope?: Scope) => [
     `✖ link: ${path(file)} is not a valid registry (${count} problem(s)); nothing was written`,
-    `  Run \`invariantly validate ${path(file)}\` to see the problems, fix them, then run link again.`,
+    `  Run \`invariantly validate ${scope === undefined ? path(file) : scope.argument(file)}\` to see the problems, fix them, then run link again.`,
   ],
   scanFailed: (code: string) => [`✖ link: cannot read the test files (${printable(code, 40)}); nothing was written`],
   nothingToLink: () => ["nothing to link: every rule already has an active test"],
@@ -447,7 +447,7 @@ export async function link(dir: string, options: { json: boolean; schema: object
     return fail(2, MESSAGES.registryUnreadable(registryFile, codeOf(error)));
   }
   const validated = validateText(text, options.schema, REGISTRY_NAME);
-  if (!validated.ok) return fail(2, MESSAGES.registryInvalid(registryFile, validated.problems.length));
+  if (!validated.ok) return fail(2, MESSAGES.registryInvalid(registryFile, validated.problems.length, scope));
 
   // 7. Coverage from `check`'s own scan (read-only, no network): every rule without an active test is a target.
   let checked: Awaited<ReturnType<typeof checkRegistryText>>;

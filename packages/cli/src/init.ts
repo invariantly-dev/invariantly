@@ -145,9 +145,11 @@ export const MESSAGES = {
   ],
   step1: () => "step 1 of 2: finding promises (up to 15 minutes)",
   step2: (count: number) => `step 2 of 2: finding tests for ${count} rule(s) (up to 15 minutes)`,
-  noneLeft: () => [
+  noneLeft: (scope?: Scope) => [
     "✖ init: no rule was found (no candidate was left after removing those outside the repository, empty, too long or repeated); nothing was written",
-    "  Write a first rule by hand in invariants.yaml (see docs/format.md), then use invariantly link and invariantly apply.",
+    scope === undefined
+      ? "  Write a first rule by hand in invariants.yaml (see docs/format.md), then use invariantly link and invariantly apply."
+      : `  Write a first rule by hand in ${scope.name}/invariants.yaml (see docs/format.md), then use ${scope.command("link")} and ${scope.command("apply")}.`,
   ],
   registryInvalid: (problems: readonly Problem[]) => [
     "✖ init: the registry did not pass validation; nothing was written",
@@ -408,7 +410,7 @@ export async function init(dir: string, options: { schema: object; scope?: strin
   const sources = await checkSources(root, first.candidates, { lstat: (p: string) => fs.lstat(p) });
   const filtered = filterCandidates(sources.kept, undefined, (c) => place.get(c)!);
   const warnings = [...sources.warnings, ...filtered.warnings];
-  if (filtered.kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneLeft()]);
+  if (filtered.kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneLeft(scope)]);
   say(warnings.map((w) => `⚠ ${w}`));
 
   // Ids start above the highest marker, so a leftover marker cannot cover a new, unrelated rule.
