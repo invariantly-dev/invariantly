@@ -7,7 +7,7 @@ Extends: .ai/specs/2026-12-13-init.md
 Extends: .ai/specs/2026-12-15-local-runner.md
 Extends: .ai/specs/2026-12-16-local-runner-directed-passes.md
 
-**Status: implemented 2026-12-17** (phases 1–3: PR #197, unreleased; the owner's acceptance trial passed, see *Acceptance result*). The Delta is archived in [capabilities/directory-scope.md](capabilities/directory-scope.md). *Status at design time:* design only, no implementation; the owner answered Q1–Q6 on 2026-12-17 (D41). This file stays as the decision record.
+**Status: implemented 2026-12-17** (phases 1–3: PR #197, released in 0.0.19; the owner's acceptance trial passed, see *Acceptance result*). The Delta is archived in [capabilities/directory-scope.md](capabilities/directory-scope.md). *Status at design time:* design only, no implementation; the owner answered Q1–Q6 on 2026-12-17 (D41). This file stays as the decision record.
 
 ## 📝 TLDR
 
