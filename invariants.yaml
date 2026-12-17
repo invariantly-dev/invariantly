@@ -69,9 +69,11 @@ rules:
     components: [packages/cli/src/check.ts]
   # INV-08 re-worded for `--require-provenance` in phase 3 of .ai/specs/2026-12-14-report-provenance.md;
   # a maintainer approves it in that PR.
+  # Re-worded, with INV-10, INV-28 and INV-29, for the recorded directory in phase 1 of
+  # .ai/specs/2026-12-17-report-directory-binding.md; a maintainer approves them in that PR.
   - id: INV-08
-    statement: "`invariantly check` exits 0 only when the registry is valid, every rule has an active test linked by a marker or a registry link, every marker names an existing rule, every registry link names exactly one existing test, and, when test-runner reports are given, no linked rule whose linked tests all lie in a report's scope and can be matched lacks a test that a report shows as executed, and, with `--require-execution`, no linked rule lacks a linked test that a supplied report shows as executed; 1 when any of these fails; 2 for usage or file errors, including `--require-execution` without `--report`, a missing, unreadable, oversized, unrecognised or malformed report, a report with at least one entry none of which maps to a scanned test file, and, with `--require-provenance`, a report whose provenance manifest is missing, does not match the checked commit and run, or cannot be checked."
-    source: "BACKWARD_COMPATIBILITY.md (exit codes); issue #13 (E02-S01); .ai/specs/2026-12-12-link-tests-to-rules.md (Q3); .ai/specs/2026-12-14-report-provenance.md (Q3, phase 3); .ai/specs/2026-12-15-check-report-require-execution.md (Q2, phase 1)"
+    statement: "`invariantly check` exits 0 only when the registry is valid, every rule has an active test linked by a marker or a registry link, every marker names an existing rule, every registry link names exactly one existing test, and, when test-runner reports are given, no linked rule whose linked tests all lie in a report's scope and can be matched lacks a test that a report shows as executed, and, with `--require-execution`, no linked rule lacks a linked test that a supplied report shows as executed; 1 when any of these fails; 2 for usage or file errors, including `--require-execution` without `--report`, a missing, unreadable, oversized, unrecognised or malformed report, a report with at least one entry none of which maps to a scanned test file, and, with `--require-provenance`, a report whose provenance manifest is missing, does not match the checked commit, run and, for a registry below the work-tree root, directory, or cannot be checked."
+    source: "BACKWARD_COMPATIBILITY.md (exit codes); issue #13 (E02-S01); .ai/specs/2026-12-12-link-tests-to-rules.md (Q3); .ai/specs/2026-12-14-report-provenance.md (Q3, phase 3); .ai/specs/2026-12-15-check-report-require-execution.md (Q2, phase 1); .ai/specs/2026-12-17-report-directory-binding.md"
     rationale: CI relies on the exit code; a zero while a rule has no test would let an unguarded promise merge.
     status: approved
     check: integration
@@ -90,8 +92,8 @@ rules:
   # Re-worded for the `require-provenance` input in phase 4 of .ai/specs/2026-12-14-report-provenance.md; a maintainer approves it in that PR.
   # Re-worded for the `require-execution` input in phase 2 of .ai/specs/2026-12-15-check-report-require-execution.md; a maintainer approves it in that PR.
   - id: INV-10
-    statement: "The GitHub Action makes no AI call, reads no secret, passes its inputs (`file`, `reports`, `report-roots`, `require-provenance`, `require-execution`) to the CLI only through `env:`, and fails the job only when `check` fails (invalid registry, a rule without an active test, an unknown marker, a broken registry link, or, with the `reports` input, a linked rule not executed, or, with `require-execution: true`, a linked rule without execution evidence in the supplied reports: exit 1) or on a setup or report error, including, with `require-provenance: true`, a report whose provenance does not match this commit and run (exit 2), never because of a contract change."
-    source: "Issue #16 (E02-S04); .ai/specs/2026-12-06-github-action-check.md; .ai/specs/2026-12-12-check-runner-report.md (phase 3); .ai/specs/2026-12-14-report-provenance.md (phase 4); .ai/specs/2026-12-15-check-report-require-execution.md (phase 2); product brief D13, D35, D37, R02, R03; owner decision on #16 (2026-12-06)"
+    statement: "The GitHub Action makes no AI call, reads no secret, passes its inputs (`file`, `reports`, `report-roots`, `require-provenance`, `require-execution`) to the CLI only through `env:`, and fails the job only when `check` fails (invalid registry, a rule without an active test, an unknown marker, a broken registry link, or, with the `reports` input, a linked rule not executed, or, with `require-execution: true`, a linked rule without execution evidence in the supplied reports: exit 1) or on a setup or report error, including, with `require-provenance: true`, a report whose provenance does not match this commit, run and, for a registry below the work-tree root, directory (exit 2), never because of a contract change."
+    source: "Issue #16 (E02-S04); .ai/specs/2026-12-06-github-action-check.md; .ai/specs/2026-12-12-check-runner-report.md (phase 3); .ai/specs/2026-12-14-report-provenance.md (phase 4); .ai/specs/2026-12-15-check-report-require-execution.md (phase 2); .ai/specs/2026-12-17-report-directory-binding.md; product brief D13, D35, D37, D43, R02, R03; owner decision on #16 (2026-12-06)"
     rationale: An Action that called an AI or read a secret would put credentials and repository content at risk in every adopter's CI, and one that failed on a contract change would turn an advisory signal into a gate nobody approved.
     status: approved
     check: integration
@@ -245,15 +247,15 @@ rules:
   # Added with their [INV-NN] tests in the stamp implementation PR, with stamp.ts in contract_paths;
   # a maintainer approves them there.
   - id: INV-28
-    statement: "`invariantly stamp` creates no file but `<report>.provenance.json` next to each report named on its command line, each through one temporary file `<report>.provenance.json.tmp` renamed over it, and changes or deletes no other file (it deletes only its own temporary files, after a failed write). The manifest records only the report's SHA-256, size and own start time, the HEAD commit read from `.git` without a `git` process, the CI run (from `--run-id` / `--run-attempt`, else `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT` when `GITHUB_ACTIONS` is `true`, else null), the time of stamping and the tool version. It reads no other environment variable, starts no process, opens no network connection, reads no credential and makes no AI call."
-    source: ".ai/specs/2026-12-14-report-provenance.md (The manifest, invariantly stamp; Q1, Q2, Q6); product brief D34, D35, R03, D13"
+    statement: "`invariantly stamp` creates no file but `<report>.provenance.json` next to each report named on its command line, each through one temporary file `<report>.provenance.json.tmp` renamed over it, and changes or deletes no other file (it deletes only its own temporary files, after a failed write). The manifest records only the report's SHA-256, size and own start time, the HEAD commit read from `.git` without a `git` process, the CI run (from `--run-id` / `--run-attempt`, else `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT` when `GITHUB_ACTIONS` is `true`, else null), the directory the tests belong to relative to the work-tree root (the current directory, or the one `--scope` names), the time of stamping and the tool version. It reads no other environment variable, starts no process, opens no network connection, reads no credential and makes no AI call."
+    source: ".ai/specs/2026-12-14-report-provenance.md (The manifest, invariantly stamp; Q1, Q2, Q6); .ai/specs/2026-12-17-report-directory-binding.md (Q1); product brief D34, D35, D43, R03, D13"
     rationale: "stamp is a writing command that may run in CI next to a user's test reports; writing anywhere else, recording a host name or an environment dump, or reaching a network or an agent would turn a consistency check into a leak or a new attack surface."
     status: approved
     check: integration
     components: [packages/cli/src/stamp.ts, packages/cli/src/report.ts, packages/cli/src/git.ts, packages/cli/src/index.ts]
   - id: INV-29
-    statement: "`invariantly stamp` exits 0 only after writing a sidecar for every report named, and 2 for a usage error, an unreadable HEAD, a report that is missing, not a regular file, over 64 MiB, not UTF-8, of an unrecognised format or malformed, a report whose own start time is earlier than the HEAD commit's committer time, a sidecar path that is not a regular file, a sidecar that already records the same report bytes (SHA-256) for another commit, run id or run attempt, a leftover temporary file, or a failed write. When any report fails before the first rename it writes no sidecar for any report and leaves no temporary file; on failure it prints nothing to stdout."
-    source: ".ai/specs/2026-12-14-report-provenance.md (invariantly stamp: stale-file guard, exit codes); D35"
+    statement: "`invariantly stamp` exits 0 only after writing a sidecar for every report named, and 2 for a usage error, an unreadable HEAD, a `--scope` or current directory that cannot be recorded, a report that is missing, not a regular file, over 64 MiB, not UTF-8, of an unrecognised format or malformed, a report whose own start time is earlier than the HEAD commit's committer time, a sidecar path that is not a regular file, a sidecar that already records the same report bytes (SHA-256) for another commit, run id, run attempt or directory (or, when it records no usable directory, one stamped below the work-tree root), a leftover temporary file, or a failed write. When any report fails before the first rename it writes no sidecar for any report and leaves no temporary file; on failure it prints nothing to stdout."
+    source: ".ai/specs/2026-12-14-report-provenance.md (invariantly stamp: stale-file guard, exit codes); .ai/specs/2026-12-17-report-directory-binding.md (No re-labelling); D35, D43"
     rationale: "CI steps branch on this code; a zero with a missing sidecar, or a sidecar for a report left over from an earlier commit, would later let a stale report look current."
     status: approved
     check: integration
@@ -307,6 +309,15 @@ rules:
     check: integration
     components: [packages/cli/src/scope.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts, packages/cli/src/apply.ts]
 
+  # INV-35 guards the directory of a runner report (.ai/specs/2026-12-17-report-directory-binding.md, phase 1;
+  # D43). Added with its [INV-35] tests in the phase-1 implementation PR; a maintainer approves it there.
+  - id: INV-35
+    statement: "With `--require-provenance`, `invariantly check` on a registry below the work-tree root refuses with exit 2 every report whose manifest does not record the registry's directory or a directory below it; for a registry at the root the recorded directory changes nothing."
+    source: ".ai/specs/2026-12-17-report-directory-binding.md (Q2 to Q5); product brief D42, D43"
+    rationale: "Two packages can hold a test with the same relative path and name; without the directory, one package's report passes as evidence for the other's rules and a test that never ran looks like one that did."
+    status: approved
+    check: integration
+    components: [packages/cli/src/check.ts, packages/cli/src/report.ts, packages/cli/src/stamp.ts, packages/cli/src/index.ts]
 
 contract_paths:
   - invariants.yaml

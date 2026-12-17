@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import type { BaseComparison } from "./base.js";
 import type { CheckResult } from "./check.js";
@@ -118,23 +118,29 @@ const HELP_APPLY_EXIT = `  init      0 invariants.yaml written (also with rules 
 
 // `stamp` is listed in --help only, like init and apply, and parsed on its own (`stampArgs`), so every
 // other command's usage errors, including an unknown --run-id, keep their output byte for byte.
-const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>]
+const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>] [--scope <dir>]
                                          Write <report>.provenance.json next to each runner report:
                                          its SHA-256 and size, its start time, the HEAD commit (read
-                                         from .git, no git process) and the CI run (GITHUB_RUN_ID and
-                                         GITHUB_RUN_ATTEMPT when GITHUB_ACTIONS=true, or --run-id).
-                                         Refuses a report that started before HEAD was committed.
-                                         Writes nothing else; no agent, no network; may run in CI
+                                         from .git, no git process), the CI run (GITHUB_RUN_ID and
+                                         GITHUB_RUN_ATTEMPT when GITHUB_ACTIONS=true, or --run-id)
+                                         and the directory the tests belong to: the current one, or
+                                         --scope <dir> (check --report compares it when the registry
+                                         is below the repository's root). Refuses a report that
+                                         started before HEAD was committed, and one already stamped
+                                         for another commit, run or directory. Writes nothing else;
+                                         no agent, no network; may run in CI
   invariantly --version`;
-const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a report unreadable,
-            malformed, over 64 MiB or started before HEAD was committed, or writing failed
-            (nothing written when any report fails before writing).
+const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a directory that cannot
+            be recorded, a report unreadable, malformed, over 64 MiB, started before HEAD was
+            committed or already stamped for another commit, run or directory, or writing
+            failed (nothing written when any report fails before writing).
 --json documents carry`;
 
 // `check --require-provenance`, `--run-id` and `--run-attempt` are listed in --help only, like --report.
 const HELP_STRICT = `    --require-provenance                 Refuse every report whose provenance manifest (written
-                                         by invariantly stamp) is missing, does not match HEAD and
-                                         the CI run, or cannot be checked: exit 2, naming each
+                                         by invariantly stamp) is missing, does not match HEAD, the
+                                         CI run and, for a registry below the repository's root,
+                                         its directory, or cannot be checked: exit 2, naming each
                                          refused report, no --json document. Requires --report.
     --require-execution                  Exit 1 for every linked rule none of whose tests ran
                                          in the supplied reports (no report of its test family,
@@ -176,15 +182,15 @@ const HELP_STRICT_EXIT = `a repository the reader cannot handle; with --require-
             a report whose provenance is missing, does not match or cannot be checked).`;
 
 /** The arguments of `invariantly stamp`, or undefined when argv is not a well-formed stamp invocation. */
-function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string } | undefined {
+function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string; scope?: string[] } | undefined {
   try {
     const { values, positionals } = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" } },
+      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" }, ...SCOPE_OPTION },
     });
     if (positionals[0] !== "stamp") return undefined;
-    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"] };
+    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"], scope: values.scope };
   } catch {
     return undefined;
   }
@@ -213,6 +219,9 @@ const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
 /** The agent commands and `apply`: one directory instead of the work tree (.ai/specs/2026-12-17-directory-scope.md). */
 const SCOPE_OPTION = { scope: { type: "string", multiple: true } } as const;
 const SCOPED_COMMANDS: ReadonlySet<string | undefined> = new Set(["propose", "link", "init", "apply"]);
+/** Why the given --scope values are not one directory; undefined when there are none or one. */
+const scopeUsage = (scope: string[] | undefined): string | undefined =>
+  scope === undefined ? undefined : scope.length !== 1 ? "--scope may be given only once" : scope[0] === "" ? "--scope requires a directory" : undefined;
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
 const CHECK_OPTIONS = {
   "require-provenance": { type: "boolean" },
@@ -224,10 +233,15 @@ const CHECK_OPTIONS = {
 async function main(argv: string[]): Promise<number> {
   const stampCall = stampArgs(argv);
   if (stampCall) {
-    // Loaded only for `stamp`: report.ts and git.ts, no runner and no process module (INV-28).
+    const scopeProblem = scopeUsage(stampCall.scope);
+    if (scopeProblem !== undefined) {
+      console.error(scopeProblem);
+      return 2;
+    }
+    // Loaded only for `stamp`: report.ts, git.ts and scope.ts, no runner and no process module (INV-28).
     const { stamp } = await import("./stamp.js");
     const { exitCode, stdout, stderr } = await stamp(stampCall.paths, {
-      runId: stampCall.runId, runAttempt: stampCall.runAttempt, env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
+      runId: stampCall.runId, runAttempt: stampCall.runAttempt, scope: stampCall.scope?.[0], env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
     });
     for (const line of stderr) console.error(line);
     for (const line of stdout) console.log(line);
@@ -237,10 +251,10 @@ async function main(argv: string[]): Promise<number> {
   try {
     // The strict-provenance flags belong to `check` only: every other command (or none) is parsed exactly as
     // before they existed, so its usage errors keep their message and help text (golden snapshots).
-    // Likewise the local-runner flags belong to `analyze` only, and --scope to the agent commands and `apply`.
+    // Likewise the local-runner flags belong to `analyze` only, and --scope to the agent commands, `apply` and `stamp`.
     const all = { ...OPTIONS, ...CHECK_OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION };
     const first = parseArgs({ args: argv, allowPositionals: true, strict: false, options: all }).positionals[0];
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION } : SCOPED_COMMANDS.has(first) ? { ...OPTIONS, ...SCOPE_OPTION } : OPTIONS });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION } : SCOPED_COMMANDS.has(first) || first === "stamp" ? { ...OPTIONS, ...SCOPE_OPTION } : OPTIONS });
   } catch (error) {
     console.error(`${(error as Error).message}\n\n${HELP}`);
     return 2;
@@ -252,7 +266,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (positionals[0] === "stamp") {
     // A well-formed stamp call was handled before; here a flag stamp does not take was given (also --help, --version).
-    console.error("stamp takes report paths, --run-id and --run-attempt only");
+    console.error("stamp takes report paths, --run-id, --run-attempt and --scope only");
     return 2;
   }
   if (values.version) {
@@ -273,8 +287,9 @@ ${HELP_STRICT}
       .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
-  if (values.scope !== undefined && (values.scope.length !== 1 || values.scope[0] === "")) {
-    console.error(values.scope.length !== 1 ? "--scope may be given only once" : "--scope requires a directory");
+  const scopeProblem = scopeUsage(values.scope);
+  if (scopeProblem !== undefined) {
+    console.error(scopeProblem);
     return 2;
   }
   const scoped = values.scope === undefined ? {} : { scope: values.scope[0]! };
@@ -474,7 +489,7 @@ ${HELP_STRICT}
       for (const { report } of read) sidecars.push(await readSidecar(report.path + SIDECAR_SUFFIX));
       const provenance = {
         required: requireProvenance,
-        expected: await expectedIdentity(dirname(resolve(file)), process.env, runFlags),
+        expected: await expectedIdentity(dirname(file), process.env, runFlags),
         reports: read.map(({ size, sha256, startTime }, index) => ({ sha256, bytes: size, startTime, sidecar: sidecars[index]! })),
       };
       const reports = read.map(({ report }) => report);
@@ -513,7 +528,7 @@ ${HELP_STRICT}
   } else {
     console.log(`✔ ${file}: ${result.ruleCount} rule(s), format v0 valid`);
   }
-  if (!values.json && command === "check") printExecutionSummary(result as CheckResult);
+  if (!values.json && command === "check") await printExecutionSummary(result as CheckResult);
   if (!values.json) {
     // After the result: the count of rules not approved yet (check only), then a note when the file is a draft.
     const unapproved = command === "check" ? (result as CheckResult).warnings.find((w) => w.code === RULES_NOT_APPROVED) : undefined;
@@ -551,7 +566,7 @@ function printCheck(file: string, result: CheckResult): void {
   }
 }
 
-function printExecutionSummary(result: CheckResult): void {
+async function printExecutionSummary(result: CheckResult): Promise<void> {
   if (!result.reports || !result.ruleFacts || !result.notExecuted || result.problems.length) return;
   for (const { id } of result.notExecuted) {
     const tests = new Set(result.links.filter((link) => link.id === id && link.execution !== undefined)
@@ -574,7 +589,7 @@ function printExecutionSummary(result: CheckResult): void {
     const missing = result.notCovered?.length ?? 0;
     output(`Execution: required; ${missing ? `${count(missing)} linked ${missing === 1 ? "rule" : "rules"} not covered by a report` : "every linked rule covered by a report"}`);
   }
-  const provenance = provenanceSummary(result);
+  const provenance = await provenanceSummary(result);
   if (provenance) output(provenance);
 }
 
@@ -600,15 +615,22 @@ function notCoveredDetail(result: CheckResult, id: string): string {
 }
 
 /** The `Provenance:` summary line (advisory): how many reports' sidecars match the commit (and run) checked. */
-function provenanceSummary(result: CheckResult): string | undefined {
+async function provenanceSummary(result: CheckResult): Promise<string | undefined> {
   if (!result.provenance || !result.reports) return undefined;
+  const { shownDirectory } = await import("./report.js");
   const statuses = result.reports.map((report) => report.provenance?.status);
   const total = statuses.length;
   const tally = (status: string): number => statuses.filter((s) => s === status).length;
   if (tally("missing") === total) return `Provenance: not checked for ${total} reports (no manifest; see invariantly stamp)`;
-  const { commit, run } = result.provenance;
+  const { commit, run, directory } = result.provenance;
+  // The directory is named only for a registry below the work-tree root, where it was compared.
+  const parts = [
+    ...(commit === null ? [] : [`this commit (${commit.slice(0, 7)})`]),
+    ...(typeof directory === "string" ? [`directory (${shownDirectory(directory)})`] : []),
+    ...(run ? [`run (${run.id} attempt ${run.attempt})`] : []),
+  ];
   const target = commit === null ? "(no HEAD commit to compare with)"
-    : `this commit (${commit.slice(0, 7)})${run ? ` and run (${run.id} attempt ${run.attempt})` : ""}`;
+    : parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
   // Matching reports stamped in an earlier attempt of the expected run (a re-run of one job is legitimate).
   const earlier = run === null ? 0 : result.reports.filter(({ provenance: p }) =>
     p?.status === "match" && p.run !== null && Number(p.run.attempt) < Number(run.attempt)).length;

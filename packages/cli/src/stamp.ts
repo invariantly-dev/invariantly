@@ -1,14 +1,17 @@
 import { constants, lstat as realLstat, open as realOpen, rename as realRename, unlink as realUnlink } from "node:fs/promises";
-import { isAbsolute, sep } from "node:path";
-import { GitError, openRepo, readCommitTime, resolveRef } from "./git.js";
+import { isAbsolute, resolve, sep } from "node:path";
+import { GitError, openRepo, readCommitTime, resolveRef, type Repo } from "./git.js";
 import {
-  MANIFEST_VERSION, readReportFacts, readSidecar, ReportError, runIdentity, SIDECAR_SUFFIX, type Manifest, type ReportFacts, type RunIdentity,
+  MANIFEST_VERSION, readReportFacts, readSidecar, ReportError, runIdentity, shownDirectory, SIDECAR_SUFFIX, usableDirectory,
+  type Manifest, type ReportFacts, type RunIdentity,
 } from "./report.js";
+import { resolveScope, SCOPE_MESSAGES } from "./scope.js";
 
 // `invariantly stamp <report>…` (.ai/specs/2026-12-14-report-provenance.md, phase 1).
 // Promises: INV-28 (writes only `<report>.provenance.json` next to each named report, through
 // `<report>.provenance.json.tmp` and `rename`; records only the report's hash, size and start time,
-// the HEAD commit and the CI run; refuses a report that started before HEAD was committed; starts no
+// the HEAD commit, the CI run and one directory of the work tree (the current one, or `--scope`,
+// .ai/specs/2026-12-17-report-directory-binding.md); refuses a report that started before HEAD was committed; starts no
 // process, opens no network connection, reads no credential) and INV-29 (exit codes; all or nothing).
 // It may run in CI. It reads three environment variables and no other: GITHUB_ACTIONS, GITHUB_RUN_ID,
 // GITHUB_RUN_ATTEMPT. HEAD is read from `.git` through git.ts; no `git` process is started.
@@ -25,6 +28,8 @@ export const WRITE_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_
 export interface StampOptions {
   runId?: string;
   runAttempt?: string;
+  /** `--scope <dir>`: the directory the tests belong to, relative to `cwd`; without it, `cwd`. */
+  scope?: string;
   /** Only GITHUB_ACTIONS, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT are read. */
   env: Readonly<Record<string, string | undefined>>;
   /** The directory whose repository's HEAD is recorded (the current directory). */
@@ -67,15 +72,35 @@ const describeRun = (run: RunIdentity | null): string =>
 const runWords = (run: RunIdentity | null): string => (run === null ? "no CI run" : `run ${run.id} attempt ${run.attempt}`);
 
 /**
- * Why a sidecar that already records the report being stamped may not be replaced, or undefined when it records
- * the same commit, run id and run attempt (the provider is not compared). Names both identities; the new commit
- * only when it differs.
+ * The directory to record, relative to the work-tree root (`.` is the root), or why there is none. The root is
+ * recognised without resolving anything when `cwd` is where `.git` was found.
  */
-function relabelling(manifest: Manifest, commit: string, run: RunIdentity | null): string | undefined {
+async function stampedDirectory(repo: Repo, cwd: string, scope: string | undefined): Promise<{ directory: string } | { problem: string }> {
+  const problem = (reason: string) => ({
+    problem: scope !== undefined ? SCOPE_MESSAGES.invalid("stamp", scope, reason).join("\n")
+      : `cannot record the current directory: ${reason}; name the directory the tests belong to with --scope <dir>`,
+  });
+  if (scope === undefined && resolve(cwd) === repo.root) return { directory: "." };
+  const resolved = await resolveScope(scope ?? ".", repo, cwd);
+  if (!resolved.ok) return problem(resolved.reason);
+  const directory = resolved.scope?.name ?? ".";
+  return usableDirectory(directory) ? { directory } : problem("its name cannot be recorded");
+}
+
+/**
+ * Why a sidecar that already records the report being stamped may not be replaced, or undefined when it records
+ * the same commit, run id, run attempt (the provider is not compared) and directory; a sidecar without a usable
+ * directory may be stamped again at the work-tree root only. Names both identities; the new commit and the
+ * directories only when they differ.
+ */
+function relabelling(manifest: Manifest, commit: string, run: RunIdentity | null, directory: string): string | undefined {
   const sameRun = manifest.run === null ? run === null : run !== null && manifest.run.id === run.id && manifest.run.attempt === run.attempt;
-  if (manifest.commit === commit && sameRun) return undefined;
+  const sameDirectory = (manifest.directory ?? ".").normalize("NFC") === directory.normalize("NFC");
+  if (manifest.commit === commit && sameRun && sameDirectory) return undefined;
   const now = manifest.commit === commit ? runWords(run) : `commit ${commit.slice(0, 7)}, ${runWords(run)}`;
-  return `already stamped for commit ${manifest.commit.slice(0, 7)}, ${runWords(manifest.run)}; refusing to re-label it as ${now}`;
+  const [before, after] = sameDirectory ? ["", ""]
+    : [manifest.directory == null ? ", no recorded directory" : `, directory ${shownDirectory(manifest.directory)}`, `, directory ${directory}`];
+  return `already stamped for commit ${manifest.commit.slice(0, 7)}, ${runWords(manifest.run)}${before}; refusing to re-label it as ${now}${after}`;
 }
 
 /** Stamps every report, or none: any failure before the renames writes nothing that stays. */
@@ -89,17 +114,21 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
   const run = runIdentity(options);
   if (typeof run === "string") return failed([run]);
 
-  // HEAD and its committer time, from .git, before any report is read.
+  // HEAD and its committer time, from .git, and the directory, before any report is read.
+  let repo: Repo;
   let commit: string;
   let committed: number;
   try {
-    const repo = await openRepo(options.cwd);
+    repo = await openRepo(options.cwd);
     commit = await resolveRef(repo, "HEAD");
     committed = (await readCommitTime(repo, commit)) * 1000;
   } catch (error) {
     if (error instanceof GitError) return failed([`cannot read HEAD: ${error.message}`]);
     throw error;
   }
+  const named = await stampedDirectory(repo, options.cwd, options.scope);
+  if ("problem" in named) return failed([named.problem]);
+  const { directory } = named;
 
   // Read and check every report; every problem is reported in one run. Each path is opened as given (relative
   // to cwd, never normalised, so `link/../r.json` reaches what the OS reaches), and one spelling is read once.
@@ -132,11 +161,11 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
         continue;
       }
       // A sidecar that already records these exact report bytes keeps its identity: stamping again is allowed
-      // only for the same commit, run id and run attempt (idempotent). A sidecar for other bytes (the report was
+      // only for the same commit, run id, run attempt and directory (idempotent). A sidecar for other bytes (the report was
       // regenerated) or one that is not a usable version-1 manifest is replaced.
       const current = await readSidecar(sidecar);
       if (current.kind === "manifest" && current.manifest.report.sha256 === facts.sha256) {
-        const relabel = relabelling(current.manifest, commit, run);
+        const relabel = relabelling(current.manifest, commit, run, directory);
         if (relabel) {
           problems.push(`${path}: ${relabel} (stamp a report once, in the job that produced it; delete ${label} to stamp it again)`);
           continue;
@@ -173,6 +202,7 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
       invariantlyProvenance: MANIFEST_VERSION,
       commit,
       run,
+      directory,
       report: { sha256, bytes: size, startTime },
       stampedAt,
       tool: options.tool,
@@ -216,7 +246,7 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
       ]);
     }
     created.splice(created.indexOf(temp), 1);
-    stdout.push(`✔ ${path}${SIDECAR_SUFFIX}: commit ${commit.slice(0, 7)}, ${describeRun(run)}`);
+    stdout.push(`✔ ${path}${SIDECAR_SUFFIX}: commit ${commit.slice(0, 7)}, ${describeRun(run)}${directory === "." ? "" : `, directory ${directory}`}`);
   }
   return { exitCode: 0, stdout, stderr };
 }

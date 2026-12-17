@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { lstat, open, realpath, stat } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { openRepo, readCommitTime, resolveRef } from "./git.js";
 
 export const REPORT_LIMIT = 64 * 1024 * 1024;
@@ -126,9 +126,39 @@ export interface Manifest {
   invariantlyProvenance: typeof MANIFEST_VERSION;
   commit: string;
   run: RunIdentity | null;
+  /**
+   * The directory the tests belong to, from the work-tree root with `/` separators; `.` is the root. As read:
+   * absent when the manifest has none (0.0.13 to 0.0.19), null when its value is not such a path.
+   */
+  directory?: string | null;
   report: { sha256: string; bytes: number; startTime: string | null };
   stampedAt: string;
   tool: string;
+}
+
+/** The first release whose `stamp` records a directory. */
+export const DIRECTORY_SINCE = "0.0.20";
+
+// Control characters, bidirectional controls and line separators, as `--scope` refuses them.
+const UNPRINTABLE = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\ufeff]/u;
+const WINDOWS_ABSOLUTE = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+/** Whether `value` is a directory `stamp` may record: `.`, or a clean path below the work-tree root. Only compared, never opened. */
+export function usableDirectory(value: unknown): value is string {
+  return value === "." || (typeof value === "string" && !UNPRINTABLE.test(value) && !WINDOWS_ABSOLUTE.test(value)
+    && value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== ".."));
+}
+
+/** Whether `directory` is `parent` or lies below it, by path segments, after Unicode NFC normalization. Both are usable. */
+export function withinDirectory(directory: string, parent: string): boolean {
+  const [inner, outer] = [directory.normalize("NFC"), parent.normalize("NFC")];
+  return outer === "." || inner === outer || inner.startsWith(`${outer}/`);
+}
+
+/** A directory as printed: without control characters, shortened. */
+export function shownDirectory(directory: string): string {
+  const chars = Array.from(directory.replace(new RegExp(UNPRINTABLE, "gu"), ""));
+  return chars.length > 500 ? `${chars.slice(0, 499).join("")}…` : chars.join("");
 }
 
 const RUN_ID = /^[\x21-\x7e]{1,128}$/;
@@ -170,11 +200,14 @@ export type Sidecar =
 const HEX40 = /^[0-9a-f]{40}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
-/** A parsed sidecar's value as a version-1 manifest. Unknown keys are ignored; `stampedAt` and `tool` are not needed. */
+/**
+ * A parsed sidecar's value as a version-1 manifest. Unknown keys are ignored; `stampedAt` and `tool` are not needed.
+ * An unusable `directory` does not make the manifest unusable: it matters only where the directory is compared.
+ */
 export function parseManifest(value: unknown): Sidecar {
   const malformed = (detail: string): Sidecar => ({ kind: "invalid", reason: "malformed manifest", detail });
   if (typeof value !== "object" || value === null || Array.isArray(value)) return malformed("not a JSON object");
-  const { invariantlyProvenance: version, commit, run, report, stampedAt, tool } = value as Record<string, unknown>;
+  const { invariantlyProvenance: version, commit, run, directory, report, stampedAt, tool } = value as Record<string, unknown>;
   if (version === undefined) return malformed("no invariantlyProvenance");
   if (version !== MANIFEST_VERSION) {
     return { kind: "invalid", reason: "unsupported manifest version", detail: `version ${JSON.stringify(version)?.slice(0, 40)}` };
@@ -196,7 +229,9 @@ export function parseManifest(value: unknown): Sidecar {
   return {
     kind: "manifest",
     manifest: {
-      invariantlyProvenance: MANIFEST_VERSION, commit, run: identity, report: { sha256, bytes, startTime },
+      invariantlyProvenance: MANIFEST_VERSION, commit, run: identity,
+      ...(directory === undefined ? {} : { directory: usableDirectory(directory) ? directory : null }),
+      report: { sha256, bytes, startTime },
       stampedAt: typeof stampedAt === "string" ? stampedAt : "", tool: typeof tool === "string" ? tool : "",
     },
   };
@@ -264,6 +299,20 @@ export interface ExpectedIdentity {
    * Advisory mode ignores it; `--require-provenance` refuses the run (exit 2).
    */
   runProblem?: string;
+  /**
+   * The registry's directory from the work-tree root, when it lies below it; null when it lies outside the work
+   * tree (reached through a symbolic link). Absent for a registry at the root, where no recorded directory is
+   * looked at, and without a repository.
+   */
+  directory?: string | null;
+}
+
+/** `ExpectedIdentity.directory`, from real paths; a file system that resolves none is compared by the paths as given. */
+async function registryDirectory(root: string, registryDir: string): Promise<{ directory?: string | null }> {
+  const real = (path: string) => realpath(path).catch(() => resolve(path));
+  const rel = relative(await real(root), await real(registryDir));
+  if (rel === "") return {};
+  return { directory: rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? null : rel.split(sep).join("/") };
 }
 
 /**
@@ -271,7 +320,7 @@ export interface ExpectedIdentity {
  * and the run from `--run-id` / `--run-attempt` (`cli`, validated by the caller with `runIdentity`) or else
  * GITHUB_ACTIONS / GITHUB_RUN_ID / GITHUB_RUN_ATTEMPT, with the precedence `stamp` uses. Never throws: a
  * repository that cannot be read leaves `commit` null, and an unusable run identity leaves `run` null and says
- * why in `runProblem`.
+ * why in `runProblem`. `registryDir` is taken as given, so `link/..` is the directory the OS reaches.
  */
 export async function expectedIdentity(
   registryDir: string, env: Readonly<Record<string, string | undefined>>, cli: { runId?: string; runAttempt?: string } = {},
@@ -279,13 +328,15 @@ export async function expectedIdentity(
   const found = runIdentity({ ...cli, env });
   const run = typeof found === "string" ? null : found;
   const problem = typeof found === "string" ? { runProblem: found } : {};
+  let directory: { directory?: string | null } = {};
   try {
     const repo = await openRepo(resolve(registryDir));
+    directory = await registryDirectory(repo.root, registryDir);
     const commit = await resolveRef(repo, "HEAD");
     const seconds = await readCommitTime(repo, commit);
-    return { commit, committedAt: seconds > 0 ? new Date(seconds * 1000).toISOString() : null, run, ...problem };
+    return { commit, committedAt: seconds > 0 ? new Date(seconds * 1000).toISOString() : null, run, ...problem, ...directory };
   } catch (error) {
-    return { commit: null, committedAt: null, commitProblem: error instanceof Error ? error.message : String(error), run, ...problem };
+    return { commit: null, committedAt: null, commitProblem: error instanceof Error ? error.message : String(error), run, ...problem, ...directory };
   }
 }
 

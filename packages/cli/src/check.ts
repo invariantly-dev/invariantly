@@ -1,7 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
-import type { ExpectedIdentity, ReportEntry, ReportStatus, RunIdentity, RunnerReport, Sidecar } from "./report.js";
+import {
+  DIRECTORY_SINCE, shownDirectory, withinDirectory,
+  type ExpectedIdentity, type ReportEntry, type ReportStatus, type RunIdentity, type RunnerReport, type Sidecar,
+} from "./report.js";
 import { validateText, type Problem } from "./validate.js";
 
 // `invariantly check` links tests to rules by the `[INV-NN]` marker in vitest test
@@ -987,6 +990,8 @@ export interface ExpectedProvenance {
   required: boolean;
   commit: string | null;
   run: RunIdentity | null;
+  /** Only for a registry below the work-tree root: its directory, or null when it lies outside the work tree. */
+  directory?: string | null;
 }
 
 /** `reports[].provenance`. `status` and `reasons` are open enums. */
@@ -995,7 +1000,12 @@ export interface ReportProvenance {
   /** Copied from the sidecar; null without a usable one. */
   commit: string | null;
   run: RunIdentity | null;
-  /** For `mismatch`: `hash`, `commit`, `run`, `attempt`, `unsupported manifest version`, `malformed manifest`. */
+  /** Only for a registry below the work-tree root: the directory the sidecar records, or null. */
+  directory?: string | null;
+  /**
+   * For `mismatch`: `hash`, `commit`, `run`, `attempt`, `directory`, `unsupported manifest version`,
+   * `malformed manifest`; `directory-not-recorded` also for `unchecked`.
+   */
   reasons: string[];
   /** The report's own start time. */
   startTime: string | null;
@@ -1008,10 +1018,13 @@ const short = (id: string): string => id.slice(0, 7);
 /** Ends the advisory warnings for a report that strict mode would refuse (spec, *Human output*). */
 const STRICT_HINT = " (use --require-provenance to refuse it)";
 
-/** One report's provenance, and for people the details behind its reasons (empty unless `mismatch`). */
+/**
+ * One report's provenance, and for people the details behind its reasons (for `mismatch`) and why it was not
+ * checked (for `unchecked`).
+ */
 function assessProvenance(
   facts: ProvenanceInput["reports"][number], expected: ExpectedIdentity, path: string,
-): { provenance: ReportProvenance; details: string[] } {
+): { provenance: ReportProvenance; details: string[]; unchecked: string } {
   const { sidecar } = facts;
   // Q8 as answered (D35): only with an expected commit and a CI run identity.
   const olderThanCommit = facts.startTime !== null && expected.committedAt !== null && expected.run !== null
@@ -1020,6 +1033,7 @@ function assessProvenance(
   const reasons: string[] = [];
   const details: string[] = [];
   let status: ReportProvenance["status"];
+  let unchecked = `no HEAD commit to compare with (${expected.commitProblem ?? "unknown"})`;
   if (sidecar.kind === "absent") {
     status = "missing";
   } else if (sidecar.kind === "invalid") {
@@ -1045,12 +1059,40 @@ function assessProvenance(
         details.push(`attempt ${manifest.run.attempt} > ${expected.run.attempt}`);
       }
     }
-    status = reasons.length ? "mismatch" : expected.commit === null ? "unchecked" : "match";
+    // For a registry at the root (no expected directory) the recorded directory is not looked at.
+    let unknown: { reason?: string; detail: string } | undefined;
+    if (expected.directory === null) {
+      unknown = { detail: "the registry's directory is outside the work tree" };
+    } else if (expected.directory !== undefined) {
+      const { directory } = manifest;
+      const registry = shownDirectory(expected.directory);
+      if (directory === undefined) {
+        unknown = { reason: "directory-not-recorded", detail: `its manifest records no directory, and the registry is in ${registry} (run the tests again and stamp with @invariantly/cli ${DIRECTORY_SINCE} or later)` };
+      } else if (directory === null) {
+        reasons.push("malformed manifest");
+        details.push(`malformed manifest: ${path}.provenance.json directory is not a clean path relative to the work-tree root`);
+      } else if (!withinDirectory(directory, expected.directory)) {
+        reasons.push("directory");
+        const above = withinDirectory(expected.directory, directory) ? " (stamp in the directory the tests belong to, or with --scope)" : "";
+        details.push(`directory ${shownDirectory(directory)} ≠ registry directory ${registry}${above}`);
+      }
+    }
+    status = reasons.length ? "mismatch" : expected.commit === null || unknown ? "unchecked" : "match";
+    if (unknown) {
+      if (unknown.reason) reasons.push(unknown.reason);
+      if (status === "mismatch") details.push(unknown.detail);
+      else if (expected.commit !== null) unchecked = unknown.detail;
+    }
   }
   const manifest = sidecar.kind === "manifest" ? sidecar.manifest : undefined;
   return {
-    provenance: { status, commit: manifest?.commit ?? null, run: manifest?.run ?? null, reasons, startTime: facts.startTime, olderThanCommit },
+    provenance: {
+      status, commit: manifest?.commit ?? null, run: manifest?.run ?? null,
+      ...(expected.directory === undefined ? {} : { directory: manifest?.directory ?? null }),
+      reasons, startTime: facts.startTime, olderThanCommit,
+    },
     details,
+    unchecked,
   };
 }
 
@@ -1067,14 +1109,14 @@ export function compareProvenance(
     const facts = input.reports[index];
     if (!facts) return;
     const path = summary.path;
-    const { provenance, details } = assessProvenance(facts, expected, path);
+    const { provenance, details, unchecked } = assessProvenance(facts, expected, path);
     summary.provenance = provenance;
     if (provenance.status === "mismatch") {
       warn({ code: "report-provenance-mismatch", path, message: `${path}: provenance mismatch: ${details.join("; ")}; its evidence still counts${STRICT_HINT}` });
     } else if (provenance.status === "unchecked") {
       warn({
         code: "report-provenance-unchecked", path,
-        message: `${path}: provenance not checked: no HEAD commit to compare with (${expected.commitProblem ?? "unknown"}); its evidence still counts${STRICT_HINT}`,
+        message: `${path}: provenance not checked: ${unchecked}; its evidence still counts${STRICT_HINT}`,
       });
     }
     if (provenance.olderThanCommit) {
@@ -1101,7 +1143,12 @@ export function compareProvenance(
       });
     }
   }
-  return { provenance: { required: input.required === true, commit: expected.commit, run: expected.run } };
+  return {
+    provenance: {
+      required: input.required === true, commit: expected.commit, run: expected.run,
+      ...(expected.directory === undefined ? {} : { directory: expected.directory }),
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1126,10 +1173,10 @@ export function provenanceRefusals(paths: readonly string[], input: ProvenanceIn
   paths.forEach((path, index) => {
     const facts = input.reports[index];
     if (!facts) return;
-    const { provenance, details } = assessProvenance(facts, expected, path);
+    const { provenance, details, unchecked } = assessProvenance(facts, expected, path);
     if (provenance.status === "mismatch") refused.push(`${path}: provenance mismatch: ${details.join("; ")}`);
     else if (provenance.status === "missing") refused.push(`${path}: provenance missing: no manifest at ${path}.provenance.json (run invariantly stamp on it in the job that ran the tests)`);
-    else if (provenance.status === "unchecked") refused.push(`${path}: provenance not checked: no HEAD commit to compare with (${expected.commitProblem ?? "unknown"})`);
+    else if (provenance.status === "unchecked") refused.push(`${path}: provenance not checked: ${unchecked}`);
   });
   const run = expected.runProblem !== undefined ? [`CI run unknown: ${expected.runProblem}`] : [];
   if (!refused.length && !run.length) return [];
