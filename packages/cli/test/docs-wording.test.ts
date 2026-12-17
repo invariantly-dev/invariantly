@@ -7,6 +7,7 @@ import { MESSAGES } from "../src/analyze.js";
 import { MESSAGES as PROPOSE, type ReportInput } from "../src/propose.js";
 import { MESSAGES as LINK } from "../src/link.js";
 import { MESSAGES as INIT } from "../src/init.js";
+import { SCOPE_MESSAGES, type Scope } from "../src/scope.js";
 import { report, type DoctorResult } from "../src/doctor.js";
 import { describeFailure, FAILURE_KINDS, type RunnerFailure } from "../src/runner.js";
 
@@ -102,6 +103,25 @@ describe("no subscription advertising", () => {
     expect(texts.length).toBeGreaterThan(14);
     expect(texts.filter((line) => DENY.test(line))).toEqual([]);
     expect(MESSAGES.notice(root).join(" ")).toMatch(/you are responsible for staying within your own agreement with the provider/i);
+  });
+
+  it("[INV-15] every --scope message and the scope prompt match no deny-list pattern, and promise no isolation of the installed CLI", () => {
+    const scope = { name: "packages/a", command: (command: string) => `invariantly ${command} --scope packages/a` } as Scope;
+    const texts = [
+      ...SCOPE_MESSAGES.invalid("analyze", "../x", "it is outside the work tree"),
+      ...SCOPE_MESSAGES.empty("analyze", "packages/a"),
+      ...SCOPE_MESSAGES.replaced("init", "packages/a"),
+      ...SCOPE_MESSAGES.brokenInstall("link"),
+      SCOPE_MESSAGES.selected("packages/a"),
+      ...SCOPE_MESSAGES.bestEffort(),
+      SCOPE_MESSAGES.confined(),
+      SCOPE_MESSAGES.applyAfterReview(scope),
+      SCOPE_MESSAGES.retry(scope, "apply"),
+      ...readFileSync(join(pkgDir, "prompts", "scope-v1.md"), "utf8").split("\n"),
+    ];
+    expect(Object.keys(SCOPE_MESSAGES)).toHaveLength(9);
+    expect(texts.filter((line) => DENY.test(line))).toEqual([]);
+    expect(SCOPE_MESSAGES.bestEffort().join(" ")).toMatch(/cannot enforce/);
   });
 
   it("[INV-15] the propose notice, every propose message and the draft header match no deny-list pattern", () => {

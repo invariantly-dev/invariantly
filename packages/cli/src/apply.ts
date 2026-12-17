@@ -1,8 +1,10 @@
 import { constants, lstat as realLstat, open as realOpen, readFile as realReadFile, rename as realRename, stat as realStat, unlink as realUnlink } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
+import { isMap, isScalar, parseAllDocuments, type Document } from "yaml";
 import { checkRegistryText, type TestScan } from "./check.js";
 import { GitError, openRepo } from "./git.js";
 import { classifyDraft, LINKS_DRAFT_NAME, mergeDrafts, REGISTRY_NAME, RULES_DRAFT_NAME, type Draft, type MergeProblem } from "./merge.js";
+import { DRAFT_SCOPE_KEY, resolveScope, SCOPE_MESSAGES, scopeNameProblem, shellArgument, type Scope } from "./scope.js";
 import { validateText } from "./validate.js";
 
 // `invariantly apply [draft]` (.ai/specs/2026-12-13-init.md, "invariantly apply (PR 1)").
@@ -19,6 +21,11 @@ import { validateText } from "./validate.js";
 // test files (only when a draft holds a link), then one exclusive create (the temporary file, or
 // invariants.yaml when none exists), re-reads of invariants.yaml and the draft(s), one `rename`
 // onto invariants.yaml, and `unlink` of the draft(s) (or of its own temporary file on failure).
+// With `--scope <dir>` (.ai/specs/2026-12-17-directory-scope.md) a strict subdirectory takes the place of
+// the work-tree root in all of the above (INV-34; scope.ts): its registry, its temporary file, its
+// drafts and its tests, never a parent's. Files are then opened without following a link. With or
+// without the flag, a draft that names another directory in `draftScope` is refused: that line is
+// compared as text, never used as a path. It prevents mistakes; it does not stop someone who edits it.
 
 export const TEMP_NAME = ".invariants.yaml.apply.tmp";
 /** Largest draft `apply` reads, in bytes. */
@@ -59,7 +66,8 @@ export interface WriteHandle {
 export interface ApplyFs {
   lstat(path: string): Promise<StatLike>;
   stat(path: string): Promise<StatLike>;
-  readFile(path: string): Promise<Buffer>;
+  /** `expected` is the entry `lstat` saw, when there is one; with `--scope` only that entry is opened. */
+  readFile(path: string, expected?: Identity): Promise<Buffer>;
   /** Opens for writing; always called with `WRITE_FLAGS`. */
   open(path: string, flags: number, mode: number): Promise<WriteHandle>;
   rename(from: string, to: string): Promise<void>;
@@ -81,6 +89,8 @@ export interface ApplyResult {
   /** Lines for stdout; empty on every failure. */
   stdout: string[];
 }
+
+type Binding = { kind: "none" } | { kind: "malformed"; reason: string } | { kind: "bound"; name: string; rest: string };
 
 const defaultFs: ApplyFs = {
   lstat: (p) => realLstat(p),
@@ -142,6 +152,14 @@ export const MESSAGES = {
   noRegistry: () => ["✖ apply: no invariants.yaml: run invariantly init, or apply a rules draft first (invariantly propose writes one). Nothing was written."],
   scanFailed: (code: string) => [`✖ apply: cannot read the test files (${printable(code, 40)}); nothing was written`],
   notDraft: (draft: string, reason?: string) => `✖ apply: ${printable(draft)} is not a draft written by invariantly propose or invariantly link${reason ? ` (${printable(reason, 200)})` : ""}`,
+  bindingMalformed: (draft: string, reason: string) => [`✖ apply: ${printable(draft)} has an unusable ${DRAFT_SCOPE_KEY} line (${reason}); nothing was written`, "  Write the draft again with invariantly propose or invariantly link."],
+  bindingMismatch: (draft: string, name: string, target: string, directory: string) => [
+    `✖ apply: ${printable(draft)} was generated for ${name}, not for ${target}; nothing was written`,
+    `  Keep the draft in ${name}, review it, then run: invariantly apply --scope ${directory}`,
+  ],
+  noScopedDraft: (scope: Scope) => [`✖ apply: no draft found in ${scope.name}: run ${scope.command("propose")} or ${scope.command("link")} first`],
+  noScopedRegistry: (scope: Scope) => [`✖ apply: no invariants.yaml in ${scope.name}: run ${scope.command("init")}, or apply a rules draft first (${scope.command("propose")} writes one). Nothing was written.`],
+  draftRefused: (draft: string, reason: string) => [`✖ apply: cannot use ${printable(draft)}: ${reason}; nothing was written`],
   problems: (labels: string, problems: readonly MergeProblem[]) => {
     const rows = problems.map((p) => ({ path: p.path === "" ? "(file)" : p.draft === undefined ? `(result) ${p.path}` : p.path, id: p.id ?? "", message: printable(p.message) }));
     const pathWidth = Math.max(...rows.map((r) => r.path.length));
@@ -194,28 +212,44 @@ interface ReadDraft {
 }
 
 /** The whole command. Writes stderr through `deps.stderr`; returns stdout and the exit code. */
-export async function apply(draftArg: string | undefined, options: { schema: object }, deps: ApplyDeps = {}): Promise<ApplyResult> {
+export async function apply(draftArg: string | undefined, options: { schema: object; scope?: string }, deps: ApplyDeps = {}): Promise<ApplyResult> {
+  let scope: Scope | undefined;
   const say = (lines: string[]) => {
     for (const line of lines) (deps.stderr ?? ((l: string) => process.stderr.write(`${l}\n`)))(line);
   };
   const fail = (exitCode: 1 | 2, lines: string[]): ApplyResult => {
     say(lines);
+    // Every scoped failure names its target, so a retry cannot land on another registry.
+    if (scope !== undefined) say([SCOPE_MESSAGES.retry(scope, draftArg === undefined ? "apply" : `apply ${shellArgument(printable(draftArg))}`)]);
     return { exitCode, stdout: [] };
   };
   const env = deps.env ?? process.env;
-  const fs: ApplyFs = { ...defaultFs, ...deps.fs };
+  let fs: ApplyFs = { ...defaultFs, ...deps.fs };
 
   // CI first: nothing is stat'ed or read (AC-A9).
   if (isCi(env.CI)) return fail(2, MESSAGES.ci(env.CI!));
 
   // The registry is invariants.yaml at the root of the work tree that contains the current directory.
-  const cwd = resolve(deps.cwd ?? process.cwd());
+  let cwd = resolve(deps.cwd ?? process.cwd());
   let root: string;
   try {
-    root = (await openRepo(cwd)).root;
+    const repo = await openRepo(cwd);
+    root = repo.root;
+    if (options.scope !== undefined) {
+      const resolved = await resolveScope(options.scope, repo, cwd);
+      if (!resolved.ok) return fail(2, SCOPE_MESSAGES.invalid("apply", options.scope, resolved.reason));
+      scope = resolved.scope;
+    }
   } catch (error) {
     if (error instanceof GitError) return fail(2, MESSAGES.repo(error.message));
     return fail(2, MESSAGES.unreadable(cwd, codeOf(error)));
+  }
+  if (scope !== undefined) {
+    const selected = scope;
+    root = scope.dir;
+    cwd = scope.cwd;
+    // No read follows a link, and every call first checks that the selected directory is still there.
+    fs = scope.guard({ ...defaultFs, stat: defaultFs.lstat, readFile: (p: string, expected?: Identity) => selected.readRegular(p, expected), ...deps.fs });
   }
   const show = (p: string) => relative(cwd, p) || p;
   const registryPath = join(root, REGISTRY_NAME);
@@ -244,7 +278,23 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
         if (codeOf(error) !== "ENOENT") return fail(2, MESSAGES.unreadable(show(candidate), codeOf(error)));
       }
     }
-    if (paths.length === 0) return fail(2, MESSAGES.noDraft());
+    if (paths.length === 0) return fail(2, scope === undefined ? MESSAGES.noDraft() : MESSAGES.noScopedDraft(scope));
+  }
+  if (scope !== undefined) {
+    // Before any draft is opened: each one is a regular file below the selected directory, reached without a link, and not the registry.
+    const registryEntry = await fs.lstat(registryPath).catch(() => undefined);
+    for (const [i, path] of paths.entries()) {
+      const label = draftArg ?? show(path);
+      const located = await scope.locate(draftArg ?? path);
+      if (!located.ok) return fail(2, MESSAGES.draftRefused(label, located.reason));
+      paths[i] = located.path;
+      if (registryEntry === undefined) continue;
+      try {
+        if (sameFile(await fs.lstat(located.path), registryEntry)) return fail(2, MESSAGES.draftIsRegistry(label));
+      } catch (error) {
+        return fail(2, MESSAGES.unreadable(label, codeOf(error)));
+      }
+    }
   }
   if (paths.some((p) => p === registryPath)) return fail(2, MESSAGES.draftIsRegistry(show(registryPath)));
 
@@ -253,6 +303,22 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
     const read = await readDraft(path, show(path), fs);
     if ("lines" in read) return fail(2, read.lines);
     drafts.push(read);
+  }
+
+  // A draft generated for one directory is never merged into another registry, whatever its name or place.
+  const texts = new Map<ReadDraft, string>();
+  const refused: string[] = [];
+  for (const draft of drafts) {
+    const binding = readBinding(draft.text);
+    if (binding.kind === "malformed") refused.push(...MESSAGES.bindingMalformed(draft.label, binding.reason));
+    else if (binding.kind === "bound" && binding.name !== scope?.name) {
+      const workTree = scope?.root ?? root;
+      refused.push(...MESSAGES.bindingMismatch(draft.label, binding.name, scope?.name ?? "the work-tree root", shellArgument(relative(cwd, join(workTree, binding.name)) || ".")));
+    } else texts.set(draft, binding.kind === "bound" ? binding.rest : draft.text);
+  }
+  if (refused.length > 0) {
+    say(refused);
+    return { exitCode: 1, stdout: [] };
   }
 
   // The registry: a regular file, read once, valid; or nothing at all.
@@ -269,7 +335,7 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
     if (drafts.some((d) => sameFile(d.identity, before!))) return fail(2, MESSAGES.draftIsRegistry(drafts.find((d) => sameFile(d.identity, before!))!.label));
     let bytes: Buffer;
     try {
-      bytes = await fs.readFile(registryPath);
+      bytes = await fs.readFile(registryPath, before);
     } catch (error) {
       return fail(2, MESSAGES.unreadable(registryLabel, codeOf(error)));
     }
@@ -297,7 +363,7 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
   const problems: MergeProblem[] = [];
   const notDrafts: string[] = [];
   for (const draft of drafts) {
-    const result = classifyDraft(draft.text, draft.label, options.schema);
+    const result = classifyDraft(texts.get(draft)!, draft.label, options.schema);
     if (result.kind === "not-draft") notDrafts.push(MESSAGES.notDraft(draft.label, result.reason));
     else {
       classified.push(result.draft);
@@ -306,7 +372,7 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
   }
   if (notDrafts.length > 0) return fail(1, notDrafts);
   classified.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "rules" ? -1 : 1));
-  if (registry === undefined && !classified.some((d) => d.kind === "rules")) return fail(2, MESSAGES.noRegistry());
+  if (registry === undefined && !classified.some((d) => d.kind === "rules")) return fail(2, scope === undefined ? MESSAGES.noRegistry() : MESSAGES.noScopedRegistry(scope));
 
   // `check`'s own scan, read-only, only when a draft holds a link.
   let scan: TestScan | undefined;
@@ -375,7 +441,40 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
     }
   }
   say(warnings);
-  return { exitCode: 0, stdout: report(registryLabel, merged, deleted) };
+  return { exitCode: 0, stdout: report(registryLabel, merged, deleted, scope?.argument(registryPath)) };
+}
+
+/**
+ * The `draftScope` line of a draft, as data. `none` leaves the text to the ordinary recognition, which
+ * also refuses any spelling of the key this does not see. `rest` is the same document without the key.
+ */
+function readBinding(text: string): Binding {
+  if (!text.includes(DRAFT_SCOPE_KEY)) return { kind: "none" };
+  let docs: Document[];
+  try {
+    const parsed = parseAllDocuments(text);
+    if (!Array.isArray(parsed)) return { kind: "none" };
+    docs = parsed;
+  } catch {
+    return { kind: "none" };
+  }
+  const values = docs.flatMap((doc) => (isMap(doc.contents) ? doc.contents.items.filter((pair) => isScalar(pair.key) && pair.key.value === DRAFT_SCOPE_KEY).map((pair) => pair.value) : []));
+  if (values.length === 0) return { kind: "none" };
+  const malformed = (reason: string): Binding => ({ kind: "malformed", reason });
+  if (docs.length !== 1) return malformed("the file holds several YAML documents");
+  if (values.length !== 1) return malformed("it appears more than once");
+  // Any other YAML error: the ordinary recognition reports it, with its reason.
+  if (docs[0]!.errors.length > 0) return { kind: "none" };
+  const value: unknown = isScalar(values[0]) ? values[0].value : undefined;
+  if (typeof value !== "string") return malformed("it is not a string");
+  const problem = scopeNameProblem(value);
+  if (problem !== undefined) return malformed(problem);
+  try {
+    const { [DRAFT_SCOPE_KEY]: _binding, ...rest } = docs[0]!.toJS() as Record<string, unknown>;
+    return { kind: "bound", name: value, rest: JSON.stringify(rest) };
+  } catch {
+    return { kind: "none" };
+  }
 }
 
 /** Whether a draft holds at least one link: a `tests` entry of a new rule, or a links-draft entry. */
@@ -387,7 +486,7 @@ function holdsLink(draft: Draft): boolean {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function report(registryLabel: string, merged: Extract<ReturnType<typeof mergeDrafts>, { ok: true }>, deleted: readonly string[]): string[] {
+function report(registryLabel: string, merged: Extract<ReturnType<typeof mergeDrafts>, { ok: true }>, deleted: readonly string[], checkArgument?: string): string[] {
   const parts = [merged.rules.length > 0 ? plural(merged.rules.length, "rule") : "", merged.links.length > 0 ? plural(merged.links.length, "link") : ""].filter((p) => p !== "");
   const counts = parts.length > 0 ? parts.join(" and ") : "nothing";
   const out = [merged.created ? `✔ ${printable(registryLabel)} created: added ${counts}` : `✔ ${printable(registryLabel)}: added ${counts}`];
@@ -402,7 +501,7 @@ function report(registryLabel: string, merged: Extract<ReturnType<typeof mergeDr
     if (link.reason !== undefined && link.reason.trim() !== "") out.push(`${indent}reason: ${printable(link.reason)}`);
   }
   if (deleted.length > 0) out.push(`Deleted ${deleted.map((d) => printable(d)).join(", ")}`);
-  out.push("Next: npx @invariantly/cli check");
+  out.push(`Next: npx @invariantly/cli check${checkArgument === undefined ? "" : ` ${checkArgument}`}`);
   return out;
 }
 
@@ -419,7 +518,7 @@ async function readDraft(path: string, label: string, fs: ApplyFs): Promise<Read
   if (info.size > MAX_DRAFT_BYTES) return { lines: MESSAGES.draftTooLarge(label) };
   let bytes: Buffer;
   try {
-    bytes = await fs.readFile(path);
+    bytes = await fs.readFile(path, info);
   } catch (error) {
     return { lines: MESSAGES.unreadable(label, codeOf(error)) };
   }
@@ -439,7 +538,7 @@ async function unchanged(path: string, read: { bytes: Buffer; identity: Identity
   try {
     const now = await (how === "lstat" ? fs.lstat(path) : fs.stat(path));
     if (!now.isFile() || now.isSymbolicLink() || !sameFile(now, read.identity)) return false;
-    return (await fs.readFile(path)).equals(read.bytes);
+    return (await fs.readFile(path, now)).equals(read.bytes);
   } catch {
     return false;
   }

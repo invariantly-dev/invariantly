@@ -8,6 +8,7 @@ import { toJsonReport, type Candidate } from "./candidates.js";
 import { isCi, type Probe } from "./doctor.js";
 import { GitError, openRepo } from "./git.js";
 import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner } from "./runner.js";
+import { bindDraft, loadScopePrompt, resolveScope, SCOPE_MESSAGES, withScopePrompt, type Scope } from "./scope.js";
 import { validateText, type Problem } from "./validate.js";
 
 // `invariantly propose [dir] [--json]` (issue #70, E03-S03; .ai/specs/2026-12-11-propose.md).
@@ -21,6 +22,9 @@ import { validateText, type Problem } from "./validate.js";
 // draft path and of invariants.yaml, `access` of the root, one read of invariants.yaml, reads of the
 // package's own prompt files, `lstat` of the segments of in-repository sources, and, after the
 // agent ran and the draft passed validation, one exclusive create of the draft. Nothing else.
+// With `--scope <dir>` (.ai/specs/2026-12-17-directory-scope.md) a strict subdirectory takes the place of
+// the work-tree root in all of the above (INV-34; scope.ts), and the draft carries `draftScope`, so
+// `apply` refuses it for any other registry. Without it nothing changes.
 
 export const DRAFT_NAME = "invariants.proposed.yaml";
 export const REGISTRY_NAME = "invariants.yaml";
@@ -152,10 +156,15 @@ export const MESSAGES = {
   statementCovered: (n: number, id: string) => `statement-covered: candidate ${n}: same statement as ${printable(id, 40)} in invariants.yaml; dropped`,
   statementRepeated: (n: number, m: number) => `statement-repeated: candidate ${n}: same statement as candidate ${m}; dropped`,
   /** The fixed header of the draft, without the `#` that YAML adds. */
-  draftHeader: (promptVersion: string) => [
+  draftHeader: (promptVersion: string, scope?: Scope) => [
     `Draft registry written by \`invariantly propose\`, prompt ${printable(promptVersion, 200)}.`,
     "This is a draft to complete. The agent misses rules: add the missing ones yourself.",
-    "Review each rule and set status: approved only for the rules you accept, then move them into invariants.yaml.",
+    ...(scope === undefined
+      ? ["Review each rule and set status: approved only for the rules you accept, then move them into invariants.yaml."]
+      : [
+          `Written for the directory ${scope.name}; source paths are relative to it. Set status: approved only for the rules you accept.`,
+          SCOPE_MESSAGES.applyAfterReview(scope),
+        ]),
     "No rule is linked to a test yet: `invariantly check` fails until each rule has a test marked with its id.",
     "The ids are provisional: never give a rule an id that a deleted rule had.",
   ],
@@ -253,6 +262,7 @@ export function buildDraft(
   registry: Registry | undefined,
   promptVersion: string,
   notes: ReadonlyMap<Candidate, SourceNote> = new Map(),
+  scope?: Scope,
 ): BuiltDraft {
   const rules = orderCandidates(candidates);
   const ids = nextIds(registry?.ids ?? [], rules.length);
@@ -276,7 +286,7 @@ export function buildDraft(
     }
   }
   const top = doc.contents as YAMLMap;
-  top.commentBefore = MESSAGES.draftHeader(promptVersion).map((line) => ` ${line}`).join("\n");
+  top.commentBefore = MESSAGES.draftHeader(promptVersion, scope).map((line) => ` ${line}`).join("\n");
   const seq = doc.get("rules") as YAMLSeq;
   const blockSize = new Map<string, number>();
   for (const c of rules) {
@@ -427,9 +437,11 @@ export interface ReportInput {
   rules: readonly Candidate[];
   removed: { covered: number; repeated: number; outside: number; empty: number; tooLong: number };
   hasRegistry: boolean;
+  /** Set for a scoped draft: the next step is then `apply` on the same directory. */
+  scope?: Scope;
 }
 
-function humanReport({ draft, promptVersion, data, rules, removed, hasRegistry }: ReportInput): string[] {
+function humanReport({ draft, promptVersion, data, rules, removed, hasRegistry, scope }: ReportInput): string[] {
   const ids = data.rules.map((r) => r.id);
   const range = ids.length === 1 ? ids[0]! : `${ids[0]} to ${ids.at(-1)}`;
   const out = [`Draft registry written to ${path(draft)}: ${ids.length} rule(s), ${range}, prompt ${printable(promptVersion, 200)}`];
@@ -462,9 +474,11 @@ function humanReport({ draft, promptVersion, data, rules, removed, hasRegistry }
   out.push(
     `  - No rule is linked to a test yet. \`invariantly check\` fails until every rule has a test marked with its id, e.g. [${ids[0]}].`,
     "  - The ids are provisional. Never give a rule an id that a deleted rule had.",
-    hasRegistry
-      ? "  - Then move the approved rules into invariants.yaml. Nothing else in the repository was changed."
-      : "  - Then rename the file to invariants.yaml. Nothing else in the repository was changed.",
+    scope !== undefined
+      ? `  - ${SCOPE_MESSAGES.applyAfterReview(scope)}. Nothing else in the repository was changed.`
+      : hasRegistry
+        ? "  - Then move the approved rules into invariants.yaml. Nothing else in the repository was changed."
+        : "  - Then rename the file to invariants.yaml. Nothing else in the repository was changed.",
   );
   return out;
 }
@@ -489,7 +503,7 @@ const codeOf = (error: unknown) => {
 const urlPath = (url: URL) => (url.protocol === "file:" ? decodeURIComponent(url.pathname) : String(url));
 
 /** The whole command. Writes stderr through `deps.stderr`; returns stdout and the exit code. */
-export async function propose(dir: string, options: { json: boolean; schema: object }, deps: ProposeDeps = {}): Promise<ProposeResult> {
+export async function propose(dir: string, options: { json: boolean; schema: object; scope?: string }, deps: ProposeDeps = {}): Promise<ProposeResult> {
   const say = (lines: string[]) => {
     for (const line of lines) (deps.stderr ?? ((l: string) => process.stderr.write(`${l}\n`)))(line);
   };
@@ -499,7 +513,7 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
   };
   const seams = runnerDeps(deps);
   const env = seams?.env ?? process.env;
-  const lstat = deps.lstat ?? ((p: string) => realLstat(p));
+  let lstat = deps.lstat ?? ((p: string) => realLstat(p));
 
   // 2. CI first: nothing is stat'ed, read or started, and no notice is printed (INV-12).
   if (isCi(env.CI)) return fail(2, describeFailure({ kind: "ci", ci: env.CI }));
@@ -513,24 +527,47 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
     return fail(2, code === "ENOENT" || code === "ENOTDIR" ? MESSAGES.notFound(target) : MESSAGES.unreadable(target, code));
   }
   let root: string;
+  let scope: Scope | undefined;
   try {
-    root = (await openRepo(target)).root;
+    const repo = await openRepo(target);
+    root = repo.root;
+    if (options.scope !== undefined) {
+      const resolved = await resolveScope(options.scope, repo);
+      if (!resolved.ok) return fail(2, SCOPE_MESSAGES.invalid("propose", options.scope, resolved.reason));
+      scope = resolved.scope;
+      if (scope !== undefined) root = scope.dir;
+    }
   } catch (error) {
     if (error instanceof GitError) return fail(2, MESSAGES.gitError(error.message));
     return fail(2, MESSAGES.unreadable(target, codeOf(error)));
   }
   try {
     const entries = await (deps.readdir ?? ((p: string) => realReaddir(p)))(root);
+    if (scope !== undefined && entries.length === 0) return fail(2, SCOPE_MESSAGES.empty("propose", scope.name));
     if (entries.every((name) => name === ".git")) return fail(2, MESSAGES.nothingToAnalyse(root));
   } catch (error) {
     return fail(2, MESSAGES.unreadable(root, codeOf(error)));
+  }
+
+  if (scope !== undefined) {
+    // From here on every call that could read, write or clean up in the selected directory first checks that it is still there.
+    deps = {
+      ...deps,
+      ...scope.guard({
+        lstat,
+        access: deps.access ?? ((p: string, mode: number) => realAccess(p, mode)),
+        open: deps.open ?? ((p: string, flags: number, mode: number): Promise<DraftHandle> => realOpen(p, flags, mode)),
+        unlink: deps.unlink ?? ((p: string) => realUnlink(p)),
+      }),
+    };
+    lstat = deps.lstat!;
   }
 
   // 4. Nothing may exist at the draft path; the entry is never opened or followed (#70 AC3).
   const draft = join(root, DRAFT_NAME);
   try {
     await lstat(draft);
-    return fail(2, MESSAGES.draftExists(draft));
+    return fail(2, [...MESSAGES.draftExists(draft), ...(scope === undefined ? [] : [`  ${SCOPE_MESSAGES.applyAfterReview(scope)}`])]);
   } catch (error) {
     if (codeOf(error) !== "ENOENT") return fail(2, MESSAGES.draftUnchecked(draft, codeOf(error)));
   }
@@ -555,7 +592,8 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
   if (exists) {
     let text: string;
     try {
-      text = await readFile(registryFile, "utf8");
+      // In a selected directory a link to another registry is refused, never read.
+      text = scope === undefined ? await readFile(registryFile, "utf8") : (await scope.readRegular(registryFile)).toString("utf8");
     } catch (error) {
       return fail(2, MESSAGES.registryUnreadable(registryFile, codeOf(error)));
     }
@@ -584,8 +622,20 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
     }
   }
 
+  if (scope !== undefined) {
+    try {
+      ({ text: prompt, version: promptVersion } = withScopePrompt({ text: prompt, version: promptVersion }, await loadScopePrompt()));
+    } catch {
+      return fail(2, SCOPE_MESSAGES.brokenInstall("propose"));
+    }
+  }
+
   // 8–9. The notice, then one agent job with the runner's defaults.
   say(MESSAGES.notice(root));
+  if (scope !== undefined) {
+    say([SCOPE_MESSAGES.selected(scope.name), ...SCOPE_MESSAGES.bestEffort()]);
+    if (!scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("propose", scope.name));
+  }
   const runOptions = deps.timeoutMs === undefined ? { cwd: root } : { cwd: root, timeoutMs: deps.timeoutMs };
   const result = seams === undefined ? await runAgents([{ prompt }], runOptions) : await runAgents([{ prompt }], runOptions, seams);
   if (!result.ok) return fail(exitCodeFor(result.failure) as 1 | 2, describeFailure(result.failure));
@@ -599,12 +649,15 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
   if (filtered.kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneLeft()]);
 
   // 11. Build and check in memory, before any write.
-  const built = buildDraft(filtered.kept, registry, promptVersion, sourceNotes(filtered.kept, sources.warnings, (c) => place.get(c)!));
+  const built = buildDraft(filtered.kept, registry, promptVersion, sourceNotes(filtered.kept, sources.warnings, (c) => place.get(c)!), scope);
   const problems = (deps.checkDraft ?? checkDraft)(built.text, built.data, registry?.ids ?? [], options.schema);
   if (problems.length > 0) return fail(1, MESSAGES.draftInvalid(problems));
+  // The binding is added to the checked draft; it is not part of the registry format.
+  const text = scope === undefined ? built.text : bindDraft(built.text, scope.name);
+  if (text === undefined) return fail(1, MESSAGES.draftInvalid([{ path: "/draftScope", message: "the directory could not be recorded in the draft" }]));
 
   // 12. One exclusive create, one write of the whole buffer, fsync, close.
-  const written = await writeDraft(draft, built.text, deps, lstat);
+  const written = await writeDraft(draft, text, deps, lstat);
   if (written !== undefined) return fail(2, written);
 
   // 13. Report.
@@ -622,6 +675,7 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
       rules: built.rules,
       removed: { ...filtered.removed, outside },
       hasRegistry: registry !== undefined,
+      scope,
     }),
   };
 }
