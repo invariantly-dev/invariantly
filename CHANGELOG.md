@@ -4,6 +4,15 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+## 0.0.19 — 2026-12-17
+
+**Agent commands and `apply` can work on one directory of a larger repository with `--scope <dir>`, and `check --report` matches more parameterised tests in TypeScript files.** One new flag, and three fixes of `check --report` matching from a trial of 0.0.18 on a large TypeScript monorepo; no change to exit codes, `--json` field names or report formats. The fixes can change a rule's result; read the upgrade notes in the entries below.
+
+- **`--scope <dir>` for `analyze`, `propose`, `link`, `init` and `apply`** takes one directory in place of the work-tree root, with its own `invariants.yaml` and drafts (#197, owner decision D41).
+- **`check --report`: type arguments on a test or suite call** (`it.each<Row>(…)(…)`, `it<Ctx>(…)`) are read, so the test is found and no longer blocks every `.each` template in its file (#198, fixed in #199).
+- **`check --report`: harmless uses of the global object, and `jest` / `vi` in a type,** no longer block every `.each` template in the file (#201, fixed in #202).
+- **`check --report`: `%p`, `.each` suites whose title is only placeholders, and more `$key` forms** are matched, with a narrower rule C (#203, fixed in #204).
+
 ### Fixed
 
 - **`check --report`: `%p`, `.each` suites whose title is only placeholders, and more `$key` forms are matched** (#203, a trial of 0.0.18 on a large TypeScript monorepo, where about 565 passed report entries in about 90 test files stayed unmatched). Now attributed: Jest's `%p` and `$#`; a key followed by a dot (`greets $name.`), which both runners read as part of the placeholder; and, in a file that imports other modules, a template with a level of only placeholders when another level has literal text (`describe.each(cases)('$commandId $mode', …)` around `it('runs the command', …)`, `describe('parser', …)` around `it.each(rows)('$name', …)`). The last is rule C, which refused every such template next to any import. It still refuses one when code of another module may register tests: a side-effect import, or an imported helper called, or handed to a suite or a loop, while tests are collected. It also refuses a title chain with no literal text at all. If some entries of such a template ran and others did not, none counts, so a skipped test cannot take the pass of a test registered elsewhere. **Upgrade note:** links to these tests can change from `unmatchable` to `passed`, `failed` or `skipped`, so a rule can change from `unknown` to `yes` or `no`; a rule whose linked tests were all skipped in the report now fails `check --report`. In the other direction, an entry that a `$#` template in the same file can also render no longer counts for a literal test (`case 0` next to `it.each(rows)('case $#', …)`), so such a link can become `unmatchable`, and `--require-execution` then fails for its rule. No change to which tests a `tests` reference names, to exit codes, `--json` field names or report formats. See [Runner reports](docs/format.md#runner-reports).

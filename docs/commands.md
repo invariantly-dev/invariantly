@@ -15,7 +15,7 @@ New to invariantly? [getting-started.md](getting-started.md) shows how a rule an
 - [`propose`](#write-a-draft-registry-propose)
 - [`link`](#propose-test-links-for-uncovered-rules-link)
 - [`apply`](#merge-a-reviewed-draft-into-the-registry-apply)
-- [`--scope`](#work-on-one-directory---scope): `analyze`, `init`, `propose`, `link` and `apply` on one directory of a larger repository (unreleased)
+- [`--scope`](#work-on-one-directory---scope): `analyze`, `init`, `propose`, `link` and `apply` on one directory of a larger repository (since 0.0.19)
 
 ## Validate the registry: `validate`
 
@@ -463,7 +463,7 @@ Exit codes (rule INV-25): `0` `invariants.yaml` was written (created or replaced
 
 ## Work on one directory: `--scope`
 
-> **Unreleased.** On `main`, not in `@invariantly/cli@0.0.18`.
+> **Since 0.0.19.**
 
 ```bash
 invariantly analyze|propose|link|init [dir] --scope <dir>
