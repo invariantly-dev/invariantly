@@ -471,6 +471,13 @@ describe("invariantly stamp", () => {
       refuse(["--scope", "packages/b"], "no CI run, directory packages/a; refusing to re-label it as no CI run, directory packages/b");
       refuse([], "no CI run, directory packages/a; refusing to re-label it as no CI run, directory .");
       refuse(["--run-id", "7", "--scope", "packages/b"], "no CI run, directory packages/a; refusing to re-label it as run 7 attempt 1, directory packages/b");
+      // One name in two Unicode normalizations is one directory, as for check.
+      mkdirSync(join(r.dir, "caf\u00e9"), { recursive: true });
+      mkdirSync(join(r.dir, "cafe\u0301"), { recursive: true });
+      for (const scope of ["caf\u00e9", "cafe\u0301"]) {
+        const run = cli(r, ["stamp", "r3.json", "--scope", scope]);
+        expect(run.status, run.stderr).toBe(0);
+      }
       // The same directory again is idempotent, also from inside it.
       const again = cli(r, ["stamp", "../../r1.json"], { cwd: join(r.dir, "packages", "a") });
       expect(again.status, again.stderr).toBe(0);

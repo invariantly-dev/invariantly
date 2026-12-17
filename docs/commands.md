@@ -154,6 +154,7 @@ b.xml: provenance mismatch: directory packages/b ≠ registry directory packages
 - **Stamp in the package**, or name it: `stamp b.xml --scope packages/b`. A report stamped above the registry, for example at the root after a forgotten `cd`, is refused, and the line says so.
 - **One report of a run over several packages** is stamped above each of them, so a package's strict check refuses it. Run the tests per package, or copy the report once per package and stamp each copy with `--scope`.
 - **A sidecar written by 0.0.13 to 0.0.19** names no directory and is refused: `provenance not checked: its manifest records no directory, …`. Run the tests again and stamp with 0.0.20 or later. An older `check` ignores the directory and gives the result it always gave, so both `stamp` and `check` must be 0.0.20 or later for this protection.
+- **A registry reached through a symbolic link** counts at its real path. One outside the work tree cannot be compared and is refused. So is one in another git work tree nested in this one: name it by its own path.
 
 - **Nothing is dropped.** A refused report is never left out while the others are used: a result computed from the remaining reports would look like a verdict on the code when it is a verdict on the pipeline. The refusal comes before the registry and the tests are checked.
 - **A report with zero entries** needs a matching sidecar too.

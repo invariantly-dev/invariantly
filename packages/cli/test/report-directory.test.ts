@@ -227,7 +227,7 @@ describe("the comparison", () => {
   }, SLOW);
 });
 
-describe.runIf(posix)("a registry reached through a symbolic link", () => {
+describe.runIf(posix)("a registry reached through a symbolic link, or with an odd name", () => {
   it("[INV-35] [INV-08] counts at its real path inside the work tree", () => {
     const r = packages(PYTEST, ["packages/a", "b/sub"]);
     symlinkSync("packages/a", join(r.dir, "link"));
@@ -237,6 +237,24 @@ describe.runIf(posix)("a registry reached through a symbolic link", () => {
     symlinkSync("b/sub", join(r.dir, "sub"));
     put(r.dir, { "b/invariants.yaml": registry(PYTEST.link) });
     refused(r, PYTEST, "sub/../invariants.yaml", "provenance mismatch: directory packages/a ≠ registry directory b");
+  }, SLOW);
+
+  it("[INV-35] [INV-08] is the same when the whole repository is reached through a link", () => {
+    const r = packages(PYTEST, ["a", "b"]);
+    const checkout = join(dirname(r.dir), "checkout");
+    symlinkSync(r.dir, checkout);
+    stamped(r, PYTEST, "a");
+    accepted(r, PYTEST, join(checkout, "a/invariants.yaml"), "a");
+    refused(r, PYTEST, join(checkout, "b/invariants.yaml"), "provenance mismatch: directory a ≠ registry directory b");
+  }, SLOW);
+
+  it("[INV-35] [INV-08] a registry directory is printed without control characters and shortened", () => {
+    const r = packages(PYTEST, ["a", "e\u001b[31mvil"]);
+    stamped(r, PYTEST, "a");
+    refused(r, PYTEST, "e\u001b[31mvil/invariants.yaml", "provenance mismatch: directory a ≠ registry directory e[31mvil");
+    expect(check(r, PYTEST, "e\u001b[31mvil/invariants.yaml", RUN).stdout).toContain("directory (e[31mvil)");
+    setDirectory(r.dir, "py.xml", "x".repeat(2000));
+    refused(r, PYTEST, "a/invariants.yaml", `provenance mismatch: directory ${"x".repeat(499)}… ≠ registry directory a`);
   }, SLOW);
 
   it("[INV-35] [INV-08] outside the work tree: not checked, and refused in strict mode", () => {
