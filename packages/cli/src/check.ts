@@ -1794,14 +1794,15 @@ const HOOKS = new Set(["beforeAll", "beforeEach", "afterAll", "afterEach", "onTe
  * - the arguments of a test, a hook, `expect` or `jest` / `vi`, and the table of `.each` / `.for`;
  * - the body of a function declared under a name (`function setup() {…}`, `const setup = () => …`) that is used in
  *   such places only.
- * Elsewhere a name is refused when it is called (`shared()`, `helpers.shared()`) and the result is not kept (see
- * `keepsResult`), and when it is handed to a suite or to a call whose result is not kept (`describe("x", shared)`,
- * `list.forEach(shared)`). Names are not followed into variables (`const run = shared`), and an imported function that
+ * Elsewhere a name is refused when it is called (`shared()`, `helpers.shared()`, `(0, shared)()`) and the result is not
+ * kept (see `keepsResult`; in a class field it never is), and when it is handed to a suite or to a call whose result is
+ * not kept (`describe("x", shared)`, `describe.each(rows)("x %s", shared)`, `list.forEach(shared)`). Names are not followed into variables (`const run = shared`), and an imported function that
  * registers tests and whose result is kept is not seen (documented limits).
  */
 function registeringUse(syntax: Syntax, names: ReadonlySet<string>, loads: ReadonlySet<number>, skip: ReadonlySet<number>): JsScan["registering"] {
   const { tokens, partner, parent } = syntax;
   const functions = localFunctions(syntax);
+  const fields = classFields(syntax);
   const byName = new Map<string, number[]>();
   functions.forEach(({ name }, i) => {
     const same = byName.get(name);
@@ -1859,15 +1860,77 @@ function registeringUse(syntax: Syntax, names: ReadonlySet<string>, loads: Reado
   return tok && { line: tok.line, reason: `${tok.value} of another module may register tests` };
 
   function mayRegister(k: number): boolean {
-    if (readChain(syntax, k).called) return !keepsResult(syntax, k);
-    const list = parent[k]!;
-    const argument = (isPunct(tokens[k - 1], "(") || isPunct(tokens[k - 1], ",")) && (isPunct(tokens[k + 1], ",") || isPunct(tokens[k + 1], ")"));
-    if (!argument || !isArgumentList(syntax, list)) return false;
+    const kept = (at: number): boolean => !fields.has(parent[at]!) && keepsResult(syntax, at);
+    let at = k;
+    let chain = readChain(syntax, k);
+    for (;;) {
+      if (chain.called) return !kept(at);
+      const list = parent[at]!;
+      if (!isPunct(tokens[list], "(") || isParameters(syntax, list)) return false;
+      if (!isGroup(syntax, list)) break;
+      // `(shared)()`, `(0, shared)()`, `(shared as Fn)()`: what is called may be the name, so the group stands for it.
+      at = list;
+      chain = readChain(syntax, partner.get(list)!);
+    }
+    const list = parent[at]!;
+    if (tokens[list - 1]?.type === "id" ? !isArgumentList(syntax, list) : isPunct(tokens[partner.get(list)! + 1], "{")) return false;
     const callee = calleeStart(syntax, list);
-    // A suite's first argument is its title.
-    return SUITES.has(tokens[callee]?.value ?? "") ? k - 1 !== list : !keepsResult(syntax, callee);
+    if (SUITES.has(tokens[callee]?.value ?? "")) {
+      // A suite's first argument is its title; anything after it may be the callback.
+      let i = list + 1;
+      while (i < at && !isPunct(tokens[i], ",")) i = CLOSE[tokens[i]!.value] && tokens[i]!.type === "punct" ? partner.get(i)! + 1 : i + 1;
+      return i < at;
+    }
+    const argument = (at - 1 === list || isPunct(tokens[at - 1], ",")) &&
+      (isPunct(tokens[chain.end + 1], ",") || isPunct(tokens[chain.end + 1], ")") || isCast(tokens, chain.end + 1));
+    return argument && !kept(callee);
   }
 }
+
+/** Whether the `(` at `open` opens a function's parameters: `isParameterList`, or those of an arrow with a return type. */
+function isParameters(syntax: Syntax, open: number): boolean {
+  const { tokens, partner } = syntax;
+  const after = partner.get(open)! + 1;
+  return isParameterList(syntax, open) || (isPunct(tokens[after], ":") && isArrow(tokens, typeEnd(syntax, after + 1)));
+}
+
+/**
+ * The brackets whose direct content runs when a class is declared or constructed, not in a method (issue #203): a class
+ * body, and any bracket in it but a function's body. `x = shared()` there keeps the result in a field nobody asked for,
+ * and `new A()` may be a statement, so no result counts as kept.
+ */
+function classFields({ tokens, partner, parent }: Syntax): Set<number> {
+  const bodies = new Set<number>();
+  for (let k = 0; k < tokens.length; k++) {
+    if (!isKeyword(tokens, k, CLASS)) continue;
+    // The body is the first `{` after the heading's names; one inside type arguments follows `<`, `,`, `:`, `=>`…
+    for (let i = k + 1; i < tokens.length && !isPunct(tokens[i], ";") && !isKeyword(tokens, i, CLASS); i++) {
+      const tok = tokens[i]!;
+      if (tok.type !== "punct") continue;
+      if (tok.value === ")" || tok.value === "]" || tok.value === "}") break;
+      const before = tokens[i - 1]!;
+      if (tok.value === "{" && (before.type === "id" || isPunct(before, ")") || isPunct(before, "]") || isPunct(before, "}") ||
+          (isPunct(before, ">") && !isPunct(tokens[i - 2], "=")))) {
+        bodies.add(i);
+        break;
+      }
+      if (CLOSE[tok.value]) i = partner.get(i) ?? tokens.length;
+    }
+  }
+  const fields = new Set<number>();
+  if (bodies.size === 0) return fields;
+  for (let k = 0; k < tokens.length; k++) {
+    const tok = tokens[k]!;
+    if (tok.type !== "punct" || !CLOSE[tok.value]) continue;
+    const before = tokens[k - 1];
+    // A function's body, a static block or a nested block: after `)`, `=>` or a word (a return type, `static`).
+    const block = tok.value === "{" && (before?.type === "id" || [")", ">", "]", "}"].some((value) => isPunct(before, value)));
+    if (bodies.has(k) || (!block && fields.has(parent[k]!))) fields.add(k);
+  }
+  return fields;
+}
+
+const CLASS = new Set(["class"]);
 
 /** Follows `name.member!?.member<T>(…)[…]` from the name at `k`: the `(` of each call, and whether anything is called. */
 function readChain({ tokens, partner }: Syntax, k: number): { calls: number[]; called: boolean; end: number } {
