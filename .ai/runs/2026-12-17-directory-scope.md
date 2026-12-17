@@ -32,17 +32,19 @@ Package discovery, several scopes in one run, pruning of nested registries, pool
 
 ## Progress
 
+PR: #197
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Characterize and resolve
 
-- [ ] 1.1 Freeze unscoped behaviour
-- [ ] 1.2 Shared scope resolver with unit tests
+- [x] 1.1 Freeze unscoped behaviour — 2497378
+- [x] 1.2 Shared scope resolver with unit tests — ca998ff
 
 ### Phase 2: Integrate and verify
 
-- [ ] 2.1 Scope the agent commands and bind generated drafts
-- [ ] 2.2 Scope apply and refuse drafts for another directory
-- [ ] 2.3 Wire the flag and help, with end-to-end tests
-- [ ] 2.4 Update rules, contract paths and docs
-- [ ] 2.5 Full validation
+- [x] 2.1 Scope the agent commands and bind generated drafts — ca998ff
+- [x] 2.2 Scope apply and refuse drafts for another directory — ca998ff
+- [x] 2.3 Wire the flag and help, with end-to-end tests — ca998ff
+- [x] 2.4 Update rules, contract paths and docs — 36987a5
+- [x] 2.5 Full validation — 36987a5
