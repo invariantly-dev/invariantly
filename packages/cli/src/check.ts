@@ -470,11 +470,14 @@ export class TestIndex {
   private readonly blocked = new Set<string>();
   /** Files that import a module other than the runner and Node's built-ins (rule C). */
   private readonly external = new Set<string>();
+  /** Of those, the files where code of such a module may register tests (rule C, issue #203). */
+  private readonly registering = new Set<string>();
 
   /** Records what `runnerUse` found for `file`. */
-  markRunnerUse(file: string, use: Pick<JsScan, "blocked" | "external">): void {
+  markRunnerUse(file: string, use: RunnerUse): void {
     if (use.blocked) this.blocked.add(file.normalize("NFC"));
     if (use.external) this.external.add(file.normalize("NFC"));
+    if (use.registering) this.registering.add(file.normalize("NFC"));
   }
 
   /**
@@ -522,8 +525,9 @@ export class TestIndex {
    * (`segments` when the report gives the titles separately, else the ` > `-joined `title`). `ambiguous` lists
    * the tests whose template fits when more than one scanned test could have produced the entry, including a
    * test whose title the scan cannot read; then nothing is attributed. Literal titles are matched before this.
+   * `open` is set when a test another module registers could also have produced the entry (see `surplusGroups`).
    */
-  matchTemplate(file: string, title: string, segments?: readonly string[]): { test?: IndexedTest; ambiguous: IndexedTest[] } {
+  matchTemplate(file: string, title: string, segments?: readonly string[]): { test?: IndexedTest; ambiguous: IndexedTest[]; open?: true } {
     if (this.blocked.has(file.normalize("NFC"))) return { ambiguous: [] };
     const list = this.patterns.get(file.normalize("NFC")) ?? [];
     const parts = (segments ?? title.split(TITLE_SEPARATOR)).map((part) => part.normalize("NFC"));
@@ -533,9 +537,12 @@ export class TestIndex {
     const fits = this.fitting(file, title, segments);
     if (candidates.length === 1 && fits.length === 1 && fits[0] === candidates[0]) {
       // A test another module registers is invisible. A template with literal text can take its entry only when it
-      // fits, as an identical literal title can (a documented limit); one without literal text fits every title.
-      if (candidates[0]!.literalFree && this.external.has(file.normalize("NFC"))) return { ambiguous: [] };
-      return { test: candidates[0]!.test, ambiguous: [] };
+      // fits, as an identical literal title can (a documented limit); one without literal text fits every title. One
+      // with literal text at another level only (issue #203) takes it unless imported code may register tests here.
+      const { test, literalFree, noLiteral } = candidates[0]!;
+      const open = literalFree === true && this.external.has(file.normalize("NFC"));
+      if (open && (noLiteral || this.registering.has(file.normalize("NFC")))) return { ambiguous: [] };
+      return { test, ambiguous: [], ...(open ? { open } : {}) };
     }
     return { ambiguous: [...new Set([...candidates, ...fits].flatMap((p) => (p.test ? [p.test] : [])))] };
   }
@@ -566,7 +573,7 @@ export class TestIndex {
  * Adds every test and suite of a vitest file whose titles are literal to the index, and records every test
  * whose title chain holds a template or a non-literal title for report matching.
  */
-export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], use: Pick<JsScan, "blocked" | "external"> = {}): void {
+export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], use: RunnerUse = {}): void {
   for (const t of tests) {
     const ref = jsTestRef(rel, t);
     const indexed: IndexedTest | undefined = ref === undefined
@@ -586,8 +593,8 @@ export function indexJsTests(index: TestIndex, rel: string, tests: FoundTest[], 
 // text, so the time is bounded by the title's length times the template's (source text, not report data).
 
 const TITLE_SEPARATOR = " > ";
-/** vitest's documented placeholders after `%`; `%%` is a literal `%`. */
-const PRINTF = new Set(["s", "d", "i", "f", "j", "o", "O", "#"]);
+/** The documented placeholders after `%`: vitest's, and Jest's `%p` (issue #203); `%%` is a literal `%`. */
+const PRINTF = new Set(["s", "d", "i", "f", "j", "o", "O", "p", "#"]);
 /** `$name` and `$name.path`. */
 const STRICT_VARIABLE = /\$[$_\p{ID_Start}][$\p{ID_Continue}]*(?:\.[$\p{ID_Continue}]+)*/uy;
 /**
@@ -595,6 +602,11 @@ const STRICT_VARIABLE = /\$[$_\p{ID_Start}][$\p{ID_Continue}]*(?:\.[$\p{ID_Conti
  * `%$` by the case index (so `$%#` and `$a%#b` are variables too).
  */
 const LIBERAL_VARIABLE = /\$(?:[$\p{ID_Continue}.]|%[#$])+/uy;
+/**
+ * The dots after a variable. vitest and Jest both read them as part of it: `greets $name.` is rendered `greets x` by
+ * Jest and `greets undefined` by vitest, never with the dot (issue #203).
+ */
+const VARIABLE_DOTS = /(\$[$_\p{ID_Start}][$\p{ID_Continue}]*(?:\.[$\p{ID_Continue}]+)*)\.+/gu;
 
 /** Literal text between placeholders: a template with `n` placeholders has `n + 1` parts. */
 type TitlePattern = string[];
@@ -615,6 +627,8 @@ interface PatternTest {
   floating?: true;
   /** A template level whose literal text has no letter or digit (`%s`, `$name`, `[%i]`): it fits nearly any title. */
   literalFree?: true;
+  /** No level has a letter or digit in its literal text (issue #203). */
+  noLiteral?: true;
   /** The line of the test call, for warnings. */
   line: number;
 }
@@ -639,7 +653,7 @@ function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, f
     if (l.title === undefined && l.template) return templateLiteral(l.template, l.each === true, nfc);
     if (l.title === undefined) return ["", ""];
     const title = nfc ? l.title.normalize("NFC") : l.title;
-    return l.each ? compileTemplate(title, strict) : [title];
+    return l.each ? compileTemplate(strict ? title.replace(VARIABLE_DOTS, "$1") : title, strict) : [title];
   };
   const liberal = levels.map((l) => level(l, false));
   const joined = joinLevels(liberal);
@@ -653,9 +667,19 @@ function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, f
     rawLiberal,
     rawJoined: joinLevels(rawLiberal),
     ...(floating ? { floating: true as const } : {}),
-    ...(levels.some((l) => l.each && l.title !== undefined && !/[\p{L}\p{N}]/u.test(compileTemplate(l.title, true).join("")))
-      ? { literalFree: true as const } : {}),
+    ...(levels.some(isLiteralFree) ? { literalFree: true as const } : {}),
+    ...(levels.some((l) => hasLiteralText(l.template?.join("") ?? l.title ?? "", l.each === true)) ? {} : { noLiteral: true as const }),
   };
+}
+
+/** Whether a title has a letter or digit besides the placeholders `.each` / `.for` expand. */
+function hasLiteralText(title: string, each: boolean): boolean {
+  return /[\p{L}\p{N}]/u.test(each ? compileTemplate(title, true).join("") : title);
+}
+
+/** A template level whose literal text has no letter or digit (rule C). */
+function isLiteralFree(level: TitleLevel): boolean {
+  return level.each === true && level.title !== undefined && !hasLiteralText(level.title, true);
 }
 
 /**
@@ -673,7 +697,7 @@ function templateLiteral(parts: readonly string[], each: boolean, nfc: boolean):
 
 /**
  * Splits a title template at its placeholders. `strict` knows only the documented ones (`%s %d %i %f %j %o
- * %O %#`, `$name`, `$name.path`) and reads `%%` as `%`; otherwise every `%` followed by a character and every
+ * %O %p %#`, `$name`, `$name.path`, and Jest's case index `$#`) and reads `%%` as `%`; otherwise every `%` followed by a character and every
  * `$` followed by a variable character is one, and `%%` is `%` followed by one (vitest 5.1 renders `%%` as `%`
  * and the next case value), so a pattern used to rule an entry out never misses an expansion.
  */
@@ -691,6 +715,10 @@ export function compileTemplate(template: string, strict: boolean): TitlePattern
       }
       i++;
     } else if (c === "%" && next !== undefined && (!strict || PRINTF.has(next))) {
+      parts.push(literal);
+      literal = "";
+      i++;
+    } else if (c === "$" && next === "#") {
       parts.push(literal);
       literal = "";
       i++;
@@ -1187,6 +1215,8 @@ interface MappedReportEntry {
   tests: IndexedTest[];
   /** For an entry a literal test and another declaration could both have produced: `file:line` of each. */
   declarations?: string[];
+  /** The entry of an `.each` / `.for` template that a test of another module could also have produced (issue #203). */
+  open?: true;
   /** For an entry of a surplus group (external review of 0.0.10). */
   surplus?: SurplusGroup;
 }
@@ -1202,8 +1232,9 @@ interface SurplusGroup {
   entries: number[];
   /** `file:line` of every scanned declaration that can produce the title. */
   declarations: string[];
-  /** Set for entries of a template (external review of 0.0.11). */
+  /** Set for entries of a template (external review of 0.0.11); `open`: grouped over all its rendered titles (issue #203). */
   template?: true;
+  open?: true;
 }
 
 /** How many unmatched entries `report-entries-unmatched` names. */
@@ -1242,6 +1273,10 @@ export function reportText(text: string): string {
  * rendered title chain. Cases may legitimately repeat a rendered title (`it.each([1, 1])`), so the count says nothing;
  * a rendered title with both executed and not-run entries is ambiguous (a hidden twin may have run while the case was
  * skipped). Entries with the template's other rendered titles keep their evidence.
+ *
+ * Issue #203: a template with a level without literal text, in a file that imports other modules, is grouped over all
+ * its rendered titles: a test another module registers fits it with any title there, so its pass next to the
+ * template's own skipped cases has a different rendered title. A mixed group is ambiguous as a whole.
  */
 function surplusGroups(entries: readonly ReportEntry[], matches: readonly MappedReportEntry[]): SurplusGroup[] {
   // Per file record, per test, per rendered title chain (a literal test has one title chain).
@@ -1255,7 +1290,7 @@ function surplusGroups(entries: readonly ReportEntry[], matches: readonly Mapped
     if (!byTest) groups.set(entry.record, byTest = new Map());
     let byTitle = byTest.get(test);
     if (!byTitle) byTest.set(test, byTitle = new Map());
-    const title = !test.parameterized ? "" : JSON.stringify(entry.kind === "json" && entry.titles ? entry.titles : [entry.title]);
+    const title = !test.parameterized || match.open ? "" : JSON.stringify(entry.kind === "json" && entry.titles ? entry.titles : [entry.title]);
     const list = byTitle.get(title);
     if (list) list.push(at);
     else byTitle.set(title, [at]);
@@ -1269,7 +1304,7 @@ function surplusGroups(entries: readonly ReportEntry[], matches: readonly Mapped
         if (!test.parameterized && list.length <= declarations.length) continue;
         const ran = list.filter((at) => entries[at]!.status !== "skipped").length;
         if (ran === 0 || ran === list.length) continue;
-        surplus.push({ test, entries: list, declarations, ...(test.parameterized ? { template: true as const } : {}) });
+        surplus.push({ test, entries: list, declarations, ...(test.parameterized ? { template: true as const } : {}), ...(matches[list[0]!]!.open ? { open: true as const } : {}) });
       }
     }
   }
@@ -1311,7 +1346,7 @@ function matchReportEntry(
     const [file] = jsPaths;
     const template = index.matchTemplate(file!, entry.title, entry.kind === "json" ? entry.titles : undefined);
     if (template.ambiguous.length) return { family: "javascript", ambiguous: true, tests: template.ambiguous };
-    return { family: "javascript", tests: template.test ? [template.test] : [] };
+    return { family: "javascript", tests: template.test ? [template.test] : [], ...(template.open ? { open: true as const } : {}) };
   }
   if (entry.kind !== "junit") return { tests: [] };
 
@@ -1367,7 +1402,9 @@ export function matchRunnerReports(
         const file = entry.file ?? (entry.kind === "junit" ? entry.classname : "");
         const named = `${reportText(file)}${entry.title === undefined ? "" : ` :: ${reportText(entry.title)}`}`;
         const surplus = match.surplus;
-        const detail = surplus?.template
+        const detail = surplus?.open
+          ? ` (some entries of the .each/.for template at ${surplus.declarations.join(", ")} ran and others did not: ${surplus.entries.length} entries; a level of its title is only a placeholder, so a test registered outside the file, for example by an imported helper, may be among them)`
+          : surplus?.template
           ? ` (the same rendered title was both run and not run for the .each/.for template at ${surplus.declarations.join(", ")}: ${surplus.entries.length} entries; a test registered outside the file, for example by an imported helper, may share the title)`
           : surplus
             ? ` (more report entries than scanned tests for this title: ${surplus.entries.length} entries, ${surplus.declarations.length} declaration${surplus.declarations.length === 1 ? "" : "s"} at ${surplus.declarations.join(", ")}; a test registered outside the file, for example by an imported helper, may share the title)`
@@ -1519,19 +1556,28 @@ export interface JsScan {
   blocked?: { line: number; reason: string };
   /** Phase 4: the first import of a module other than the runner and Node's built-ins (rule C). */
   external?: { line: number; module: string };
+  /**
+   * Issue #203: the first place where code of such a module may register tests while the file is collected (rule C).
+   * Looked for only in a file with a template level without literal text: no other template depends on it.
+   */
+  registering?: { line: number; reason: string };
 }
+
+/** What `runnerUse` finds about rules A, B and C. */
+type RunnerUse = Pick<JsScan, "blocked" | "external" | "registering">;
 
 /** Scans a vitest/jest test file: its tests and suites, and the first lexical fault, if any. */
 export function scanTests(source: string, options: ScanOptions = {}): JsScan {
   const { tokens, fault } = tokenize(source, options.jsx === true, options.jsx === true && options.typescript === true);
   const typed = options.jsx !== true || options.typescript === true;
-  const { blocked, external, names } = runnerUse(tokens, typed);
+  const { blocked, external, names, findRegistering } = runnerUse(tokens, typed);
   const callees: string[] = [];
   const tests = testsIn(tokens, typed, callees);
   if (names) tests.forEach((t, i) => {
     if (!names.has(callees[i]!)) t.outsideRunner = true;
   });
-  return { tests, fault, ...(blocked ? { blocked } : {}), ...(external ? { external } : {}) };
+  const registering = external && tests.some((t) => t.levels.some(isLiteralFree)) ? findRegistering() : undefined;
+  return { tests, fault, ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(registering ? { registering } : {}) };
 }
 
 /**
@@ -1552,11 +1598,18 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  * - B. a dynamic import or a CommonJS require whose argument is not a string literal naming another module, `import.meta.vitest`,
  *   and `globalThis` / `global` / `window` access to a runner name (or the global object used as a value) block the file;
  *   the uses that cannot reach a test function are listed in `harmlessGlobalUse` (issue #201);
- * - C. `external` is the first import of a module other than the runner and Node's built-ins, even for side effects.
+ * - C. `external` is the first import of a module other than the runner and Node's built-ins, even for side effects;
+ *   `findRegistering` (issue #203) gives the first side-effect import of one, or the first place `registeringUse` finds.
  */
-function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "external"> & { names?: ReadonlySet<string> } {
+function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "external"> & {
+  names?: ReadonlySet<string>; findRegistering: () => JsScan["registering"];
+} {
   let blocked: JsScan["blocked"];
   let external: JsScan["external"];
+  let registering: JsScan["registering"];
+  // Local names of other modules' exports, and the dynamic imports and CommonJS requires whose result gets no name.
+  const foreign = new Set<string>();
+  const loads = new Set<number>();
   const block = (tok: Token, reason: string): void => {
     blocked ??= { line: tok.line, reason };
   };
@@ -1583,7 +1636,10 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
       const arg = tokens[k + 2];
       if (arg?.type === "str" && arg.quoted === true && tokens[k + 3]?.value === ")") {
         if (RUNNER_MODULES.has(arg.value)) block(tok, `dynamic ${tok.value} of ${arg.value}`);
-        else importOf(tok, arg.value);
+        else {
+          importOf(tok, arg.value);
+          if (!isBuiltin(arg.value) && !loadedNames(tokens, k, foreign)) loads.add(k);
+        }
       } else {
         block(tok, `dynamic ${tok.value} with a computed module`);
       }
@@ -1599,6 +1655,7 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
       const typeOnly = tokens[j]?.value === "type" && (tokens[j + 1]?.type === "id" || tokens[j + 1]?.value === "{" || tokens[j + 1]?.value === "*")
         && tokens[j + 1]?.value !== "from";
       const specifiers: { imported: string; local: string }[] = [];
+      const locals: string[] = [];
       let namespace = false;
       let defaultImport = false;
       let braces = false;
@@ -1612,6 +1669,7 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
         else if (t.type === "id" && t.value !== "as" && t.value !== "type" && tokens[j - 1]?.value !== "as" && t.value !== "from") {
           if (tokens[j - 1]?.value === "type" && braces) continue; // { type X }
           const local = tokens[j + 1]?.value === "as" ? tokens[j + 2]?.value ?? t.value : t.value;
+          locals.push(local);
           if (braces) specifiers.push({ imported: t.value, local });
           else if (!namespace && tok.value === "import") defaultImport = true;
         }
@@ -1633,6 +1691,12 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
         }
       } else {
         importOf(tok, module);
+        if (!isBuiltin(module) && !RUNNER_MODULES.has(module) && tok.value === "import") {
+          if (j === k + 1) registering ??= { line: tok.line, reason: `side-effect import of ${module}` };
+          // `* as name`: the loop above skips a name after `as`.
+          if (namespace) locals.push(tokens[j - 2]!.value);
+          for (const local of locals) foreign.add(local);
+        }
       }
       continue;
     }
@@ -1693,8 +1757,296 @@ function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "e
     if (reason) block(tok, reason);
     else if (!called) block(tok, `${tok.value} used as a value${next ? ` before "${next}"` : ""}`);
   }
-  return { ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(importsRunner ? { names: imported } : {}) };
+  return {
+    ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(importsRunner ? { names: imported } : {}),
+    findRegistering: () => registering ?? registeringUse(syntax, foreign, loads, skip),
+  };
 }
+
+/**
+ * Adds to `names` what the result of the dynamic import or CommonJS require at `k` is assigned to (`const x = …`,
+ * `const { x } = await …`); `false` when the result is used in any other way.
+ */
+function loadedNames(tokens: Token[], k: number, names: Set<string>): boolean {
+  const at = isKeyword(tokens, k - 1, AWAIT) ? k - 2 : k - 1;
+  if (!isPunct(tokens[at], "=")) return false;
+  if (tokens[at - 1]?.type === "id") {
+    names.add(tokens[at - 1]!.value);
+    return true;
+  }
+  if (!isPunct(tokens[at - 1], "}")) return false;
+  for (let i = at - 2; i >= 0 && !isPunct(tokens[i], "{"); i--) {
+    if (tokens[i]!.type === "id" && !isPunct(tokens[i + 1], ":")) names.add(tokens[i]!.value);
+  }
+  return true;
+}
+
+const AWAIT = new Set(["await"]);
+const AWAIT_OR_NEW = new Set(["await", "new"]);
+const DECLARATION_PREFIX = new Set(["async", "export", "default"]);
+/** The runner's functions, besides the tests, whose arguments register no test: a hook's callback runs after collection. */
+const HOOKS = new Set(["beforeAll", "beforeEach", "afterAll", "afterEach", "onTestFinished", "onTestFailed", "expect"]);
+
+/**
+ * Rule C (issue #203): the first place where a name of another module (`names`) may register tests while the file is
+ * collected, or where such a module is loaded without a name (`loads`). Tests are registered during collection only, so
+ * a name in these places registers none:
+ * - the arguments of a test, a hook, `expect` or `jest` / `vi`, and the table of `.each` / `.for`;
+ * - the body of a function declared under a name (`function setup() {…}`, `const setup = () => …`) that is used in
+ *   such places only.
+ * Elsewhere a name is refused when it is called (`shared()`, `helpers.shared()`, `(0, shared)()`) and the result is not
+ * kept (see `keepsResult`; in a class field it never is), and when it is handed to a suite or to a call whose result is
+ * not kept (`describe("x", shared)`, `describe.each(rows)("x %s", shared)`, `list.forEach(shared)`). Names are not followed into variables (`const run = shared`), and an imported function that
+ * registers tests and whose result is kept is not seen (documented limits).
+ */
+function registeringUse(syntax: Syntax, names: ReadonlySet<string>, loads: ReadonlySet<number>, skip: ReadonlySet<number>): JsScan["registering"] {
+  const { tokens, partner, parent } = syntax;
+  const functions = localFunctions(syntax);
+  const fields = classFields(syntax);
+  const byName = new Map<string, number[]>();
+  functions.forEach(({ name }, i) => {
+    const same = byName.get(name);
+    if (same) same.push(i);
+    else byName.set(name, [i]);
+  });
+  const declared = new Set(functions.map((f) => f.at));
+  const starts = new Map(functions.map((f, i) => [f.start, i]));
+  // Per local function, and last for the code outside all of them: the local functions named there, and the sites found.
+  const uses = [...functions, undefined].map(() => new Set<string>());
+  const sites = [...functions, undefined].map((): number[] => []);
+  const outside = functions.length;
+  const open: number[] = [];
+  let inert = -1; // the end of the argument list being skipped
+  const tables = new Map<number, number>();
+  for (let k = 0; k < tokens.length; k++) {
+    while (open.length && functions[open[open.length - 1]!]!.end < k) open.pop();
+    const starting = starts.get(k);
+    if (starting !== undefined) open.push(starting);
+    if (k <= inert) continue;
+    const table = tables.get(k);
+    if (table !== undefined) {
+      inert = table;
+      continue;
+    }
+    const tok = tokens[k]!;
+    if (tok.type !== "id" || skip.has(k) || (isPunct(tokens[k - 1], ".") && !isSpread(tokens, k))) continue;
+    const owner = open[open.length - 1] ?? outside;
+    if (loads.has(k)) sites[owner]!.push(k);
+    if (names.has(tok.value)) {
+      if (mayRegister(k)) sites[owner]!.push(k);
+      continue;
+    }
+    const suite = SUITES.has(tok.value) || tok.value === "xdescribe";
+    if (suite || TESTS.has(tok.value) || ALWAYS_SKIPPED.has(tok.value) || HOOKS.has(tok.value) || RUNNER_NAMESPACES.has(tok.value)) {
+      const { calls } = readChain(syntax, k);
+      // A suite's own callback runs during collection; what comes before it (a table, a condition) is a value.
+      for (const at of suite ? calls.slice(0, -1) : calls) tables.set(at, partner.get(at)!);
+      continue;
+    }
+    if (byName.has(tok.value) && !declared.has(k)) uses[owner]!.add(tok.value);
+  }
+  // The functions reached from the code that runs during collection.
+  const reached = new Set([outside]);
+  const named = new Set<string>();
+  for (const owner of reached) {
+    for (const name of uses[owner]!) {
+      if (named.has(name)) continue;
+      named.add(name);
+      for (const i of byName.get(name)!) reached.add(i);
+    }
+  }
+  const first = [...reached].map((owner) => sites[owner]![0] ?? Infinity).sort((a, b) => a - b)[0]!;
+  const tok = tokens[first];
+  return tok && { line: tok.line, reason: `${tok.value} of another module may register tests` };
+
+  function mayRegister(k: number): boolean {
+    const kept = (at: number): boolean => !fields.has(parent[at]!) && keepsResult(syntax, at);
+    let at = k;
+    let chain = readChain(syntax, k);
+    for (;;) {
+      if (chain.called) return !kept(at);
+      const list = parent[at]!;
+      if (!isPunct(tokens[list], "(") || isParameters(syntax, list)) return false;
+      if (!isGroup(syntax, list)) break;
+      // `(shared)()`, `(0, shared)()`, `(shared as Fn)()`: what is called may be the name, so the group stands for it.
+      at = list;
+      chain = readChain(syntax, partner.get(list)!);
+    }
+    const list = parent[at]!;
+    if (tokens[list - 1]?.type === "id" ? !isArgumentList(syntax, list) : isPunct(tokens[partner.get(list)! + 1], "{")) return false;
+    const callee = calleeStart(syntax, list);
+    if (SUITES.has(tokens[callee]?.value ?? "")) {
+      // A suite's first argument is its title; anything after it may be the callback.
+      let i = list + 1;
+      while (i < at && !isPunct(tokens[i], ",")) i = CLOSE[tokens[i]!.value] && tokens[i]!.type === "punct" ? partner.get(i)! + 1 : i + 1;
+      return i < at;
+    }
+    const argument = (at - 1 === list || isPunct(tokens[at - 1], ",")) &&
+      (isPunct(tokens[chain.end + 1], ",") || isPunct(tokens[chain.end + 1], ")") || isCast(tokens, chain.end + 1));
+    return argument && !kept(callee);
+  }
+}
+
+/** Whether the `(` at `open` opens a function's parameters: `isParameterList`, or those of an arrow with a return type. */
+function isParameters(syntax: Syntax, open: number): boolean {
+  const { tokens, partner } = syntax;
+  const after = partner.get(open)! + 1;
+  return isParameterList(syntax, open) || (isPunct(tokens[after], ":") && isArrow(tokens, typeEnd(syntax, after + 1)));
+}
+
+/**
+ * The brackets whose direct content runs when a class is declared or constructed, not in a method (issue #203): a class
+ * body, and any bracket in it but a function's body. `x = shared()` there keeps the result in a field nobody asked for,
+ * and `new A()` may be a statement, so no result counts as kept.
+ */
+function classFields({ tokens, partner, parent }: Syntax): Set<number> {
+  const bodies = new Set<number>();
+  for (let k = 0; k < tokens.length; k++) {
+    if (!isKeyword(tokens, k, CLASS)) continue;
+    // The body is the first `{` after the heading's names; one inside type arguments follows `<`, `,`, `:`, `=>`…
+    for (let i = k + 1; i < tokens.length && !isPunct(tokens[i], ";") && !isKeyword(tokens, i, CLASS); i++) {
+      const tok = tokens[i]!;
+      if (tok.type !== "punct") continue;
+      if (tok.value === ")" || tok.value === "]" || tok.value === "}") break;
+      const before = tokens[i - 1]!;
+      if (tok.value === "{" && (before.type === "id" || isPunct(before, ")") || isPunct(before, "]") || isPunct(before, "}") ||
+          (isPunct(before, ">") && !isPunct(tokens[i - 2], "=")))) {
+        bodies.add(i);
+        break;
+      }
+      if (CLOSE[tok.value]) i = partner.get(i) ?? tokens.length;
+    }
+  }
+  const fields = new Set<number>();
+  if (bodies.size === 0) return fields;
+  for (let k = 0; k < tokens.length; k++) {
+    const tok = tokens[k]!;
+    if (tok.type !== "punct" || !CLOSE[tok.value]) continue;
+    const before = tokens[k - 1];
+    // A function's body, a static block or a nested block: after `)`, `=>` or a word (a return type, `static`).
+    const block = tok.value === "{" && (before?.type === "id" || [")", ">", "]", "}"].some((value) => isPunct(before, value)));
+    if (bodies.has(k) || (!block && fields.has(parent[k]!))) fields.add(k);
+  }
+  return fields;
+}
+
+const CLASS = new Set(["class"]);
+
+/** Follows `name.member!?.member<T>(…)[…]` from the name at `k`: the `(` of each call, and whether anything is called. */
+function readChain({ tokens, partner }: Syntax, k: number): { calls: number[]; called: boolean; end: number } {
+  const calls: number[] = [];
+  let i = k + 1;
+  for (;;) {
+    if (isPunct(tokens[i], "!") && [".", "(", "["].includes(tokens[i + 1]?.value ?? "")) i++;
+    else if (isPunct(tokens[i], "?") && isPunct(tokens[i + 1], ".")) i += tokens[i + 2]?.type === "id" ? 3 : 2;
+    else if (isPunct(tokens[i], ".") && tokens[i + 1]?.type === "id") i += 2;
+    else if (isPunct(tokens[i], "[")) i = partner.get(i)! + 1;
+    else if (isPunct(tokens[i], "(")) {
+      calls.push(i);
+      i = partner.get(i)! + 1;
+    } else {
+      const end = isPunct(tokens[i], "<") ? typeArguments(tokens, i) : -1;
+      // A template literal directly after the chain is a call too (`name\`…\``).
+      if (end < 0) return { calls, called: calls.length > 0 || tokens[i]?.template !== undefined, end: i - 1 };
+      i = end + 1;
+    }
+  }
+}
+
+/** The first token of the callee whose argument list opens at `open`. */
+function calleeStart({ tokens, partner }: Syntax, open: number): number {
+  let i = open - 1;
+  for (;;) {
+    const tok = tokens[i];
+    if (isPunct(tok, ")") || isPunct(tok, "]")) i = partner.get(i)! - 1;
+    else if (tok?.type === "id" && isPunct(tokens[i - 1], ".") && !isSpread(tokens, i)) {
+      i -= 2;
+      if (isPunct(tokens[i], "?") || isPunct(tokens[i], "!")) i--;
+    } else return tok?.type === "id" ? i : i + 1;
+  }
+}
+
+/** Whether the `(` at `open` opens the arguments of a call, not a group, a statement's head or a parameter list. */
+function isArgumentList(syntax: Syntax, open: number): boolean {
+  const { tokens, partner } = syntax;
+  if (!isPunct(tokens[open], "(") || isParameterList(syntax, open) || isPunct(tokens[partner.get(open)! + 1], "{")) return false;
+  const before = tokens[open - 1];
+  return before?.type === "id" ? !OPERAND_FOLLOWS.has(before.value) || isPunct(tokens[open - 2], ".") : isPunct(before, "]");
+}
+
+/**
+ * Whether the result of the call that starts at `k` surely goes somewhere: it is assigned, an element of an array, the
+ * value of an object's key, spread, an argument of another call or a template literal's substitution. A function that registers
+ * tests is called for that, not for its result. Anything else (a statement, `=> shared()`, `return shared()`,
+ * `ok && shared()`) is `false`.
+ */
+function keepsResult(syntax: Syntax, k: number): boolean {
+  const { tokens, parent } = syntax;
+  let at = k - 1;
+  while (isKeyword(tokens, at, AWAIT_OR_NEW)) at--;
+  const tok = tokens[at];
+  if (!tok) return false;
+  if (tok.template || isSpread(tokens, at + 1)) return true;
+  if (isPunct(tok, "=") || isPunct(tok, "[")) return true;
+  if (isPunct(tok, "(")) return isArgumentList(syntax, at);
+  if (isPunct(tok, ",")) return isPunct(tokens[parent[at]!], "[") || isArgumentList(syntax, parent[at]!);
+  return isPunct(tok, ":") && isPunct(tokens[parent[at]!], "{") && (isPunct(tokens[at - 2], "{") || isPunct(tokens[at - 2], ",")) &&
+    (tokens[at - 1]!.type === "str" || !OPERAND_FOLLOWS.has(tokens[at - 1]!.value));
+}
+
+/** A function declared under a name: the name's index, and the first and last token of the part of its body surely read. */
+interface LocalFunction { name: string; at: number; start: number; end: number }
+
+/**
+ * The functions of a file that run only when their name is used: `function setup() {…}` as a statement, and
+ * `const setup = () => …` or `const setup = function () {…}`. Any other function (a callback, a method) is not listed.
+ */
+function localFunctions(syntax: Syntax): LocalFunction[] {
+  const { tokens, partner } = syntax;
+  const found: LocalFunction[] = [];
+  // The index after a parameter list, with its type parameters before and the return type after it, or `-1`.
+  const afterParameters = (k: number): number => {
+    const open = isPunct(tokens[k], "<") ? typeListClose(tokens, k) + 1 : k;
+    if (!isPunct(tokens[open], "(")) return -1;
+    const after = partner.get(open)! + 1;
+    return isPunct(tokens[after], ":") ? typeEnd(syntax, after + 1) : after;
+  };
+  const add = (at: number, start: number, end: number): void => {
+    found.push({ name: tokens[at]!.value, at, start, end });
+  };
+  for (let k = 0; k < tokens.length; k++) {
+    if (isKeyword(tokens, k, FUNCTION)) {
+      const at = isPunct(tokens[k + 1], "*") ? k + 2 : k + 1;
+      let first = k;
+      while (isKeyword(tokens, first - 1, DECLARATION_PREFIX)) first--;
+      const before = tokens[first - 1];
+      const statement = !before || [";", "{", "}"].some((value) => isPunct(before, value)) || startsStatement(tokens, first, undefined);
+      const body = tokens[at]?.type === "id" && statement ? afterParameters(at + 1) : -1;
+      if (isPunct(tokens[body], "{")) add(at, body, partner.get(body)!);
+    } else if (isDeclarator(tokens, k) && tokens[k + 1]?.type === "id" && isPunct(tokens[k + 2], "=")) {
+      let i = isKeyword(tokens, k + 3, ASYNC) && !isArrow(tokens, k + 4) ? k + 4 : k + 3;
+      if (isKeyword(tokens, i, FUNCTION)) {
+        if (isPunct(tokens[i + 1], "*")) i++;
+        const body = afterParameters(tokens[i + 1]?.type === "id" ? i + 2 : i + 1);
+        // Not `function () {…}()`, which runs at once.
+        if (isPunct(tokens[body], "{") && !isPunct(tokens[partner.get(body)! + 1], "(") && !isPunct(tokens[partner.get(body)! + 1], ".")) add(k + 1, body, partner.get(body)!);
+        continue;
+      }
+      const arrow = tokens[i]?.type === "id" ? i + 1 : afterParameters(i);
+      if (arrow < 0 || !isArrow(tokens, arrow)) continue;
+      const body = arrow + 2;
+      if (isPunct(tokens[body], "{") || isPunct(tokens[body], "(")) add(k + 1, body, partner.get(body)!);
+      else if (tokens[body]?.type === "id") {
+        let root = body;
+        while (isKeyword(tokens, root, AWAIT_OR_NEW)) root++;
+        if (tokens[root]?.type === "id") add(k + 1, body, readChain(syntax, root).end);
+      }
+    }
+  }
+  return found;
+}
+
+const ASYNC = new Set(["async"]);
 
 /** The most tokens `typeArguments` reads, so that a file full of unclosed `<` stays linear to scan. */
 const TYPE_ARGUMENTS_MAX = 1000;
