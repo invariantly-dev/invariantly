@@ -1,0 +1,3491 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization: a registry at the work-tree root > [INV-08] [INV-28] [INV-29] stamp at the root: success, again, another run and a report that cannot be stamped 1`] = `
+[
+  [
+    "stamp reports/py.xml reports/ts.json --run-id 123 --run-attempt 1",
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ reports/py.xml.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+✔ reports/ts.json.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+    },
+  ],
+  [
+    "stamp reports/py.xml --run-id 123 --run-attempt 1",
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ reports/py.xml.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+    },
+  ],
+  [
+    "stamp reports/py.xml --run-id 124",
+    {
+      "status": 2,
+      "stderr": "reports/py.xml: already stamped for commit <commit7>, run 123 attempt 1; refusing to re-label it as run 124 attempt 1 (stamp a report once, in the job that produced it; delete reports/py.xml.provenance.json to stamp it again)
+nothing written: 1 of 1 report(s) could not be stamped
+",
+      "stdout": "",
+    },
+  ],
+  [
+    "stamp reports/py.xml",
+    {
+      "status": 2,
+      "stderr": "reports/py.xml: already stamped for commit <commit7>, run 123 attempt 1; refusing to re-label it as no CI run (stamp a report once, in the job that produced it; delete reports/py.xml.provenance.json to stamp it again)
+nothing written: 1 of 1 report(s) could not be stamped
+",
+      "stdout": "",
+    },
+  ],
+  [
+    "stamp reports/py.xml reports/bad.json --run-id 123 --run-attempt 1",
+    {
+      "status": 2,
+      "stderr": "reports/bad.json: malformed JSON report
+nothing written: 1 of 2 report(s) could not be stamped
+",
+      "stdout": "",
+    },
+  ],
+]
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] [INV-28] [INV-29] stamp at the root: success, again, another run and a report that cannot be stamped 2`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "✔ reports/py.xml.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check at the root: a stale hash, another commit, a missing manifest and no HEAD commit > commit 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: commit <first7> ≠ HEAD <commit7>; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (123 attempt 1); 1 mismatch
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<first>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "commit"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: commit <first7> ≠ HEAD <commit7>; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: commit <first7> ≠ HEAD <commit7>
+",
+    "stdout": "",
+  },
+]
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check at the root: a stale hash, another commit, a missing manifest and no HEAD commit > hash 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (123 attempt 1); 1 mismatch
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "hash"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (124 attempt 1); 1 mismatch
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "hash",
+          "run"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>); 1 mismatch; run not compared
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "hash"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "strict": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2)
+",
+    "stdout": "",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2); run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2)
+",
+    "stdout": "",
+  },
+  "strict, no run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: report changed after stamping (sha256 313a214 ≠ 228f8d2)
+",
+    "stdout": "",
+  },
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check at the root: a stale hash, another commit, a missing manifest and no HEAD commit > missing 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: not checked for 1 reports (no manifest; see invariantly stamp)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "missing",
+        "commit": null,
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: not checked for 1 reports (no manifest; see invariantly stamp)
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "missing",
+        "commit": null,
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: not checked for 1 reports (no manifest; see invariantly stamp)
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "missing",
+        "commit": null,
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+  "strict": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance missing: no manifest at reports/py.xml.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance missing: no manifest at reports/py.xml.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+    "stdout": "",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance missing: no manifest at reports/py.xml.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance missing: no manifest at reports/py.xml.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance missing: no manifest at reports/py.xml.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+    "stdout": "",
+  },
+  "strict, no run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance missing: no manifest at reports/py.xml.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+    "stdout": "",
+  },
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check at the root: a stale hash, another commit, a missing manifest and no HEAD commit > no HEAD commit 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet); its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match (no HEAD commit to compare with); 1 not checked
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "unchecked",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": null,
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-unchecked",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet); its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match (no HEAD commit to compare with); 1 mismatch
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "run"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": null,
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet); its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match (no HEAD commit to compare with); 1 not checked; run not compared
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "unchecked",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": null,
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-unchecked",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet); its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "strict": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet)
+",
+    "stdout": "",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet)
+",
+    "stdout": "",
+  },
+  "strict, no run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance not checked: no HEAD commit to compare with (HEAD is unborn: refs/heads/unborn has no commit yet)
+",
+    "stdout": "",
+  },
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check with a Vitest JSON report run and stamped in backend/ 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "⚠ reports/ts.json: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (124 attempt 1); 1 mismatch
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "run"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/ts.json",
+      "message": "reports/ts.json: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+  "strict": {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+✖ INV-01: linked but not covered by a report: no supplied report has python tests: backend/test/test_price.py::test_price
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/ts.json: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/ts.json: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: required; 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "strict, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check with a Vitest JSON report stamped at the root, whatever directory the manifest names 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "⚠ reports/ts.json: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (124 attempt 1); 1 mismatch
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "run"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/ts.json",
+      "message": "reports/ts.json: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+  "strict": {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+✖ INV-01: linked but not covered by a report: no supplied report has python tests: test_price.py::test_price
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/ts.json: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/ts.json: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: required; 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "strict, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ts.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check with a pytest JUnit report run and stamped in backend/ 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (124 attempt 1); 1 mismatch
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "run"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+  "strict": {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+✖ INV-02: linked but not covered by a report: no supplied report has javascript tests: backend/test/price.test.ts::price
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: required; 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "strict, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "backend/test/test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "backend/test/price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "backend/test/price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+}
+`;
+
+exports[`characterization: a registry at the work-tree root > [INV-08] check with a pytest JUnit report stamped at the root, whatever directory the manifest names 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, another run": {
+    "status": 0,
+    "stderr": "⚠ reports/py.xml: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 0 of 1 reports match this commit (<commit7>) and run (124 attempt 1); 1 mismatch
+",
+  },
+  "advisory, another run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "mismatch",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [
+          "run"
+        ],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "124",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-provenance-mismatch",
+      "path": "reports/py.xml",
+      "message": "reports/py.xml: provenance mismatch: run 123 ≠ 124; its evidence still counts (use --require-provenance to refuse it)"
+    }
+  ]
+}
+",
+  },
+  "advisory, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "advisory, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+  "strict": {
+    "status": 1,
+    "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+✖ INV-02: linked but not covered by a report: no supplied report has javascript tests: price.test.ts::price
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+    "stdout": "",
+  },
+  "strict, --json": {
+    "status": 1,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "strict, another run": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, another run, --json": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+reports/py.xml: provenance mismatch: run 123 ≠ 124
+",
+    "stdout": "",
+  },
+  "strict, no run": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 2 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 2 linked rules; 0 not executed; 1 not covered by a report (1 reports, 1 entries, 1 matched)
+Provenance: required; 1 of 1 reports match this commit (<commit7>); run not compared
+",
+  },
+  "strict, no run, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_price",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_price",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-02",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "price",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::price",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/py.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 1,
+      "matched": 1,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+}
+`;
