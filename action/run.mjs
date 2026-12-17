@@ -53,7 +53,7 @@ export function render({ stdout, stderr, exit, base, version, reports = false, r
   const warnings = report.warnings.filter((w) => w.code !== NOTICE_CODE);
   if (report.ok) {
     lines.push("## ✅ invariantly check: every rule has an active test", "", rules);
-    log.push(`✅ every rule has an active test (${report.ruleCount} rule(s) in ${report.file})`);
+    log.push(`✅ every rule has an active test (${report.ruleCount} rule(s) in ${oneLine(report.file)})`);
   } else {
     // linkProblems is optional: CLIs before registry links do not emit it.
     const linkProblems = report.linkProblems ?? [];
@@ -63,7 +63,7 @@ export function render({ stdout, stderr, exit, base, version, reports = false, r
     const notCovered = report.executionRequired === true ? report.notCovered ?? [] : [];
     const count = report.problems.length + report.untested.length + report.unknownMarkers.length + linkProblems.length + notExecuted.length + notCovered.length;
     lines.push(`## ❌ invariantly check: ${count} problem(s)`, "", rules);
-    log.push(`❌ ${report.file}: ${count} problem(s)`);
+    log.push(`❌ ${oneLine(report.file)}: ${count} problem(s)`);
     if (report.problems.length > 0) {
       lines.push("", "### Invalid registry", "");
       for (const p of report.problems) {
@@ -195,7 +195,8 @@ function provenanceLine(report, md) {
   const match = tally.get("match") ?? 0;
   tally.delete("match");
   // Present only for a registry below the work-tree root (CLIs from 0.0.20 on), where the CLI compared it.
-  const directory = typeof p.directory === "string" ? `directory ${fmt(p.directory)}` : undefined;
+  // Shown without the characters the CLI drops from it in its own text output, then made inert like other text.
+  const directory = typeof p.directory === "string" ? `directory ${fmt(p.directory.replace(UNPRINTABLE_ALL, ""))}` : undefined;
   const run = p.run ? `run ${fmt(p.run.id)} attempt ${fmt(p.run.attempt)}` : undefined;
   const target = p.commit === null
     ? `(no HEAD commit to compare with${directory ? `; registry ${directory}` : ""})`
@@ -413,9 +414,9 @@ function invalidExecution(report) {
   // Provenance fields (CLIs after 0.0.12): validated only when present, so older documents still render.
   const run = (r) => r === null || (isObject(r) && typeof r.provider === "string" && typeof r.id === "string" && typeof r.attempt === "string");
   const commit = (c) => c === null || typeof c === "string";
-  // `directory` (CLIs from 0.0.20 on, only for a registry below the work-tree root): absent, null, or a string
-  // without the characters the CLI never records (control, bidirectional and line-separator characters).
-  const directory = (d) => d === undefined || d === null || (typeof d === "string" && !UNPRINTABLE.test(d));
+  // `directory` (CLIs from 0.0.20 on, only for a registry below the work-tree root): absent, null or any string.
+  // The registry's own directory is written as named on disk, so any character may occur; it is cleaned when shown.
+  const directory = (d) => d === undefined || d === null || typeof d === "string";
   if (report.provenance !== undefined) {
     const p = report.provenance;
     if (!isObject(p) || typeof p.required !== "boolean" || !commit(p.commit) || !run(p.run) || !directory(p.directory)) return "provenance is malformed";
@@ -439,9 +440,10 @@ function invalidExecution(report) {
 }
 
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-/** Control, bidirectional and line-separator characters: the set the CLI refuses in a recorded directory. */
-const UNPRINTABLE = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\ufeff]/u;
-const oneLine = (text) => String(text).replace(/[\r\n]+/g, " ");
+/** Control, bidirectional and line-separator characters: the set the CLI drops from a directory it prints. */
+const UNPRINTABLE_ALL = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\ufeff]/gu;
+/** One line of text: line breaks become a space, then the characters the CLI drops when it prints a directory are dropped. */
+const oneLine = (text) => String(text).replace(/[\r\n]+/g, " ").replace(UNPRINTABLE_ALL, "");
 
 /** Text from the repository, made inert in Markdown and HTML. */
 function esc(text) {

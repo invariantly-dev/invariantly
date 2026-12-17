@@ -115,7 +115,7 @@ The system SHALL, for a registry below the work-tree root, treat a stamped repor
 
 ### Scenario: The GitHub Action's summary
 - WHEN the `check --json` document the Action renders has `provenance.directory`
-- THEN the *Provenance* line of the job summary and the log names that directory; without the field, or with `null`, the line is byte-identical to the line before this requirement
+- THEN the *Provenance* line of the job summary and the log names that directory, without control, bidirectional and line-separator characters, and the job result follows the CLI's exit code; without the field, or with `null`, the line is byte-identical to the line before this requirement; a value that is not a string or `null` is *unexpected CLI output* (exit `2`)
 
 Known limit: a registry above another one. A report stamped in `b` also belongs to a registry at the root, or in any directory above `b`, so it can satisfy a rule of that registry that links a test with the same relative path and name.
 

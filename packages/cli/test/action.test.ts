@@ -676,11 +676,7 @@ describe("action render()", () => {
           expect(recorded).toEqual(without);
         });
 
-        const malformedDirectory: Array<[string, unknown]> = [
-          ["a number", 7], ["an array", ["a"]], ["an object", { path: "a" }], ["a boolean", true],
-          ["a string with a newline", "a\nb"], ["a string with an escape character", "e\u001b[31mvil"],
-          ["a string with a NUL", "a\u0000"], ["a string with a bidirectional control", "a\u202eb"], ["a string with a line separator", "a\u2028b"],
-        ];
+        const malformedDirectory: Array<[string, unknown]> = [["a number", 7], ["an array", ["a"]], ["an object", { path: "a" }], ["a boolean", true]];
         it.each(malformedDirectory)("[INV-10] exits 2 with 'unexpected CLI output' for provenance.directory as %s", (_name, value) => {
           for (const mode of [withReports, strict]) {
             const r = mode(withDirectory(mode === strict, [status("match")], value), 0);
@@ -694,6 +690,39 @@ describe("action render()", () => {
           expect(r.exit).toBe(2);
           expect(r.summary).toContain("## ⛔ invariantly check: unexpected CLI output");
           expect(r.summary).toContain("reports[1].provenance is malformed");
+        });
+
+        /** What the CLI drops from a directory in its text output; a line break of the summary itself is allowed. */
+        const UNPRINTABLE = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\ufeff]/u;
+        const raw = (text: string) => UNPRINTABLE.test(text.replaceAll("\n", ""));
+        const oddDirectory: Array<[string, string, string]> = [
+          ["a newline", "a\nb", "ab"], ["an escape character", "e\u001b[31mvil", "e[31mvil"], ["a NUL", "a\u0000", "a"],
+          ["a bidirectional control", "a\u202eb", "ab"], ["a line separator", "a\u2028b", "ab"], ["a carriage return and a tab", "a\r\tb", "ab"],
+        ];
+        it.each(oddDirectory)("[INV-10] a directory with %s: the job result follows the CLI's exit code and the line shows the cleaned name", (_name, value, shown) => {
+          const cases: Array<[string, Rendered, number]> = [
+            ["advisory", withReports(withDirectory(false, [inDirectory(status("match"), value)], value), 0), 0],
+            ["required", strict(withDirectory(true, [inDirectory(status("match"), value)], value), 0), 0],
+            ["advisory, failing", withReports(withDirectory(false, [inDirectory(status("match"), value)], value, (d) => {
+              d.ok = false;
+              d.untested = [{ id: "INV-09", path: "/rules/8", skipped: 0 }];
+            }), 1), 1],
+          ];
+          for (const [mode, r, exit] of cases) {
+            expect(r.exit, mode).toBe(exit);
+            expect(r.summary).not.toContain("unexpected CLI output");
+            const lines = provenanceLines(r);
+            expect(lines.summary, mode).toHaveLength(1);
+            expect(lines.log, mode).toHaveLength(1);
+            expect(lines.summary[0]).toContain(`, directory \`${shown}\` and run`);
+            expect(lines.log[0]).toContain(`, directory ${shown} and run`);
+            expect(raw(r.summary), mode).toBe(false);
+            expect(raw(r.log), mode).toBe(false);
+          }
+          // A recorded directory with such characters is accepted too; it is not shown.
+          const recorded = withReports(withDirectory(false, [inDirectory(status("mismatch", ["directory"]), value)], "a"), 0);
+          expect(recorded.exit).toBe(0);
+          expect(raw(recorded.summary)).toBe(false);
         });
 
         /** Documents of the built CLI of this repository: packages `a` and `b`, each with `test_price.py::test_price`. */
@@ -750,6 +779,28 @@ describe("action render()", () => {
             expect(required.out.stdout).toBe("");
             expect(required.rendered.exit).toBe(2);
             expect(required.rendered.summary).toContain("## ⛔ invariantly check: provenance refused\n\nProvenance: required; 1 of 1 report refused; nothing was checked.\n\n- `py.xml` provenance mismatch: directory b ≠ registry directory a\n");
+          }, SLOW);
+
+          it.runIf(process.platform !== "win32")("[INV-10] [INV-35] a registry in a directory with a control character in its name, advisory: exit 0, one clean line, no raw character", () => {
+            const odd = "e\u001b[31mvil";
+            // `stamp` cannot record such a directory, so the report is stamped in a sibling, as in report-directory.test.ts.
+            const r = repository({
+              [`${odd}/invariants.yaml`]: registry("test_price.py::test_price"), [`${odd}/test_price.py`]: PY_TEST,
+              "a/invariants.yaml": registry("test_price.py::test_price"), "a/test_price.py": PY_TEST,
+            });
+            put(r.dir, { "py.xml": pytestReport() });
+            stampIn(r, "a");
+            const { out, rendered } = checked(r, `${odd}/invariants.yaml`, false);
+            expect(out.status, out.stderr).toBe(0);
+            expect(JSON.parse(out.stdout).provenance.directory).toBe(odd);
+            expect(rendered.exit).toBe(0);
+            expect(rendered.summary).not.toContain("unexpected CLI output");
+            const line = `Provenance: not required; 0 of 1 report matches commit \`${r.head.slice(0, 7)}\`, directory \`e[31mvil\` and run \`123\` attempt \`1\`; 1 mismatch.`;
+            expect(provenanceLines(rendered)).toEqual({ summary: [line], log: [line.replaceAll("`", "")] });
+            expect(rendered.summary).not.toContain("\u001b");
+            expect(rendered.log).not.toContain("\u001b");
+            expect(raw(rendered.summary)).toBe(false);
+            expect(raw(rendered.log)).toBe(false);
           }, SLOW);
 
           it("[INV-10] a registry at the root: the document has no directory, and the line is the one pinned above", () => {
