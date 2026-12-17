@@ -421,7 +421,11 @@ describe("invariantly stamp", () => {
       mkdirSync(nested);
       expect(spawnSync("git", ["init", "-q"], { cwd: nested }).status).toBe(0);
       const posix = process.platform !== "win32";
-      if (posix) symlinkSync("packages/a", join(r.dir, "link"));
+      if (posix) {
+        symlinkSync("packages/a", join(r.dir, "link"));
+        // A name that reads as an absolute Windows path: check would not accept it, so it is not recorded.
+        mkdirSync(join(r.dir, "C:", "x"), { recursive: true });
+      }
       const before = listing(r.dir);
       const refused: [string, string][] = [
         ["packages/missing", "it does not exist"],
@@ -430,7 +434,7 @@ describe("invariantly stamp", () => {
         [join(r.root, "outside"), "it is outside the work tree"],
         [".git", "it is git metadata"],
         ["nested", "it belongs to another git work tree"],
-        ...(posix ? [["link", "it goes through a symbolic link"], ["a\u0007b", "it holds a control character"]] as [string, string][] : []),
+        ...(posix ? [["link", "it goes through a symbolic link"], ["a\u0007b", "it holds a control character"], ["C:/x", "its name cannot be recorded"]] as [string, string][] : []),
       ];
       for (const [scope, reason] of refused) {
         const run = cli(r, ["stamp", "r1.json", "r2.json", "--scope", scope], { trace: true });
