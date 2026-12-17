@@ -101,6 +101,8 @@ describe("type arguments on a test call are read as the same call without them",
     ["it.only", "it.only«<Ctx>»('one', (c) => {})"],
     ["it.concurrent", "it.concurrent«<Ctx>»('one', (c) => {})"],
     ["it.fails", "it.fails«<Ctx>»('one', (c) => {})"],
+    ["it.failing", "it.failing«<Ctx>»('one', (c) => {})"],
+    ["it.sequential", "it.sequential«<Ctx>»('one', (c) => {})"],
   ])("[INV-07] attributes the entry of a literal-titled %s<Ctx>(…)", (_label, marked) => {
     sameScan(marked);
     for (const path of TYPESCRIPT) for (const format of FORMATS) {
@@ -233,6 +235,7 @@ describe("what still blocks the file", () => {
   it("[INV-07] blocks brackets that do not pair up, and a list longer than the scan reads", () => {
     staysBlocked("f(it.each<a)>(rows)", 'it used as a value before "."');
     staysBlocked("[f(it.each<a), g<b>(rows)]", 'it used as a value before "."');
+    staysBlocked("f(it.each<(a>b>(rows)))", 'it used as a value before "."');
     const long = Array.from({ length: 1100 }, (_, i) => `'v${i}'`);
     staysBlocked(`it.each<${long.join(" | ")}>(rows)('other %s', () => {})`, 'it used as a value before "."');
     sameScan(`it.each«<${long.slice(0, 400).join(" | ")}>»(rows)('other %s', () => {})`);
