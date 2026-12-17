@@ -337,8 +337,6 @@ export const SCOPE_MESSAGES = {
   invalid: (command: string, raw: string, reason: string) => [`✖ ${command}: cannot use --scope ${clean(raw) || '""'}: ${reason}. Nothing was started or written.`],
   empty: (command: string, name: string) => [`✖ ${command}: nothing to analyse in ${name}: it is empty`],
   replaced: (command: string, name: string) => [`✖ ${command}: ${name} was replaced while ${command} ran; nothing was written`],
-  /** After `replaced`, when this run's temporary file could not be removed. */
-  leftover: (temp: string) => `  ${temp} was left behind in the directory that was replaced; delete it there yourself.`,
   brokenInstall: (command: string) => [`✖ ${command}: cannot read the prompt file prompts/scope-v1.md; the installation is broken`, "  Reinstall @invariantly/cli."],
   /** Before any run. */
   selected: (name: string) => `  Selected directory: ${name} (--scope). It takes the place of the repository root: only its files are in scope and paths are relative to it.`,

@@ -4,7 +4,7 @@ import { isMap, isScalar, parseAllDocuments, type Document } from "yaml";
 import { checkRegistryText, type TestScan } from "./check.js";
 import { GitError, openRepo } from "./git.js";
 import { classifyDraft, LINKS_DRAFT_NAME, mergeDrafts, REGISTRY_NAME, RULES_DRAFT_NAME, type Draft, type MergeProblem } from "./merge.js";
-import { DRAFT_SCOPE_KEY, resolveScope, SCOPE_MESSAGES, scopeNameProblem, scopeValueProblem, shellArgument, type Scope } from "./scope.js";
+import { DRAFT_SCOPE_KEY, resolveScope, SCOPE_MESSAGES, scopeNameProblem, shellArgument, type Scope } from "./scope.js";
 import { validateText } from "./validate.js";
 
 // `invariantly apply [draft]` (.ai/specs/2026-12-13-init.md, "invariantly apply (PR 1)").
@@ -145,9 +145,9 @@ export const MESSAGES = {
   registryLink: (file: string) => [`✖ apply: ${printable(file)} is a symbolic link; apply replaces only a regular file. Nothing was written.`],
   registryNotText: (file: string) => [`✖ apply: ${printable(file)} is not UTF-8 text; nothing was written`],
   registryNotFile: (file: string) => [`✖ apply: ${printable(file)} is not a regular file; nothing was written`],
-  registryInvalid: (file: string, count: number, argument?: string) => [
+  registryInvalid: (file: string, count: number) => [
     `✖ apply: ${printable(file)} is not a valid registry (${count} problem(s)); nothing was written`,
-    `  Run \`invariantly validate ${argument ?? printable(file)}\` to see the problems, fix them, then run apply again.`,
+    `  Run \`invariantly validate ${printable(file)}\` to see the problems, fix them, then run apply again.`,
   ],
   noRegistry: () => ["✖ apply: no invariants.yaml: run invariantly init, or apply a rules draft first (invariantly propose writes one). Nothing was written."],
   scanFailed: (code: string) => [`✖ apply: cannot read the test files (${printable(code, 40)}); nothing was written`],
@@ -220,7 +220,7 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
   const fail = (exitCode: 1 | 2, lines: string[]): ApplyResult => {
     say(lines);
     // Every scoped failure names its target, so a retry cannot land on another registry.
-    if (scope !== undefined) say([SCOPE_MESSAGES.retry(scope, draftArg === undefined ? "apply" : `apply ${scopeValueProblem(draftArg) === undefined ? shellArgument(draftArg) : "<draft>"}`)]);
+    if (scope !== undefined) say([SCOPE_MESSAGES.retry(scope, draftArg === undefined ? "apply" : `apply ${shellArgument(printable(draftArg))}`)]);
     return { exitCode, stdout: [] };
   };
   const env = deps.env ?? process.env;
@@ -354,7 +354,7 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
     const mixed = crlfCount > 0 && crlfCount !== lfCount;
     const text = crlfCount > 0 ? raw.replace(/\r\n/g, "\n") : raw;
     const validated = validateText(text, options.schema, REGISTRY_NAME);
-    if (!validated.ok) return fail(2, MESSAGES.registryInvalid(registryLabel, validated.problems.length, scope?.argument(registryPath)));
+    if (!validated.ok) return fail(2, MESSAGES.registryInvalid(registryLabel, validated.problems.length));
     registry = { bytes, identity: before, mode: before.mode, text, crlf, mixed, bom };
   }
 
@@ -399,22 +399,22 @@ export async function apply(draftArg: string | undefined, options: { schema: obj
   if (registry === undefined) {
     // One exclusive create of invariants.yaml, after checking the drafts are still what was read.
     const changed = await changedDraft(drafts, fs);
-    if (changed !== undefined) return fail(2, scope === undefined || scope.intact() ? MESSAGES.draftChanged(changed.label) : SCOPE_MESSAGES.replaced("apply", scope.name));
+    if (changed !== undefined) return fail(2, MESSAGES.draftChanged(changed.label));
     const written = await writeExclusive(registryPath, bytes, undefined, fs);
     if (written.lines !== undefined) return fail(2, written.kind === "exists" ? MESSAGES.appeared(registryLabel) : written.lines(registryLabel));
   } else {
     // One exclusive create of the temporary file, check 6, then one rename over invariants.yaml.
     const written = await writeExclusive(tempPath, bytes, registry.mode, fs);
     if (written.lines !== undefined) return fail(2, written.kind === "exists" ? MESSAGES.tempAppeared(show(tempPath)) : written.lines(show(tempPath)));
-    const stop = async (lines: string[]) => {
-      const cleanup = await removeOwn(tempPath, written.identity, fs);
-      if (scope === undefined) return fail(2, lines);
-      // A replaced directory is the cause to name, and its temporary file is never deleted through the new path.
-      return fail(2, [...(scope.intact() ? lines : SCOPE_MESSAGES.replaced("apply", scope.name)), ...(cleanup === "removed" || cleanup === "gone" ? [] : [SCOPE_MESSAGES.leftover(TEMP_NAME)])]);
-    };
-    if (!(await unchanged(registryPath, registry, fs, "lstat"))) return stop(MESSAGES.registryChanged());
+    if (!(await unchanged(registryPath, registry, fs, "lstat"))) {
+      await removeOwn(tempPath, written.identity, fs);
+      return fail(2, MESSAGES.registryChanged());
+    }
     const changed = await changedDraft(drafts, fs);
-    if (changed !== undefined) return stop(MESSAGES.draftChanged(changed.label));
+    if (changed !== undefined) {
+      await removeOwn(tempPath, written.identity, fs);
+      return fail(2, MESSAGES.draftChanged(changed.label));
+    }
     try {
       await fs.rename(tempPath, registryPath);
     } catch (error) {

@@ -122,9 +122,9 @@ export const MESSAGES = {
   draftUnchecked: (draft: string, code: string) => [`✖ propose: cannot check whether ${path(draft)} exists (${printable(code, 40)}); nothing was written`],
   notWritable: (root: string) => [`✖ propose: ${path(root)} is not writable; nothing was written`],
   registryUnreadable: (file: string, code: string) => [`✖ propose: cannot read ${path(file)} (${printable(code, 40)}); nothing was written`],
-  registryInvalid: (file: string, count: number, scope?: Scope) => [
+  registryInvalid: (file: string, count: number) => [
     `✖ propose: ${path(file)} is not a valid registry (${count} problem(s)); nothing was written`,
-    `  Run \`invariantly validate ${scope === undefined ? path(file) : scope.argument(file)}\` to see the problems, fix them, then run propose again.`,
+    `  Run \`invariantly validate ${path(file)}\` to see the problems, fix them, then run propose again.`,
   ],
   brokenInstall: (file: string) => [`✖ propose: cannot read the prompt file ${path(file)}; the installation is broken`, "  Reinstall @invariantly/cli."],
   notice: (root: string) => [
@@ -598,7 +598,7 @@ export async function propose(dir: string, options: { json: boolean; schema: obj
       return fail(2, MESSAGES.registryUnreadable(registryFile, codeOf(error)));
     }
     const result = validateText(text, options.schema, REGISTRY_NAME);
-    if (!result.ok) return fail(2, MESSAGES.registryInvalid(registryFile, result.problems.length, scope));
+    if (!result.ok) return fail(2, MESSAGES.registryInvalid(registryFile, result.problems.length));
     registry = readRegistry(text);
   }
 
