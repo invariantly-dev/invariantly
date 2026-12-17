@@ -118,17 +118,22 @@ const HELP_APPLY_EXIT = `  init      0 invariants.yaml written (also with rules 
 
 // `stamp` is listed in --help only, like init and apply, and parsed on its own (`stampArgs`), so every
 // other command's usage errors, including an unknown --run-id, keep their output byte for byte.
-const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>]
+const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>] [--scope <dir>]
                                          Write <report>.provenance.json next to each runner report:
                                          its SHA-256 and size, its start time, the HEAD commit (read
-                                         from .git, no git process) and the CI run (GITHUB_RUN_ID and
-                                         GITHUB_RUN_ATTEMPT when GITHUB_ACTIONS=true, or --run-id).
-                                         Refuses a report that started before HEAD was committed.
-                                         Writes nothing else; no agent, no network; may run in CI
+                                         from .git, no git process), the CI run (GITHUB_RUN_ID and
+                                         GITHUB_RUN_ATTEMPT when GITHUB_ACTIONS=true, or --run-id)
+                                         and the directory the tests belong to: the current one, or
+                                         --scope <dir> (check --report compares it when the registry
+                                         is below the repository's root). Refuses a report that
+                                         started before HEAD was committed, and one already stamped
+                                         for another commit, run or directory. Writes nothing else;
+                                         no agent, no network; may run in CI
   invariantly --version`;
-const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a report unreadable,
-            malformed, over 64 MiB or started before HEAD was committed, or writing failed
-            (nothing written when any report fails before writing).
+const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a directory that cannot
+            be recorded, a report unreadable, malformed, over 64 MiB, started before HEAD was
+            committed or already stamped for another commit, run or directory, or writing
+            failed (nothing written when any report fails before writing).
 --json documents carry`;
 
 // `check --require-provenance`, `--run-id` and `--run-attempt` are listed in --help only, like --report.
@@ -176,15 +181,15 @@ const HELP_STRICT_EXIT = `a repository the reader cannot handle; with --require-
             a report whose provenance is missing, does not match or cannot be checked).`;
 
 /** The arguments of `invariantly stamp`, or undefined when argv is not a well-formed stamp invocation. */
-function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string } | undefined {
+function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string; scope?: string[] } | undefined {
   try {
     const { values, positionals } = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" } },
+      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" }, ...SCOPE_OPTION },
     });
     if (positionals[0] !== "stamp") return undefined;
-    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"] };
+    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"], scope: values.scope };
   } catch {
     return undefined;
   }
@@ -213,6 +218,9 @@ const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
 /** The agent commands and `apply`: one directory instead of the work tree (.ai/specs/2026-12-17-directory-scope.md). */
 const SCOPE_OPTION = { scope: { type: "string", multiple: true } } as const;
 const SCOPED_COMMANDS: ReadonlySet<string | undefined> = new Set(["propose", "link", "init", "apply"]);
+/** Why the given --scope values are not one directory; undefined when there are none or one. */
+const scopeUsage = (scope: string[] | undefined): string | undefined =>
+  scope === undefined ? undefined : scope.length !== 1 ? "--scope may be given only once" : scope[0] === "" ? "--scope requires a directory" : undefined;
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
 const CHECK_OPTIONS = {
   "require-provenance": { type: "boolean" },
@@ -224,10 +232,15 @@ const CHECK_OPTIONS = {
 async function main(argv: string[]): Promise<number> {
   const stampCall = stampArgs(argv);
   if (stampCall) {
+    const scopeProblem = scopeUsage(stampCall.scope);
+    if (scopeProblem !== undefined) {
+      console.error(scopeProblem);
+      return 2;
+    }
     // Loaded only for `stamp`: report.ts and git.ts, no runner and no process module (INV-28).
     const { stamp } = await import("./stamp.js");
     const { exitCode, stdout, stderr } = await stamp(stampCall.paths, {
-      runId: stampCall.runId, runAttempt: stampCall.runAttempt, env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
+      runId: stampCall.runId, runAttempt: stampCall.runAttempt, scope: stampCall.scope?.[0], env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
     });
     for (const line of stderr) console.error(line);
     for (const line of stdout) console.log(line);
@@ -237,10 +250,10 @@ async function main(argv: string[]): Promise<number> {
   try {
     // The strict-provenance flags belong to `check` only: every other command (or none) is parsed exactly as
     // before they existed, so its usage errors keep their message and help text (golden snapshots).
-    // Likewise the local-runner flags belong to `analyze` only, and --scope to the agent commands and `apply`.
+    // Likewise the local-runner flags belong to `analyze` only, and --scope to the agent commands, `apply` and `stamp`.
     const all = { ...OPTIONS, ...CHECK_OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION };
     const first = parseArgs({ args: argv, allowPositionals: true, strict: false, options: all }).positionals[0];
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION } : SCOPED_COMMANDS.has(first) ? { ...OPTIONS, ...SCOPE_OPTION } : OPTIONS });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION } : SCOPED_COMMANDS.has(first) || first === "stamp" ? { ...OPTIONS, ...SCOPE_OPTION } : OPTIONS });
   } catch (error) {
     console.error(`${(error as Error).message}\n\n${HELP}`);
     return 2;
@@ -252,7 +265,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (positionals[0] === "stamp") {
     // A well-formed stamp call was handled before; here a flag stamp does not take was given (also --help, --version).
-    console.error("stamp takes report paths, --run-id and --run-attempt only");
+    console.error("stamp takes report paths, --run-id, --run-attempt and --scope only");
     return 2;
   }
   if (values.version) {
@@ -273,8 +286,9 @@ ${HELP_STRICT}
       .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
-  if (values.scope !== undefined && (values.scope.length !== 1 || values.scope[0] === "")) {
-    console.error(values.scope.length !== 1 ? "--scope may be given only once" : "--scope requires a directory");
+  const scopeProblem = scopeUsage(values.scope);
+  if (scopeProblem !== undefined) {
+    console.error(scopeProblem);
     return 2;
   }
   const scoped = values.scope === undefined ? {} : { scope: values.scope[0]! };

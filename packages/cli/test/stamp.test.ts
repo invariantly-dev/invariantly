@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, truncateSync, writeFileSync } from "node:fs";
+import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -71,7 +71,7 @@ const WRITE_BITS = constants.O_WRONLY | constants.O_RDWR | constants.O_CREAT | c
 const writeFlag = (flags: string | number | undefined) => (typeof flags === "number" ? (flags & WRITE_BITS) !== 0 : typeof flags === "string" && /[wa+]/.test(flags));
 
 /** Runs `invariantly …` in the work tree, optionally traced. */
-function cli(r: { root: string; dir: string }, args: string[], options: { env?: Record<string, string>; trace?: boolean } = {}) {
+function cli(r: { root: string; dir: string }, args: string[], options: { env?: Record<string, string>; trace?: boolean; cwd?: string } = {}) {
   const fsTrace = join(r.root, "fs.jsonl");
   const importTrace = join(r.root, "imports.jsonl");
   writeFileSync(fsTrace, "");
@@ -79,7 +79,7 @@ function cli(r: { root: string; dir: string }, args: string[], options: { env?: 
   // import-trace first, so fs-trace does not see import-trace open its own file. As file: URLs (Windows).
   const pre = options.trace ? ["--import", pathToFileURL(importPreload).href, "--import", pathToFileURL(fsPreload).href] : [];
   const env = environment({ ...(options.trace ? { INVARIANTLY_FS_TRACE: fsTrace, INVARIANTLY_IMPORT_TRACE: importTrace } : {}), ...options.env });
-  const run = spawnSync(process.execPath, [...pre, bin, ...args], { cwd: r.dir, env, encoding: "utf8", timeout: 20_000 });
+  const run = spawnSync(process.execPath, [...pre, bin, ...args], { cwd: options.cwd ?? r.dir, env, encoding: "utf8", timeout: 20_000 });
   const lines = (file: string) => readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
   return {
     status: run.status, stdout: run.stdout, stderr: run.stderr,
@@ -118,13 +118,14 @@ describe("invariantly stamp", () => {
     expect(run.imports.filter((url) => /^node:(child_process|net|http|https|http2|tls|dgram|dns|cluster|worker_threads|inspector)(\/|$)/.test(url))).toEqual([]);
     expect(run.imports.filter((url) => /\/dist\/(analyze|propose|link|runner|doctor|init|apply)\.js$/.test(url))).toEqual([]);
 
-    // The manifest records exactly the hash, size and start time, the commit, the run and the tool; no host name.
+    // The manifest records exactly the hash, size and start time, the commit, the run, the directory and the tool; no host name.
     const sidecar = JSON.parse(readFileSync(join(r.dir, "reports", "vitest.json.provenance.json"), "utf8"));
-    expect(Object.keys(sidecar)).toEqual(["invariantlyProvenance", "commit", "run", "report", "stampedAt", "tool"]);
+    expect(Object.keys(sidecar)).toEqual(["invariantlyProvenance", "commit", "run", "directory", "report", "stampedAt", "tool"]);
     expect(sidecar).toEqual({
       invariantlyProvenance: 1,
       commit: r.head,
       run: null,
+      directory: ".",
       report: { sha256: createHash("sha256").update(json).digest("hex"), bytes: Buffer.byteLength(json), startTime: new Date(COMMITTED_MS + 5_000).toISOString() },
       stampedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       tool: `@invariantly/cli@${version}`,
@@ -382,6 +383,115 @@ describe("invariantly stamp", () => {
     });
   });
 
+  // The directory the tests belong to (.ai/specs/2026-12-17-report-directory-binding.md).
+  describe("the recorded directory", () => {
+    const manifest = (r: { dir: string }, report: string) => JSON.parse(readFileSync(join(r.dir, `${report}.provenance.json`), "utf8")) as Record<string, unknown>;
+    const commit = (r: { head: string }) => `commit ${r.head.slice(0, 7)}`;
+    const packages = { "packages/a/x.txt": "", "packages/b/x.txt": "", "r1.json": vitestJson(COMMITTED_MS), "r2.json": vitestJson(COMMITTED_MS + 1), "r3.json": vitestJson(COMMITTED_MS + 2) };
+
+    it("[INV-28] is the current directory, or the one --scope names relative to it, from the work-tree root with / separators", { timeout: SLOW }, () => {
+      const r = repo(packages);
+      const inA = join(r.dir, "packages", "a");
+      const own = cli(r, ["stamp", "../../r1.json"], { cwd: inA });
+      expect(own.status, own.stderr).toBe(0);
+      expect(own.stdout).toBe(`✔ ../../r1.json.provenance.json: ${commit(r)}, no CI run, directory packages/a\n`);
+      expect(manifest(r, "r1.json").directory).toBe("packages/a");
+
+      const sibling = cli(r, ["stamp", "../../r2.json", "--scope", "../b"], { cwd: inA, trace: true });
+      expect(sibling.status, sibling.stderr).toBe(0);
+      expect(sibling.stdout).toBe(`✔ ../../r2.json.provenance.json: ${commit(r)}, no CI run, directory packages/b\n`);
+      expect(manifest(r, "r2.json").directory).toBe("packages/b");
+      // Naming a directory writes nothing else, starts nothing and records no machine path.
+      expect(sibling.fs.filter((e) => e.kind === "open" && writeFlag(e.flags)).map((e) => e.path)).toEqual([join(r.dir, "r2.json.provenance.json.tmp")]);
+      expect(sibling.fs.filter((e) => e.kind === "write").map((e) => e.call)).toEqual(["rename"]);
+      expect(sibling.fs.filter((e) => e.kind === "spawn" || e.kind === "copy")).toEqual([]);
+      expect(readFileSync(join(r.dir, "r2.json.provenance.json"), "utf8")).not.toContain(r.root);
+
+      // The root by name, from below: recorded as `.`, and the success line is the one of the root.
+      const root = cli(r, ["stamp", "../../r3.json", "--scope", r.dir], { cwd: inA });
+      expect(root.status, root.stderr).toBe(0);
+      expect(root.stdout).toBe(`✔ ../../r3.json.provenance.json: ${commit(r)}, no CI run\n`);
+      expect(manifest(r, "r3.json").directory).toBe(".");
+    });
+
+    it("[INV-29] exits 2 and writes no sidecar for any report when the directory cannot be used", { timeout: SLOW }, () => {
+      const r = repo(packages);
+      mkdirSync(join(r.root, "outside"));
+      const nested = join(r.dir, "nested");
+      mkdirSync(nested);
+      expect(spawnSync("git", ["init", "-q"], { cwd: nested }).status).toBe(0);
+      const posix = process.platform !== "win32";
+      if (posix) symlinkSync("packages/a", join(r.dir, "link"));
+      const before = listing(r.dir);
+      const refused: [string, string][] = [
+        ["packages/missing", "it does not exist"],
+        ["r1.json", "it is not a directory"],
+        ["../outside", "it is outside the work tree"],
+        [join(r.root, "outside"), "it is outside the work tree"],
+        [".git", "it is git metadata"],
+        ["nested", "it belongs to another git work tree"],
+        ...(posix ? [["link", "it goes through a symbolic link"], ["a\u0007b", "it holds a control character"]] as [string, string][] : []),
+      ];
+      for (const [scope, reason] of refused) {
+        const run = cli(r, ["stamp", "r1.json", "r2.json", "--scope", scope], { trace: true });
+        expect(run.status, scope).toBe(2);
+        expect(run.stdout, scope).toBe("");
+        expect(run.stderr, scope).toContain(`cannot use --scope ${scope.replace("\u0007", "")}: ${reason}`);
+        expect(run.fs.filter((e) => e.kind === "write" || (e.kind === "open" && writeFlag(e.flags))), scope).toEqual([]);
+      }
+      // Without --scope: a current directory that cannot be recorded.
+      const metadata = cli(r, ["stamp", "../r1.json"], { cwd: join(r.dir, ".git") });
+      expect(metadata).toMatchObject({ status: 2, stdout: "", stderr: "cannot record the current directory: it is git metadata; name the directory the tests belong to with --scope <dir>\n" });
+      if (posix) {
+        const odd = join(r.dir, "packages", "a\u0007b");
+        mkdirSync(odd);
+        const control = cli(r, ["stamp", "../../r1.json"], { cwd: odd });
+        expect(control).toMatchObject({ status: 2, stdout: "", stderr: "cannot record the current directory: it holds a control character; name the directory the tests belong to with --scope <dir>\n" });
+      }
+      expect(listing(r.dir).filter((name) => !name.startsWith("packages/a\u0007b"))).toEqual(before);
+    });
+
+    it("[INV-29] refuses to re-label the same report bytes for another directory, and writes no sidecar for any report", { timeout: SLOW }, () => {
+      const r = repo(packages);
+      const hint = "(stamp a report once, in the job that produced it; delete r1.json.provenance.json to stamp it again)";
+      expect(cli(r, ["stamp", "r1.json", "--scope", "packages/a"]).status).toBe(0);
+      const stamped = readFileSync(join(r.dir, "r1.json.provenance.json"));
+      const refuse = (args: string[], line: string) => {
+        const run = cli(r, ["stamp", "r2.json", "r1.json", ...args]);
+        expect(run.status).toBe(2);
+        expect(run.stdout).toBe("");
+        expect(run.stderr).toBe(`r1.json: already stamped for ${commit(r)}, ${line} ${hint}\nnothing written: 1 of 2 report(s) could not be stamped\n`);
+        expect(readFileSync(join(r.dir, "r1.json.provenance.json"))).toEqual(stamped);
+        expect(existsSync(join(r.dir, "r2.json.provenance.json"))).toBe(false);
+      };
+      refuse(["--scope", "packages/b"], "no CI run, directory packages/a; refusing to re-label it as no CI run, directory packages/b");
+      refuse([], "no CI run, directory packages/a; refusing to re-label it as no CI run, directory .");
+      refuse(["--run-id", "7", "--scope", "packages/b"], "no CI run, directory packages/a; refusing to re-label it as run 7 attempt 1, directory packages/b");
+      // The same directory again is idempotent, also from inside it.
+      const again = cli(r, ["stamp", "../../r1.json"], { cwd: join(r.dir, "packages", "a") });
+      expect(again.status, again.stderr).toBe(0);
+      expect(manifest(r, "r1.json").directory).toBe("packages/a");
+    });
+
+    it("[INV-29] a manifest without a usable directory is stamped again at the root only", { timeout: SLOW }, () => {
+      const r = repo(packages);
+      // Absent as in 0.0.13 to 0.0.19, or a value no version of stamp writes.
+      for (const directory of [undefined, "../x", 7]) {
+        expect(cli(r, ["stamp", "r1.json"]).status).toBe(0);
+        const { directory: _recorded, ...old } = manifest(r, "r1.json");
+        const text = JSON.stringify(directory === undefined ? old : { ...old, directory });
+        writeFileSync(join(r.dir, "r1.json.provenance.json"), text);
+        const below = cli(r, ["stamp", "r1.json", "--scope", "packages/a"]);
+        expect(below.status).toBe(2);
+        expect(below.stderr).toContain(`r1.json: already stamped for ${commit(r)}, no CI run, no recorded directory; refusing to re-label it as no CI run, directory packages/a `);
+        expect(readFileSync(join(r.dir, "r1.json.provenance.json"), "utf8")).toBe(text);
+        const root = cli(r, ["stamp", "r1.json"]);
+        expect(root.status, root.stderr).toBe(0);
+        expect(manifest(r, "r1.json").directory).toBe(".");
+      }
+    });
+  });
+
   it("[INV-29] removes its own temporary files and replaces no sidecar when a write or the first rename fails", async () => {
     const r = repo({ "a.json": vitestJson(COMMITTED_MS + 1), "b.json": vitestJson(COMMITTED_MS + 2), "a.json.provenance.json": "old" });
     const { lstat, open, rename, unlink } = await import("node:fs/promises");
@@ -410,10 +520,14 @@ describe("invariantly stamp", () => {
       [["stamp", "r.json", "--run-id", "a b"], {}, /run id must be/],
       [["stamp", "r.json", "--run-id", "7", "--run-attempt", "0"], {}, /run attempt must be a positive whole number/],
       [["stamp", "r.json"], { GITHUB_ACTIONS: "true" }, /GITHUB_RUN_ID is not set; pass --run-id/],
-      [["stamp", "r.json", "--json"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
-      [["stamp", "r.json", "--help"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
-      [["stamp", "r.json", "--version"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
-      [["stamp", "r.json", "--report", "x"], {}, /^stamp takes report paths, --run-id and --run-attempt only$/],
+      [["stamp", "r.json", "--json"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
+      [["stamp", "r.json", "--help"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
+      [["stamp", "r.json", "--version"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
+      [["stamp", "r.json", "--report", "x"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
+      [["stamp", "r.json", "--scope", ".", "--json"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
+      [["stamp", "r.json", "--scope", ".", "--scope", "."], {}, /^--scope may be given only once$/],
+      [["stamp", "r.json", "--scope="], {}, /^--scope requires a directory$/],
+      [["stamp", "r.json", "--scope"], {}, /^Option '--scope <value>' argument missing/],
       [["stamp", ...Array.from({ length: 33 }, () => "r.json")], {}, /^stamp takes at most 32 reports$/],
     ];
     for (const [args, env, message] of cases) {
@@ -447,7 +561,7 @@ describe("invariantly stamp", () => {
     expect(extra.stderr).not.toContain("stamp");
     const help = cli(r, ["--help"]);
     expect(help.status).toBe(0);
-    expect(help.stdout).toContain("invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>]");
+    expect(help.stdout).toContain("invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>] [--scope <dir>]");
     expect(help.stdout).toMatch(/^  stamp     0 every report stamped, 2 /m);
     const stampLines = help.stdout.slice(help.stdout.indexOf("  invariantly stamp"), help.stdout.indexOf("  invariantly --version"))
       + help.stdout.slice(help.stdout.indexOf("  stamp     0"), help.stdout.indexOf("--json documents carry"));
