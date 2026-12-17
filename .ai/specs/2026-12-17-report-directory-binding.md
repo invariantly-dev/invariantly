@@ -3,29 +3,29 @@
 Extends: .ai/specs/2026-12-14-report-provenance.md
 Extends: .ai/specs/2026-12-17-directory-scope.md
 
-Step of the definition of success (D42): **-5**, "the result belongs to the right commit, package, job and attempt". This spec covers *package*. *Job* and *attempt* are recorded as Q8 and Q9 and not designed here.
+Step of the definition of success (D42): **-5**, "the result belongs to the right commit, package, job and attempt". This spec covers *package*. *Job* and *attempt* are recorded as a future option (Q8, Q9) and not designed here.
 
-**Status: design only; waiting for the owner's answers.** No source, contract path or registry changes in this PR. The design follows the recommendation of each open question; another answer changes the sections named there. The manifest format, `stamp.ts`, `report.ts` and `check.ts` are contract paths, so every implementation PR is a `contract-change` PR that the owner approves by hand.
+**Status: design only; the owner answered Q1 to Q9 on 2026-12-17 (D43). Nothing is implemented.** No source, contract path or registry changes in this PR. The manifest format, `stamp.ts`, `report.ts` and `check.ts` are contract paths, so every implementation PR is a `contract-change` PR that the owner approves by hand.
 
 ## 📝 TLDR
 
 A maintainer with one registry per package can today pass package B's test report to the check of package A and get a green result, even with `--require-provenance`, because the manifest written by `stamp` names a commit and a run but no directory. We propose that `stamp` also records the directory the tests belong to (the current directory, or `--scope <dir>`), and that `check` accepts a report only from the registry's own directory or one below it. Strict mode refuses any other report; without the flag it is a warning. For a registry at the work-tree root, `check` stays byte for byte as it is.
 
-## 📝 Open Questions
+## 📝 Open Questions (answered 2026-12-17)
 
-Recommendations are marked. Q1 to Q7 shape this design. Q8 and Q9 only choose what to specify next.
+The owner accepted the recommendation for Q1 to Q7, which shape this design. For Q8 and Q9 the owner kept the recommended direction as a future option and starts no follow-up spec now. No question remains open.
 
-| # | Question | Options | Recommendation and consequence |
-|---|---|---|---|
-| Q1 | What is the `stamp` option that names the directory called? | (a) `--scope <dir>`; (b) a new name such as `--dir <dir>` | **(a).** Same word, same path rules and same resolver as the other commands. One difference to accept: left out, `stamp` uses the current directory, while the agent commands use the work-tree root. (b) avoids that difference and adds a second word for the same thing. |
-| Q2 | Which report directories may serve a registry? | (a) the registry's directory or any directory below it; (b) exactly the registry's directory; (c) exactly it, or below it when a relative `--report-root` names that directory | **(a).** A common layout, one root registry with tests run and stamped in `backend/`, is green on 0.0.19 (measured, case 8). (b) turns it red, and so does (c) when the report has absolute paths and needs no `--report-root`. Cost of (a): with a registry at the root *and* one in `b/`, B's report can still satisfy a rule of the root registry (case 7). |
-| Q3 | What happens to one report from a run at the root that covers several packages, checked against one package's registry? | (a) refused in strict mode, like any other directory; (b) accepted when its entries name files by absolute path | **(a).** It is green on 0.0.19 (case 9), so strict users of that layout must change their workflow: run per package, or copy the report and stamp each copy with `--scope`. (b) spares them, but makes the verdict depend on the report's content and needs the mapping before the refusal. |
-| Q4 | Without `--require-provenance`, does a report from another directory still count? | (a) yes, with a warning; (b) no: warning, and its entries are dropped | **(a).** Follows D35 (Q5): advisory mode never changes evidence or exit code. Cost: the default can still be a false green, now with a warning. (b) removes the false evidence, but makes one mismatch reason behave unlike the others. It is also no reliable gate: when no other report of that test family is supplied, the rule becomes *not covered* and the exit stays `0` without `--require-execution`. (b) needs a decision that amends D35. |
-| Q5 | In strict mode, a manifest without a directory (0.0.13 to 0.0.19) and a registry below the root? | (a) refused; (b) accepted with a warning | **(a).** An unknown directory is not a match. It affects only strict users with a package registry who stamp with an older CLI than they check with. (b) keeps them green and leaves the hole open for exactly the users it concerns. |
-| Q6 | Does the manifest version change? | (a) stays `1`, one added key; (b) `2` | **(a).** 0.0.13 to 0.0.19 ignore the key and behave as today (case 10): no new failure, but also no protection until the checking CLI is upgraded. With (b) an older strict `check` refuses every new manifest, including those of root-registry users. |
-| Q7 | May `check --json` gain `directory` fields? (Ask First) | (a) yes, only when the registry is below the root; (b) no, reasons only | **(a).** `provenance.directory` and `reports[].provenance.directory`. Conditional, so a root registry's document stays byte-identical. |
-| Q8 | Attempts: an older success can satisfy a rule whose test did not run in the newer attempt. What next? | see *Neighbouring gap: attempts* | **Specify job identity in the manifest next, and let the newest attempt of each job count.** Not designed here. |
-| Q9 | Missing job: a rule with several linked tests passes when one of them ran. What next? | see *Neighbouring gap: a missing job* | **Cover it in the same follow-up spec with a list of required jobs.** Not designed here. |
+| # | Question | Options | Recommendation and consequence | Owner answer |
+|---|---|---|---|---|
+| Q1 | What is the `stamp` option that names the directory called? | (a) `--scope <dir>`; (b) a new name such as `--dir <dir>` | **(a).** Same word, same path rules and same resolver as the other commands. One difference to accept: left out, `stamp` uses the current directory, while the agent commands use the work-tree root. (b) avoids that difference and adds a second word for the same thing. | 2026-12-17: **(a)**, as recommended. |
+| Q2 | Which report directories may serve a registry? | (a) the registry's directory or any directory below it; (b) exactly the registry's directory; (c) exactly it, or below it when a relative `--report-root` names that directory | **(a).** A common layout, one root registry with tests run and stamped in `backend/`, is green on 0.0.19 (measured, case 8). (b) turns it red, and so does (c) when the report has absolute paths and needs no `--report-root`. Cost of (a): with a registry at the root *and* one in `b/`, B's report can still satisfy a rule of the root registry (case 7). | 2026-12-17: **(a)**, as recommended. |
+| Q3 | What happens to one report from a run at the root that covers several packages, checked against one package's registry? | (a) refused in strict mode, like any other directory; (b) accepted when its entries name files by absolute path | **(a).** It is green on 0.0.19 (case 9), so strict users of that layout must change their workflow: run per package, or copy the report and stamp each copy with `--scope`. (b) spares them, but makes the verdict depend on the report's content and needs the mapping before the refusal. | 2026-12-17: **(a)**, as recommended. |
+| Q4 | Without `--require-provenance`, does a report from another directory still count? | (a) yes, with a warning; (b) no: warning, and its entries are dropped | **(a).** Follows D35 (Q5): advisory mode never changes evidence or exit code. Cost: the default can still be a false green, now with a warning. (b) removes the false evidence, but makes one mismatch reason behave unlike the others. It is also no reliable gate: when no other report of that test family is supplied, the rule becomes *not covered* and the exit stays `0` without `--require-execution`. (b) needs a decision that amends D35. | 2026-12-17: **(a)**, as recommended. |
+| Q5 | In strict mode, a manifest without a directory (0.0.13 to 0.0.19) and a registry below the root? | (a) refused; (b) accepted with a warning | **(a).** An unknown directory is not a match. It affects only strict users with a package registry who stamp with an older CLI than they check with. (b) keeps them green and leaves the hole open for exactly the users it concerns. | 2026-12-17: **(a)**, as recommended. |
+| Q6 | Does the manifest version change? | (a) stays `1`, one added key; (b) `2` | **(a).** 0.0.13 to 0.0.19 ignore the key and behave as today (case 10): no new failure, but also no protection until the checking CLI is upgraded. With (b) an older strict `check` refuses every new manifest, including those of root-registry users. | 2026-12-17: **(a)**, as recommended. |
+| Q7 | May `check --json` gain `directory` fields? (Ask First) | (a) yes, only when the registry is below the root; (b) no, reasons only | **(a).** `provenance.directory` and `reports[].provenance.directory`. Conditional, so a root registry's document stays byte-identical. | 2026-12-17: **(a)**, as recommended. |
+| Q8 | Attempts: an older success can satisfy a rule whose test did not run in the newer attempt. What next? | see *Neighbouring gap: attempts* | Job identity in the manifest; the newest attempt of each job counts. | 2026-12-17: **recorded as a future option**; no follow-up spec now. |
+| Q9 | Missing job: a rule with several linked tests passes when one of them ran. What next? | see *Neighbouring gap: a missing job* | The same job identity, plus a list of required jobs. | 2026-12-17: **recorded as a future option**; no follow-up spec now. |
 
 ## 📝 Problem Statement
 
@@ -253,7 +253,9 @@ INV-34 stays as it is. It lists five commands, and its "without it … as if the
 - **Evidence is still per report, not per test.** The directory says where the tests belong, not that the named test is the right one.
 - **Reversal:** removing the comparison later is compatible, since readers ignore the key. Dropping the key would make strict package checks refuse new reports.
 
-## 📝 Neighbouring gaps (recorded, not designed)
+## 📝 Neighbouring gaps (future option, not designed)
+
+**Owner's answer, 2026-12-17.** The recorded direction for both gaps is option (d): a job identity in the manifest, the newest attempt of each job, and a list of required jobs. No follow-up spec starts now. Under D42 the next work after this fix is the manual experiment for steps -4 and -3. The owner will ask for the job-identity spec when a real user case needs it. Until then the behaviour below stays.
 
 ### Neighbouring gap: attempts
 
@@ -269,7 +271,7 @@ INV-34 stays as it is. It lists five commands, and its "without it … as if the
 - (a) Keep it and rely on the documented advice to pass one report per job.
 - (b) Accept only the current attempt. Simple, but *Re-run failed jobs* then refuses the jobs that were not run again, which D35 (Q7) decided against.
 - (c) When one test appears in reports of several attempts, only the newest counts. No job identity needed. Wrong for a matrix, where attempt 2 of one job would cancel attempt 1 of another, and blind to a test that is absent from the newer report.
-- (d) Record a job identity in the manifest and let only the newest attempt of each job count. Handles all of these, and needs a manifest key and a naming rule for matrix jobs.
+- (d) **Recorded direction.** Record a job identity in the manifest and let only the newest attempt of each job count. Handles all of these, and needs a manifest key and a naming rule for matrix jobs.
 
 ### Neighbouring gap: a missing job
 
@@ -280,13 +282,13 @@ INV-34 stays as it is. It lists five commands, and its "without it … as if the
 - (a) Keep it. `docs/commands.md` states the limit.
 - (b) Keep the exit code and name the linked tests without evidence in a note.
 - (c) An opt-in stricter mode: every active linked test of a rule must have run. No job identity needed. Turns a deliberate skip on one platform red.
-- (d) A list of required jobs, compared with a job identity in the manifests. Finds the missing job itself, also when none of its tests is linked.
+- (d) **Recorded direction.** A list of required jobs, compared with a job identity in the manifests. Finds the missing job itself, also when none of its tests is linked.
 
-Options (d) of both gaps need the same new key, which is why Q8 and Q9 recommend one follow-up spec. `docs/status.md` already lists both as planned.
+Options (d) of both gaps need the same new key, so one spec should cover both when it is asked for. `docs/status.md` already lists both as planned.
 
 ## 📝 Decisions in play
 
-Relies on D42 (step -5), D41 (one registry per package; `--scope` words and rules), D35 (Q3 exit `2`, Q5 advisory evidence counts, Q7 attempts), D37 (rule-level execution), D13 and R03 (no AI in CI). It supersedes none of them if Q4 is answered (a). The owner's answers become a new decision in the product brief.
+Relies on D42 (step -5), D41 (one registry per package; `--scope` words and rules), D35 (Q3 exit `2`, Q5 advisory evidence counts, Q7 attempts), D37 (rule-level execution), D13 and R03 (no AI in CI). It supersedes none of them. The owner's answers are D43 in the product brief.
 
 The `--scope` spec says under *Several registries and CI* that `stamp` takes "no registry argument or package binding". That is correct for 0.0.19 and stops being current when this ships; annotate it then, not now.
 
