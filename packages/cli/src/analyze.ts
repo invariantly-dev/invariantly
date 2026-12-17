@@ -9,8 +9,9 @@ import type { Plan, PlanFs } from "./local-plan.js";
 import type { LocalFailure, LocalNoticeFacts, LocalPassReport, LocalSelection } from "./local-runner.js";
 import type { ToolFs } from "./local-tools.js";
 import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner } from "./runner.js";
+import { loadScopePrompt, resolveScope, SCOPE_MESSAGES, withScopePrompt, type Scope } from "./scope.js";
 
-// `invariantly analyze [dir] [--json]` (issue #68, E03-S02; .ai/specs/2026-12-11-analyze.md).
+// `invariantly analyze [dir] [--json] [--scope <dir>]` (issue #68, E03-S02; .ai/specs/2026-12-11-analyze.md).
 // Level 0 of the propose flow: one read-only agent job through the merged runner, then a
 // preview of the candidate rules it found. Not exported from the package.
 // Promises: INV-17 (this process writes nothing and never opens a path named in the agent's
@@ -28,6 +29,9 @@ import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type Spawner 
 // pure `normaliseStatement`); `--plan-only` prints the plan and connects nowhere (INV-33). The plan's
 // walk reads the work tree read-only (`lstat`, `readdir`, the first 8 KiB of each file). Without
 // `--passes`, nothing here changes.
+// With `--scope <dir>` (.ai/specs/2026-12-17-directory-scope.md) a strict subdirectory takes the place of
+// the work-tree root everywhere below (INV-34; scope.ts): the agent's cwd, the source check, the tools
+// and the plan. Without it, or with the root itself, nothing here changes.
 
 export const PROMPT_NAME = "candidates-v3";
 export const DEFAULT_PROMPT_URL = new URL("./prompts/candidates-v3.md", import.meta.url);
@@ -77,6 +81,8 @@ export interface AnalyzeOptions {
   passes?: unknown;
   /** `--plan-only` (with `--passes` only): print the plan, connect nowhere. */
   planOnly?: boolean;
+  /** `--scope <dir>`, as given; absent selects the whole work tree, unchanged. */
+  scope?: string;
 }
 
 export interface AnalyzeResult {
@@ -286,14 +292,23 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
     return fail(2, code === "ENOENT" || code === "ENOTDIR" ? MESSAGES.notFound(target) : MESSAGES.unreadable(target, String(code ?? "unknown error")));
   }
   let root: string;
+  let scope: Scope | undefined;
   try {
-    root = (await openRepo(target)).root;
+    const repo = await openRepo(target);
+    root = repo.root;
+    if (options.scope !== undefined) {
+      const resolved = await resolveScope(options.scope, repo);
+      if (!resolved.ok) return fail(2, SCOPE_MESSAGES.invalid("analyze", options.scope, resolved.reason));
+      scope = resolved.scope;
+      if (scope !== undefined) root = scope.dir;
+    }
   } catch (error) {
     if (error instanceof GitError) return fail(2, MESSAGES.gitError(error.message));
     return fail(2, MESSAGES.unreadable(target, String((error as NodeJS.ErrnoException).code ?? "unknown error")));
   }
   try {
     const entries = await (deps.readdir ?? ((path: string) => realReaddir(path)))(root);
+    if (scope !== undefined && entries.length === 0) return fail(2, SCOPE_MESSAGES.empty("analyze", scope.name));
     if (entries.every((name) => name === ".git")) return fail(2, MESSAGES.nothingToAnalyse(root));
   } catch (error) {
     return fail(2, MESSAGES.unreadable(root, String((error as NodeJS.ErrnoException).code ?? "unknown error")));
@@ -309,18 +324,39 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
     return fail(2, MESSAGES.brokenInstall(promptUrl.protocol === "file:" ? decodeURIComponent(promptUrl.pathname) : String(promptUrl)));
   }
 
-  if (localRunner !== undefined && local !== undefined && passes !== undefined) {
-    return analyzePasses(localRunner, root, prompt, promptVersion, local, passes, options, deps, say, fail, env);
+  if (scope !== undefined) {
+    try {
+      ({ text: prompt, version: promptVersion } = withScopePrompt({ text: prompt, version: promptVersion }, await loadScopePrompt()));
+    } catch {
+      return fail(2, SCOPE_MESSAGES.brokenInstall("analyze"));
+    }
+    const selected = scope;
+    deps = { ...deps, lstat: selected.guard({ lstat: deps.lstat ?? ((path: string) => realLstat(path)) }).lstat };
+    if (localRunner !== undefined) {
+      // The tools and the plan read through the same seams as before, confined to the selected directory.
+      const { realToolFs } = await import("./local-tools.js");
+      const { realPlanFs } = await import("./local-plan.js");
+      deps = { ...deps, toolFs: selected.confine(deps.toolFs ?? realToolFs()), planFs: selected.confine(deps.planFs ?? realPlanFs()) };
+    }
   }
-  if (localRunner !== undefined && local !== undefined) return analyzeLocal(localRunner, root, prompt, promptVersion, local, options, deps, say, fail, env);
+
+  if (localRunner !== undefined && local !== undefined && passes !== undefined) {
+    return analyzePasses(localRunner, root, prompt, promptVersion, local, passes, options, deps, say, fail, env, scope);
+  }
+  if (localRunner !== undefined && local !== undefined) return analyzeLocal(localRunner, root, prompt, promptVersion, local, options, deps, say, fail, env, scope);
 
   // 4. The notice, then one agent job with the runner's defaults.
   say(MESSAGES.notice(root));
+  if (scope !== undefined) {
+    say([SCOPE_MESSAGES.selected(scope.name), ...SCOPE_MESSAGES.bestEffort()]);
+    if (!scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
+  }
   const runOptions = deps.timeoutMs === undefined ? { cwd: root } : { cwd: root, timeoutMs: deps.timeoutMs };
   const result = seams === undefined ? await runAgents([{ prompt }], runOptions) : await runAgents([{ prompt }], runOptions, seams);
   if (!result.ok) return fail(exitCodeFor(result.failure) as 1 | 2, describeFailure(result.failure));
 
   // 5. Sources: checked, never opened.
+  if (scope !== undefined && !scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
   const { kept, warnings } = await checkSources(root, result.candidates, { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
   if (kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneUsed()]);
 
@@ -329,6 +365,9 @@ export async function analyze(dir: string, options: AnalyzeOptions, deps: Analyz
   say(warnings.map((w) => `⚠ ${w}`));
   return { exitCode: 0, stdout: humanReport(root, promptVersion, kept) };
 }
+
+/** The local runner's notice lines for a selected directory; none without one. */
+const localScope = (scope: Scope | undefined) => (scope === undefined ? [] : [SCOPE_MESSAGES.selected(scope.name), SCOPE_MESSAGES.confined()]);
 
 /** Steps 4–6 with `--runner local`: the same job, sources check and output; only the runner differs. */
 async function analyzeLocal(
@@ -342,6 +381,7 @@ async function analyzeLocal(
   say: (lines: string[]) => void,
   fail: (exitCode: 1 | 2, lines: string[]) => AnalyzeResult,
   env: Record<string, string | undefined>,
+  scope: Scope | undefined,
 ): Promise<AnalyzeResult> {
   const systemUrl = deps.systemPromptUrl ?? runner.DEFAULT_SYSTEM_URL;
   let system: Awaited<ReturnType<typeof runner.loadSystemPrompt>>;
@@ -356,13 +396,14 @@ async function analyzeLocal(
     fs: deps.toolFs,
     client: deps.localClient,
     now: deps.now,
-    onReady: (facts) => say(MESSAGES.localNotice(root, facts)),
+    onReady: (facts) => say([...MESSAGES.localNotice(root, facts), ...localScope(scope)]),
     // Progress on stderr only, in invariantly's own words and numbers; stdout and --json are unchanged.
     onProgress: (event) => say([runner.describeProgress(event)]),
   });
   if (!result.ok) return fail(runner.localExitCodeFor(result.failure as LocalFailure), runner.describeLocalFailure(result.failure));
 
   const version = `${promptVersion}+${system.version}`;
+  if (scope !== undefined && !scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
   const { kept, warnings } = await checkSources(root, result.candidates, { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
   const all = [...result.warnings, ...warnings];
   if (kept.length === 0) return fail(1, [...all.map((w) => `⚠ ${w}`), ...MESSAGES.noneUsed()]);
@@ -390,6 +431,7 @@ async function analyzePasses(
   say: (lines: string[]) => void,
   fail: (exitCode: 1 | 2, lines: string[]) => AnalyzeResult,
   env: Record<string, string | undefined>,
+  scope: Scope | undefined,
 ): Promise<AnalyzeResult> {
   const planner = await import("./local-plan.js");
   const { makeScope } = await import("./local-tools.js");
@@ -441,6 +483,7 @@ async function analyzePasses(
       if (!planned.ok) return fail(2, runner.describeLocalFailure(planned.failure));
       budgets.push(planned.plan.budget);
     }
+    say(localScope(scope));
     return { exitCode: 0, stdout: planner.describePlan(plan, budgets, passes.context) };
   }
 
@@ -452,14 +495,14 @@ async function analyzePasses(
     now: deps.now,
     onReady: (facts) => {
       const budgets = facts.passBudgets ?? [facts.budgetBytes];
-      say(MESSAGES.localPassesNotice(root, facts, {
+      say([...MESSAGES.localPassesNotice(root, facts, {
         budgets: planner.budgetRange(budgets),
         passes: planner.passCount(plan, false),
         hash: plan.hash,
         total: planner.formatSize(budgets.reduce((sum, b) => sum + b, 0)),
         skipped: planner.describeSkipped(plan, false),
         timeoutTotal: hours((facts.timeoutMs / 60_000) * of),
-      }));
+      }), ...localScope(scope)]);
     },
     onProgress: (event) => say([runner.describeProgress(event)]),
   });
@@ -469,6 +512,7 @@ async function analyzePasses(
   // Merge: pass order, then the model's order within a pass; sources checked; exact duplicates dropped.
   const merged = result.reports.flatMap((r) => r.candidates.map((candidate) => ({ candidate, pass: r.index })));
   const origin = new Map(merged.map((m, i) => [m.candidate, { position: i + 1, pass: m.pass }]));
+  if (scope !== undefined && !scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("analyze", scope.name));
   const { kept, warnings } = await checkSources(root, merged.map((m) => m.candidate), { lstat: deps.lstat ?? ((path: string) => realLstat(path)) });
   const { normaliseStatement } = await import("./merge.js");
   const first = new Map<string, number>();

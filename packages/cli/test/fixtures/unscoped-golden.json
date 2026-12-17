@@ -1,0 +1,272 @@
+{
+  "analyze": {
+    "exitCode": 0,
+    "stdout": "Candidate rules for <tmp>/repo: a draft to review; nothing was written\n\n1. The report lists every problemxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\n   source:   README.md (documented)\n   lens:     7\n   why:      Scripts depend on it.\n   evidence: README.md quoted\n\n2. A missing source is kept.\n   source:   docs/gone.md (documented)\n   lens:     7\n   why:      Scripts depend on it.\n   evidence: docs/gone.md quoted\n\n3. A source through a symlink is kept, not followed.\n   source:   link/file.md (documented)\n   lens:     3\n   why:      Scripts depend on it.\n   evidence: link/file.md quoted\n\n4. A line suffix is removed before the check.\n   source:   README.md:12 (documented)\n   lens:     1\n   why:      Scripts depend on it.\n   evidence: README.md:12 quoted\n\n✔ 4 candidate rule(s), prompt candidates-v3+529e7e6776cd. Nothing was written.\n  Rules the agent missed must come from you.\n",
+    "stderr": "ℹ analyze: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  One agent, no retries, stopped after 15 min. Nothing is written.\n⚠ source-missing: candidate 2: source \"docs/gone.md\" was not found in the repository; kept\n⚠ source-outside: candidate 3: source \"../outside.md\" is outside the repository; dropped\n⚠ source-outside: candidate 4: source \"/etc/passwd\" is outside the repository; dropped\n⚠ source-outside: candidate 5: source \"C:/x\" is outside the repository; dropped\n⚠ source-missing: candidate 6: source \"link/file.md\" was not found in the repository; kept\n",
+    "changed": {},
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "529e7e6776cd3b29fa0852d0cb2f41944025e38a1c5fbe31491e02cc4d1e8ae8"
+      }
+    ]
+  },
+  "analyzeJsonFromInside": {
+    "exitCode": 0,
+    "stdout": "{\n  \"schemaVersion\": 1,\n  \"promptVersion\": \"candidates-v3+529e7e6776cd\",\n  \"candidates\": [\n    {\n      \"statement\": \"\\u001b[2JThe report\\u001b]0;title\\u0007 lists every\\r problem‮xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"README.md quoted\"\n      ],\n      \"rationale\": \"Scripts depend on it.\",\n      \"lens\": \"7\"\n    },\n    {\n      \"statement\": \"A missing source is kept.\",\n      \"source\": \"docs/gone.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"docs/gone.md quoted\"\n      ],\n      \"rationale\": \"Scripts depend on it.\",\n      \"lens\": \"7\"\n    },\n    {\n      \"statement\": \"A source through a symlink is kept, not followed.\",\n      \"source\": \"link/file.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"link/file.md quoted\"\n      ],\n      \"rationale\": \"Scripts depend on it.\",\n      \"lens\": \"3\"\n    },\n    {\n      \"statement\": \"A line suffix is removed before the check.\",\n      \"source\": \"README.md:12\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"README.md:12 quoted\"\n      ],\n      \"rationale\": \"Scripts depend on it.\",\n      \"lens\": \"1\"\n    }\n  ],\n  \"warnings\": [\n    \"source-missing: candidate 2: source \\\"docs/gone.md\\\" was not found in the repository; kept\",\n    \"source-outside: candidate 3: source \\\"../outside.md\\\" is outside the repository; dropped\",\n    \"source-outside: candidate 4: source \\\"/etc/passwd\\\" is outside the repository; dropped\",\n    \"source-outside: candidate 5: source \\\"C:/x\\\" is outside the repository; dropped\",\n    \"source-missing: candidate 6: source \\\"link/file.md\\\" was not found in the repository; kept\"\n  ]\n}\n",
+    "stderr": "ℹ analyze: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  One agent, no retries, stopped after 15 min. Nothing is written.\n",
+    "changed": {},
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "529e7e6776cd3b29fa0852d0cb2f41944025e38a1c5fbe31491e02cc4d1e8ae8"
+      }
+    ]
+  },
+  "analyzeCi": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "✖ claude runner: not available in CI (CI=true)\n  Agent commands run only on your machine. In CI, use `invariantly check`, which makes no AI call.\n",
+    "changed": {},
+    "starts": []
+  },
+  "analyzeMissingDir": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "✖ analyze: <tmp>/repo/packages/none does not exist\n",
+    "changed": {},
+    "starts": []
+  },
+  "analyzeDenied": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "ℹ analyze: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  One agent, no retries, stopped after 15 min. Nothing is written.\n✖ claude runner: the agent tried to use a tool or path it is not allowed to use\n  The run was rejected. Nothing from it was used or written.\n",
+    "changed": {},
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "529e7e6776cd3b29fa0852d0cb2f41944025e38a1c5fbe31491e02cc4d1e8ae8"
+      }
+    ]
+  },
+  "propose": {
+    "exitCode": 0,
+    "stdout": "Draft registry written to <tmp>/repo/invariants.proposed.yaml: 4 rule(s), INV-01 to INV-04, prompt candidates-v3+529e7e6776cd\n  documented, status proposed:            2 (lens 2: 1, lens 6: 1)\n  inferred from code, status to-confirm:  2 (lens 5: 2)\n  removed before writing: 1 repeated\n\nThis is a draft to complete, not a finished registry:\n  - The agent misses rules. Add the promises that are missing yourself.\n  - Review every rule: edit or delete it, and set status: approved only for the rules you accept.\n  - Rules with status to-confirm were inferred from code and may describe a bug.\n  - No rule is linked to a test yet. `invariantly check` fails until every rule has a test marked with its id, e.g. [INV-01].\n  - The ids are provisional. Never give a rule an id that a deleted rule had.\n  - Then rename the file to invariants.yaml. Nothing else in the repository was changed.\n",
+    "stderr": "ℹ propose: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  One agent, no retries, stopped after 15 min. Afterwards only invariants.proposed.yaml is created.\n⚠ statement-repeated: candidate 5: same statement as candidate 2; dropped\n",
+    "changed": {
+      "invariants.proposed.yaml": "# Draft registry written by `invariantly propose`, prompt candidates-v3+529e7e6776cd.\n# This is a draft to complete. The agent misses rules: add the missing ones yourself.\n# Review each rule and set status: approved only for the rules you accept, then move them into invariants.yaml.\n# No rule is linked to a test yet: `invariantly check` fails until each rule has a test marked with its id.\n# The ids are provisional: never give a rule an id that a deleted rule had.\nversion: 0\nrules:\n  # ── documented (status: proposed) · lens 2: lifecycle · 1 rule(s) ──\n  # lens: 2\n  # evidence: README.md:1 quoted\n  - id: INV-01\n    statement: An order ships only when it is paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n  # ── documented (status: proposed) · lens 6: missing or invalid data · 1 rule(s) ──\n  # lens: 6\n  # evidence: README.md:1 quoted\n  - id: INV-02\n    statement: A negative amount is rejected.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n  # ── inferred from code (status: to-confirm) · lens 5: derived results · 2 rule(s) ──\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-03\n    statement: Totals add up.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-04\n    statement: Refunds never exceed the amount paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n"
+    },
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "529e7e6776cd3b29fa0852d0cb2f41944025e38a1c5fbe31491e02cc4d1e8ae8"
+      }
+    ]
+  },
+  "proposeWithRegistry": {
+    "exitCode": 0,
+    "stdout": "{\n  \"schemaVersion\": 1,\n  \"promptVersion\": \"candidates-v3+529e7e6776cd+skip-registry-v1+39605bb6eb1e\",\n  \"candidates\": [\n    {\n      \"statement\": \"An order ships only when it is paid.\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"README.md:1 quoted\"\n      ],\n      \"rationale\": \"Users rely on it.\",\n      \"lens\": \"2\"\n    },\n    {\n      \"statement\": \"Totals add up.\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"code-only\",\n      \"evidence\": [\n        \"README.md:1 quoted\"\n      ],\n      \"rationale\": \"Users rely on it.\",\n      \"lens\": \"5\"\n    },\n    {\n      \"statement\": \"Refunds never exceed the amount paid.\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"code-only\",\n      \"evidence\": [\n        \"README.md:1 quoted\"\n      ],\n      \"rationale\": \"Users rely on it.\",\n      \"lens\": \"5\"\n    }\n  ],\n  \"warnings\": [\n    \"statement-covered: candidate 3: same statement as INV-02 in invariants.yaml; dropped\",\n    \"statement-repeated: candidate 5: same statement as candidate 2; dropped\"\n  ]\n}\n",
+    "stderr": "ℹ propose: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  One agent, no retries, stopped after 15 min. Afterwards only invariants.proposed.yaml is created.\n✔ propose: draft written to <tmp>/repo/invariants.proposed.yaml\n",
+    "changed": {
+      "invariants.proposed.yaml": "# Draft registry written by `invariantly propose`, prompt candidates-v3+529e7e6776cd+skip-registry-v1+39605bb6eb1e.\n# This is a draft to complete. The agent misses rules: add the missing ones yourself.\n# Review each rule and set status: approved only for the rules you accept, then move them into invariants.yaml.\n# No rule is linked to a test yet: `invariantly check` fails until each rule has a test marked with its id.\n# The ids are provisional: never give a rule an id that a deleted rule had.\nversion: 0\nrules:\n  # ── documented (status: proposed) · lens 2: lifecycle · 1 rule(s) ──\n  # lens: 2\n  # evidence: README.md:1 quoted\n  - id: INV-03\n    statement: An order ships only when it is paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n  # ── inferred from code (status: to-confirm) · lens 5: derived results · 2 rule(s) ──\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-04\n    statement: Totals add up.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-05\n    statement: Refunds never exceed the amount paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n"
+    },
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "4b75a682d50175724b37fb89e5bcf9479188519719d4e3b0b12fef17b6384da0"
+      }
+    ]
+  },
+  "proposeDraftExists": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "✖ propose: <tmp>/repo/invariants.proposed.yaml already exists; review it, then move or delete it before running propose again\n",
+    "changed": {},
+    "starts": []
+  },
+  "link": {
+    "exitCode": 0,
+    "stdout": "Draft test links written to <tmp>/repo/invariants.links.proposed.yaml: 1 link(s) for 1 rule(s), prompt link-v1+d3ec421eddca\n  INV-02\n    tests/orders.test.ts::orders > rejects a negative amount\n      It asserts the promise on the result.\n\nThis is a draft to review, not a registry:\n  - invariantly checked that each test exists and is active, not that it fails when the rule is broken.\n  - Keep a link only if you agree with its reason. For each link you accept, copy only the value of `test`, as a string, into the rule's `tests:` list in invariants.yaml; `reason` stays in the draft for review.\n  - Then run `invariantly check` and delete the draft. Nothing else in the repository was changed.\nNo test found for: none\n",
+    "stderr": "ℹ link: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  One agent, no retries, stopped after 15 min. Afterwards only invariants.links.proposed.yaml is created.\n⚠ link-not-target: link 1: INV-01 already has an active test; dropped\n⚠ link-unknown-rule: link 3: \"INV-03\" is not a rule in invariants.yaml; dropped\n⚠ link-unknown-rule: link 4: \"INV-04\" is not a rule in invariants.yaml; dropped\n⚠ link-unknown-rule: link 5: \"INV-04\" is not a rule in invariants.yaml; dropped\n⚠ link-unknown-rule: link 6: \"INV-04\" is not a rule in invariants.yaml; dropped\n⚠ link-unknown-rule: link 7: \"INV-09\" is not a rule in invariants.yaml; dropped\n⚠ link-unknown-rule: link 8: \"INV-04\" is not a rule in invariants.yaml; dropped\n",
+    "changed": {
+      "invariants.links.proposed.yaml": "# Draft test links written by `invariantly link`, prompt link-v1+d3ec421eddca.\n# This is not a registry. invariantly checked that each test exists and is active; it did not check\n# that the test fails when the rule is broken. Keep a link only if you agree with its reason.\n# For each link you accept, copy only the value of `test`, as a string, into that rule's `tests:` list\n# in invariants.yaml; `reason` stays here in the draft for review. For example, in invariants.yaml:\n#   tests:\n#     - \"tests/orders.test.ts::orders > rejects a negative amount\"\n# Then run `invariantly check`.\nlinks:\n  - id: INV-02\n    tests:\n      - test: tests/orders.test.ts::orders > rejects a negative amount\n        reason: It asserts the promise on the result.\nno_test_found: []\n"
+    },
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "25e43d2722640a804912079129029b41b763d04f22bde793573493e3ec3257f6",
+        "stdin": "b24bd22819ee232fb3aaadda2f1ad0f9c1ca2058bd0b936186cb30d4aa086852"
+      }
+    ]
+  },
+  "linkNoRegistry": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "✖ link: no invariants.yaml: run invariantly propose and approve a registry first\n",
+    "changed": {},
+    "starts": []
+  },
+  "init": {
+    "exitCode": 0,
+    "stdout": "Test links written to invariants.yaml: 2 links for 2 rules\n  INV-02\n    tests/orders.test.ts::orders > rejects a negative amount\n      It asserts the promise on the result.\n  INV-03\n    tests/test_api.py::TestOrders::test_total\n      It asserts the promise on the result.\n\n✔ invariants.yaml written: 4 rules (INV-02 to INV-05): 2 proposed, 2 to-confirm, none approved\n  Rules with an active test:  2\n  Rules without a test (2):  INV-04, INV-05\n  Markers naming no rule (1):  INV-01\n  Rules still to review:      4 (set status: approved on the rules you accept)\n  Every link was found by an agent: keep one only if the test really checks the rule.\n  invariantly check exits 1 until every rule has an active test and every marker names a rule:\n  link a test with invariantly link and invariantly apply invariants.links.proposed.yaml, or mark one with [INV-NN].\nNext: npx @invariantly/cli check\n",
+    "stderr": "ℹ init: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  Two agents, one after the other, no retries, each stopped after 15 min. Only invariants.yaml is created.\nstep 1 of 2: finding promises (up to 15 minutes)\n⚠ statement-repeated: candidate 5: same statement as candidate 2; dropped\nstep 2 of 2: finding tests for 4 rule(s) (up to 15 minutes)\n⚠ link-unknown-rule: link 1: \"INV-01\" is not a rule in invariants.yaml; dropped\n⚠ link-inactive: link 4: \"tests/orders.test.ts::orders > refunds are capped\" is skipped, todo, expected to fail, or deselected by the project's default test configuration; dropped\n⚠ link-not-found: link 5: \"tests/missing.test.ts::nope\" names no test invariantly found; dropped\n⚠ link-not-found: link 6: \"tests/orders.test.ts::orders > dup\" names no test invariantly found; dropped\n⚠ link-unknown-rule: link 7: \"INV-09\" is not a rule in invariants.yaml; dropped\n⚠ link-not-found: link 8: \"../outside/file.md::x\" is not a valid test identifier; dropped\n",
+    "changed": {
+      "invariants.yaml": "# Registry written by `invariantly init`, prompts candidates-v3+529e7e6776cd and link-v1+d3ec421eddca.\n# No rule is approved yet: review each rule and set status: approved only on the rules you accept.\n# Rules with status to-confirm were inferred from code and may describe a bug.\n# Each tests: entry was proposed by an agent. invariantly checked only that the test exists and is active,\n# not that it fails when the rule is broken: keep a link only if the test really checks the rule.\n# The agent misses rules: add the missing ones yourself. Never give a rule an id that a deleted rule had.\nversion: 0\nrules:\n  # ── documented (status: proposed) · lens 2: lifecycle · 1 rule(s) ──\n  # lens: 2\n  # evidence: README.md:1 quoted\n  - id: INV-02\n    statement: An order ships only when it is paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n    tests:\n      - \"tests/orders.test.ts::orders > rejects a negative amount\"\n  # ── documented (status: proposed) · lens 6: missing or invalid data · 1 rule(s) ──\n  # lens: 6\n  # evidence: README.md:1 quoted\n  - id: INV-03\n    statement: A negative amount is rejected.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n    tests:\n      - \"tests/test_api.py::TestOrders::test_total\"\n  # ── inferred from code (status: to-confirm) · lens 5: derived results · 2 rule(s) ──\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-04\n    statement: Totals add up.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-05\n    statement: Refunds never exceed the amount paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n"
+    },
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "529e7e6776cd3b29fa0852d0cb2f41944025e38a1c5fbe31491e02cc4d1e8ae8"
+      },
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "25e43d2722640a804912079129029b41b763d04f22bde793573493e3ec3257f6",
+        "stdin": "38b25fda46eee9962c0a33fe3f82423cb5f0b967a0efb6b834483528359aa6f8"
+      }
+    ]
+  },
+  "initLinkFailed": {
+    "exitCode": 0,
+    "stdout": "✔ invariants.yaml written: 4 rules (INV-02 to INV-05): 2 proposed, 2 to-confirm, none approved\n  Rules with an active test:  0\n  Rules without a test (4):  INV-02, INV-03, INV-04, INV-05\n  Markers naming no rule (1):  INV-01\n  Rules still to review:      4 (set status: approved on the rules you accept)\n  invariantly check exits 1 until every rule has an active test and every marker names a rule:\n  link a test with invariantly link and invariantly apply invariants.links.proposed.yaml, or mark one with [INV-NN].\nNext: npx @invariantly/cli check\n",
+    "stderr": "ℹ init: running the `claude` CLI you installed and signed in to, read-only, on <tmp>/repo\n  It reads files in this repository and sends their content to the model provider through that CLI.\n  You are responsible for staying within your own agreement with the provider.\n  Two agents, one after the other, no retries, each stopped after 15 min. Only invariants.yaml is created.\nstep 1 of 2: finding promises (up to 15 minutes)\n⚠ statement-repeated: candidate 5: same statement as candidate 2; dropped\nstep 2 of 2: finding tests for 4 rule(s) (up to 15 minutes)\n⚠ link step failed (the Claude CLI stopped with exit code 1 before returning a result): no test is linked\n  Next: invariantly link, then invariantly apply invariants.links.proposed.yaml\n",
+    "changed": {
+      "invariants.yaml": "# Registry written by `invariantly init`, prompt candidates-v3+529e7e6776cd. No test is linked yet.\n# No rule is approved yet: review each rule and set status: approved only on the rules you accept.\n# Rules with status to-confirm were inferred from code and may describe a bug.\n# The agent misses rules: add the missing ones yourself. Never give a rule an id that a deleted rule had.\nversion: 0\nrules:\n  # ── documented (status: proposed) · lens 2: lifecycle · 1 rule(s) ──\n  # lens: 2\n  # evidence: README.md:1 quoted\n  - id: INV-02\n    statement: An order ships only when it is paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n  # ── documented (status: proposed) · lens 6: missing or invalid data · 1 rule(s) ──\n  # lens: 6\n  # evidence: README.md:1 quoted\n  - id: INV-03\n    statement: A negative amount is rejected.\n    source: README.md\n    rationale: Users rely on it.\n    status: proposed\n  # ── inferred from code (status: to-confirm) · lens 5: derived results · 2 rule(s) ──\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-04\n    statement: Totals add up.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n  # lens: 5\n  # evidence: README.md:1 quoted\n  - id: INV-05\n    statement: Refunds never exceed the amount paid.\n    source: README.md\n    rationale: Users rely on it.\n    status: to-confirm\n"
+    },
+    "starts": [
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "c279773bb0f72afceb06d1b739673cf985a9f0577b60df6df12b89074b4eb2dd",
+        "stdin": "529e7e6776cd3b29fa0852d0cb2f41944025e38a1c5fbe31491e02cc4d1e8ae8"
+      },
+      {
+        "cwd": "<tmp>/repo",
+        "argv": "25e43d2722640a804912079129029b41b763d04f22bde793573493e3ec3257f6",
+        "stdin": "38b25fda46eee9962c0a33fe3f82423cb5f0b967a0efb6b834483528359aa6f8"
+      }
+    ]
+  },
+  "initExists": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "✖ init: invariants.yaml already exists: run invariantly propose for new rules, invariantly link for test links, and invariantly apply to merge a reviewed draft.\n",
+    "changed": {},
+    "starts": []
+  },
+  "applyBothDefaults": {
+    "exitCode": 0,
+    "stdout": "✔ ../../invariants.yaml: added 1 rule and 1 link\n  + INV-03  to-confirm  Refunds never exceed the amount paid.\n  + INV-02  tests: tests/orders.test.ts::orders > rejects a negative amount\n            reason: It asserts the throw.\nDeleted ../../invariants.proposed.yaml, ../../invariants.links.proposed.yaml\nNext: npx @invariantly/cli check\n",
+    "stderr": "",
+    "changed": {
+      "invariants.links.proposed.yaml": null,
+      "invariants.proposed.yaml": null,
+      "invariants.yaml": "version: 0\nrules:\n  - id: INV-01\n    statement: Every order is paid before it ships.\n    source: docs/guide.md\n    rationale: Goods would leave unpaid.\n    status: approved\n  - id: INV-02\n    statement: A negative amount is rejected.\n    source: docs/guide.md\n    rationale: Totals would be wrong.\n    status: proposed\n    tests:\n      - \"tests/orders.test.ts::orders > rejects a negative amount\"\n  - id: INV-03\n    statement: Refunds never exceed the amount paid.\n    source: docs/guide.md\n    rationale: Money would leak.\n    status: to-confirm\n"
+    },
+    "starts": []
+  },
+  "applyNamedLegacyOutsideRoot": {
+    "exitCode": 0,
+    "stdout": "✔ ../../invariants.yaml: added 1 rule\n  + INV-03  to-confirm  Refunds never exceed the amount paid.\nDeleted ../../drafts/mine.yaml\nNext: npx @invariantly/cli check\n",
+    "stderr": "",
+    "changed": {
+      "drafts/mine.yaml": null,
+      "invariants.yaml": "version: 0\nrules:\n  - id: INV-01\n    statement: Every order is paid before it ships.\n    source: docs/guide.md\n    rationale: Goods would leave unpaid.\n    status: approved\n  - id: INV-02\n    statement: A negative amount is rejected.\n    source: docs/guide.md\n    rationale: Totals would be wrong.\n    status: proposed\n  - id: INV-03\n    statement: Refunds never exceed the amount paid.\n    source: docs/guide.md\n    rationale: Money would leak.\n    status: to-confirm\n"
+    },
+    "starts": []
+  },
+  "applyNoDraftAtRoot": {
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "✖ apply: no draft found: run invariantly propose or invariantly link first\n",
+    "changed": {},
+    "starts": []
+  },
+  "applyNotDraft": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "✖ apply: README.md is not a draft written by invariantly propose or invariantly link (its top level is not a mapping)\n",
+    "changed": {},
+    "starts": []
+  },
+  "localSingle": {
+    "exitCode": 0,
+    "stdout": [
+      "Candidate rules for <tmp>/repo: a draft to review; nothing was written",
+      "",
+      "1. Refunds never exceed the original charge.",
+      "   source:   README.md (documented)",
+      "   lens:     money",
+      "   why:      A refund above the charge loses money.",
+      "   evidence: README.md:1 # demo",
+      "",
+      "✔ 1 candidate rule(s), prompt candidates-v3+529e7e6776cd+local-system-v3+047bd514d63c. Nothing was written.",
+      "  Rules the agent missed must come from you."
+    ],
+    "stderr": [
+      "ℹ analyze: sending content of <tmp>/repo to the model server you named: <endpoint>, model test-model",
+      "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+      "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
+      "  Context: 32768 tokens (--context; set it to the context your server loaded); about 50 KiB of the repository can be read in this run.",
+      "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+      "  One agent, no retries, stopped after 60 min. Nothing is written.",
+      "  turn 1: 2 tool calls; 0 of 50 KiB read; 0 s elapsed",
+      "  turn 2: no tool calls; 0 of 50 KiB read; 0 s elapsed",
+      "  final answer requested; 0 s elapsed"
+    ],
+    "requests": [
+      "790900b599d315eba56a48d6a6c7dc9978986a1f15bb02628f89f9cf888e2b63",
+      "f8025ed62d3cbb47b2859cc5bbdf6da2273b5a7eee7bddf1811f98d0407b9a49",
+      "9734067514830dc1de3778421d0f8cea9f9604afb49ef6533f4119aec99eef3c"
+    ]
+  },
+  "localPasses": {
+    "exitCode": 0,
+    "stdout": [
+      "{\n  \"schemaVersion\": 1,\n  \"promptVersion\": \"candidates-v3+529e7e6776cd+local-system-v3+047bd514d63c+local-pass-v1+e03e29813bc6+plan-v1+994d576afc42\",\n  \"candidates\": [\n    {\n      \"statement\": \"Refunds never exceed the original charge.\",\n      \"source\": \"README.md\",\n      \"sourceKind\": \"documented\",\n      \"evidence\": [\n        \"README.md:1 # demo\"\n      ],\n      \"rationale\": \"A refund above the charge loses money.\",\n      \"lens\": \"money\"\n    }\n  ],\n  \"warnings\": [\n    \"statement-repeated: candidate 2: same statement as candidate 1; dropped\"\n  ],\n  \"passes\": [\n    {\n      \"index\": 1,\n      \"kind\": \"documentation\",\n      \"scope\": [\n        \"README.md\",\n        \"docs/\",\n        \"packages/a/README.md\"\n      ],\n      \"files\": 3,\n      \"status\": \"ok\",\n      \"candidates\": 1,\n      \"bytesRead\": 538,\n      \"turns\": 2,\n      \"outOfScope\": 1,\n      \"correction\": false\n    },\n    {\n      \"index\": 2,\n      \"kind\": \"source\",\n      \"scope\": [\n        \"packages/a/src/\",\n        \"packages/b/\",\n        \"tests/\"\n      ],\n      \"files\": 4,\n      \"status\": \"ok\",\n      \"candidates\": 0,\n      \"bytesRead\": 0,\n      \"turns\": 1,\n      \"outOfScope\": 0,\n      \"correction\": false\n    }\n  ]\n}"
+    ],
+    "stderr": [
+      "ℹ analyze: sending content of <tmp>/repo to the model server you named: <endpoint>, model test-model",
+      "  invariantly's own read-only tools read files in this repository; what they read goes to that server and nowhere else.",
+      "  API key: none (INVARIANTLY_LOCAL_API_KEY not set)",
+      "  Context: 32768 tokens (--context; set it to the context your server loaded); about 49–50 KiB of the repository can be read in each pass.",
+      "  Passes: 2, one after another (plan-v1+994d576afc42); at most 100 KiB of repository text in this run.",
+      "  Skipped: none (see --plan-only).",
+      "  Experimental: no model has passed invariantly's measurement yet (see docs/agent-runner.md).",
+      "  One pass at a time, no retries, each pass stopped after 60 min (at most 2 h in total). Nothing is written.",
+      "  pass 1 of 2: started (3 files in scope; read budget 49 KiB)",
+      "  pass 1 of 2, turn 1: 2 tool calls (1 outside the scope); 0 of 49 KiB read; 0 s elapsed",
+      "  pass 1 of 2, turn 2: no tool calls; 0 of 49 KiB read; 0 s elapsed",
+      "  pass 1 of 2: final answer requested; 0 s elapsed",
+      "  pass 1 of 2: 1 candidate; 0 of 49 KiB read; 0 s",
+      "  pass 2 of 2: started (4 files in scope; read budget 50 KiB)",
+      "  pass 2 of 2, turn 1: no tool calls; 0 of 50 KiB read; 0 s elapsed",
+      "  pass 2 of 2: final answer requested; 0 s elapsed",
+      "  pass 2 of 2: 1 candidate; 0 of 50 KiB read; 0 s"
+    ],
+    "requests": [
+      "8784f294c9cbdcdec63358a48ded7a8b0bd5c6c42ff490831c32aa7541804230",
+      "b2316460ee8a0944f793fa0c41920523c0238c0d0c1f727ff776203fe11f8462",
+      "7588c75e431562624a315c8c21551ef749dcbb7061ad179b82cdb8fdde27566c",
+      "c6cfbe7538393e4f21219fd91c97cfdbe7b847edffccb02c682cb4ca91dd3581",
+      "3252c535d3311d155cdc8ca52029d53c9eaf27b8d020635280cf02d9878f5d63"
+    ]
+  },
+  "localPlan": {
+    "exitCode": 0,
+    "stdout": [
+      "plan-v1+6c7e977fc85b: 3 passes for 7 files (408 bytes); --passes 3",
+      "  pass 1 (documentation): 3 files, 52 bytes — README.md, docs/, packages/a/README.md",
+      "  pass 2: 3 files, 292 bytes — packages/a/src/, packages/b/, tests/orders.test.ts",
+      "  pass 3: 1 file, 64 bytes — tests/test_api.py",
+      "  skipped: none",
+      "  each pass can read 49–50 KiB at --context 32768 (the budget depends on the pass message)"
+    ],
+    "stderr": [],
+    "requests": []
+  }
+}

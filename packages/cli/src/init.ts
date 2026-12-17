@@ -11,6 +11,7 @@ import { DEFAULT_LINK_PROMPT_URL, draftOrder, LINK_DRAFT_NAME, loadLinkPrompt, t
 import { mergeDrafts, type LinksDraft } from "./merge.js";
 import { buildDraft, checkDraft, DRAFT_FLAGS, DRAFT_MODE, DRAFT_NAME, filterCandidates, nextIds, REGISTRY_NAME, sourceNotes, type DraftData } from "./propose.js";
 import { describeFailure, exitCodeFor, runAgents, type RunnerDeps, type RunnerFailure, type Spawner } from "./runner.js";
+import { loadScopePrompt, REPLACED, resolveScope, SCOPE_MESSAGES, withScopePrompt, type Scope } from "./scope.js";
 import type { Problem } from "./validate.js";
 
 // `invariantly init [dir]` (.ai/specs/2026-12-13-init.md, "invariantly init"; PR 2 of its phasing).
@@ -36,6 +37,9 @@ import type { Problem } from "./validate.js";
 // in-repository sources, one exclusive create of invariants.yaml, re-reads of invariants.yaml, one
 // exclusive create of the temporary file and one `rename` of it onto invariants.yaml, and `unlink`
 // of its own temporary file (or of the invariants.yaml it created, when writing it failed).
+// With `--scope <dir>` (.ai/specs/2026-12-17-directory-scope.md) a strict subdirectory takes the place of
+// the work-tree root in all of the above (INV-34; scope.ts): only that directory gets a registry,
+// whatever exists above or beside it. Without it nothing changes.
 
 export const INIT_TEMP_NAME = ".invariants.yaml.init.tmp";
 /** The only flags a file is ever opened with for writing: exclusive create, never following a link. */
@@ -121,8 +125,10 @@ export const MESSAGES = {
   unreadable: (dir: string, code: string) => [`✖ init: cannot read ${path(dir)} (${code40(code)})`],
   gitError: (message: string) => [`✖ init: ${printable(message, MAX_PRINTED)}`],
   nothingToAnalyse: (root: string) => [`✖ init: nothing to analyse in ${path(root)}: it holds only .git`],
-  registryExists: () => [
-    "✖ init: invariants.yaml already exists: run invariantly propose for new rules, invariantly link for test links, and invariantly apply to merge a reviewed draft.",
+  registryExists: (scope?: Scope) => [
+    scope === undefined
+      ? "✖ init: invariants.yaml already exists: run invariantly propose for new rules, invariantly link for test links, and invariantly apply to merge a reviewed draft."
+      : `✖ init: ${scope.name}/invariants.yaml already exists: run ${scope.command("propose")} for new rules, ${scope.command("link")} for test links, and ${scope.command("apply")} to merge a reviewed draft.`,
   ],
   registryUnchecked: (file: string, code: string) => [`✖ init: cannot check whether ${path(file)} exists (${code40(code)}); nothing was written`],
   leftover: (temp: string) => [`✖ init: ${path(temp)} exists, left by an interrupted init; delete it, then run init again. Nothing was written.`],
@@ -139,9 +145,11 @@ export const MESSAGES = {
   ],
   step1: () => "step 1 of 2: finding promises (up to 15 minutes)",
   step2: (count: number) => `step 2 of 2: finding tests for ${count} rule(s) (up to 15 minutes)`,
-  noneLeft: () => [
+  noneLeft: (scope?: Scope) => [
     "✖ init: no rule was found (no candidate was left after removing those outside the repository, empty, too long or repeated); nothing was written",
-    "  Write a first rule by hand in invariants.yaml (see docs/format.md), then use invariantly link and invariantly apply.",
+    scope === undefined
+      ? "  Write a first rule by hand in invariants.yaml (see docs/format.md), then use invariantly link and invariantly apply."
+      : `  Write a first rule by hand in ${scope.name}/invariants.yaml (see docs/format.md), then use ${scope.command("link")} and ${scope.command("apply")}.`,
   ],
   registryInvalid: (problems: readonly Problem[]) => [
     "✖ init: the registry did not pass validation; nothing was written",
@@ -151,12 +159,14 @@ export const MESSAGES = {
   createFailed: (file: string, code: string) => [`✖ init: cannot create ${path(file)} (${code40(code)}); nothing was written`],
   writeFailed: (file: string, code: string, cleanup: Cleanup) => [`✖ init: writing ${path(file)} failed (${code40(code)})`, FIRST_CLEANUP[cleanup]],
   /** Q4: every failure after the first write leaves the rules-only registry and exits 0 with this warning. */
-  linkFailed: (reason: string) => [
+  linkFailed: (reason: string, scope?: Scope) => [
     `⚠ link step failed (${printable(reason, 200)}): no test is linked`,
-    `  Next: invariantly link, then invariantly apply ${LINK_DRAFT_NAME}`,
+    scope === undefined ? `  Next: invariantly link, then invariantly apply ${LINK_DRAFT_NAME}` : `  Next: ${scope.command("link")}, then, after you reviewed its draft, ${scope.command("apply")}`,
   ],
-  registryChanged: () => [
-    `⚠ invariants.yaml changed while init ran: links not written; run invariantly link, then invariantly apply ${LINK_DRAFT_NAME}.`,
+  registryChanged: (scope?: Scope) => [
+    scope === undefined
+      ? `⚠ invariants.yaml changed while init ran: links not written; run invariantly link, then invariantly apply ${LINK_DRAFT_NAME}.`
+      : `⚠ ${scope.name}/invariants.yaml changed while init ran: links not written; run ${scope.command("link")}, then, after you reviewed its draft, ${scope.command("apply")}.`,
   ],
   tempCleanup: (temp: string, cleanup: Cleanup) => (cleanup === "removed" || cleanup === "gone" ? [] : [`⚠ ${TEMP_CLEANUP[cleanup](path(temp))}`]),
   /** The fixed header of the written file, without the `#` that YAML adds. */
@@ -267,7 +277,7 @@ function markerIds(result: CheckResult): string[] {
 const PLACEHOLDER = "version: 0\nrules:\n  - { id: INV-01, statement: s, source: s, rationale: s }\n";
 
 /** The whole command. Writes stderr through `deps.stderr`; returns stdout and the exit code. */
-export async function init(dir: string, options: { schema: object }, deps: InitDeps = {}): Promise<InitResult> {
+export async function init(dir: string, options: { schema: object; scope?: string }, deps: InitDeps = {}): Promise<InitResult> {
   const say = (lines: readonly string[]) => {
     for (const line of lines) (deps.stderr ?? ((l: string) => process.stderr.write(`${l}\n`)))(line);
   };
@@ -277,7 +287,7 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
   };
   const seams = runnerDeps(deps);
   const env = seams?.env ?? process.env;
-  const fs: InitFs = { ...defaultFs, ...deps.fs };
+  let fs: InitFs = { ...defaultFs, ...deps.fs };
 
   // 1a. CI first: nothing is stat'ed, read or started, and no notice is printed (INV-12).
   if (isCi(env.CI)) return fail(2, describeFailure({ kind: "ci", ci: env.CI }));
@@ -291,17 +301,32 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
     return fail(2, code === "ENOENT" || code === "ENOTDIR" ? MESSAGES.notFound(target) : MESSAGES.unreadable(target, code));
   }
   let root: string;
+  let scope: Scope | undefined;
   try {
-    root = (await openRepo(target)).root;
+    const repo = await openRepo(target);
+    root = repo.root;
+    if (options.scope !== undefined) {
+      const resolved = await resolveScope(options.scope, repo);
+      if (!resolved.ok) return fail(2, SCOPE_MESSAGES.invalid("init", options.scope, resolved.reason));
+      scope = resolved.scope;
+      if (scope !== undefined) root = scope.dir;
+    }
   } catch (error) {
     if (error instanceof GitError) return fail(2, MESSAGES.gitError(error.message));
     return fail(2, MESSAGES.unreadable(target, codeOf(error)));
   }
   try {
     const entries = await fs.readdir(root);
+    if (scope !== undefined && entries.length === 0) return fail(2, SCOPE_MESSAGES.empty("init", scope.name));
     if (entries.every((name) => name === ".git")) return fail(2, MESSAGES.nothingToAnalyse(root));
   } catch (error) {
     return fail(2, MESSAGES.unreadable(root, codeOf(error)));
+  }
+
+  if (scope !== undefined) {
+    // Reads never follow a link, and every call first checks that the selected directory is still there.
+    const selected = scope;
+    fs = scope.guard({ ...defaultFs, readFile: (p: string) => selected.readRegular(p), ...deps.fs });
   }
 
   // 1c. Nothing may exist at invariants.yaml (a file, an empty file, a directory, a link): only `lstat`ed, never opened or followed.
@@ -309,7 +334,7 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
   const tempPath = join(root, INIT_TEMP_NAME);
   try {
     await fs.lstat(registryPath);
-    return fail(2, MESSAGES.registryExists());
+    return fail(2, MESSAGES.registryExists(scope));
   } catch (error) {
     if (codeOf(error) !== "ENOENT") return fail(2, MESSAGES.registryUnchecked(registryPath, codeOf(error)));
   }
@@ -352,6 +377,18 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
     return fail(2, MESSAGES.brokenInstall(urlPath(linkUrl)));
   }
 
+  if (scope !== undefined) {
+    try {
+      // The same instruction, in the same place, as `propose --scope` and `link --scope`.
+      const instruction = await loadScopePrompt();
+      const rules = withScopePrompt({ text: rulesPrompt.prompt, version: rulesPrompt.promptVersion }, instruction);
+      rulesPrompt = { prompt: rules.text, promptVersion: rules.version };
+      linkPrompt = withScopePrompt(linkPrompt, instruction);
+    } catch {
+      return fail(2, SCOPE_MESSAGES.brokenInstall("init"));
+    }
+  }
+
   // Leftover drafts are not read, used or deleted; one warning each.
   for (const name of [DRAFT_NAME, LINK_DRAFT_NAME]) {
     const draft = join(root, name);
@@ -360,6 +397,10 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
 
   // 2. Step 1 of 2: the propose analysis with no registry. The notice is printed once, before the first agent.
   say(MESSAGES.notice(root));
+  if (scope !== undefined) {
+    say([SCOPE_MESSAGES.selected(scope.name), ...SCOPE_MESSAGES.bestEffort()]);
+    if (!scope.intact()) return fail(2, SCOPE_MESSAGES.replaced("init", scope.name));
+  }
   say([MESSAGES.step1()]);
   const runOptions = deps.timeoutMs === undefined ? { cwd: root } : { cwd: root, timeoutMs: deps.timeoutMs };
   const first = seams === undefined ? await runAgents([{ prompt: rulesPrompt.prompt }], runOptions) : await runAgents([{ prompt: rulesPrompt.prompt }], runOptions, seams);
@@ -369,7 +410,7 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
   const sources = await checkSources(root, first.candidates, { lstat: (p: string) => fs.lstat(p) });
   const filtered = filterCandidates(sources.kept, undefined, (c) => place.get(c)!);
   const warnings = [...sources.warnings, ...filtered.warnings];
-  if (filtered.kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneLeft()]);
+  if (filtered.kept.length === 0) return fail(1, [...warnings.map((w) => `⚠ ${w}`), ...MESSAGES.noneLeft(scope)]);
   say(warnings.map((w) => `⚠ ${w}`));
 
   // Ids start above the highest marker, so a leftover marker cannot cover a new, unrelated rule.
@@ -399,32 +440,35 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
   } catch {
     checked = undefined;
   }
-  return { exitCode: 0, stdout: summary(built.data, linked, checked, changed) };
+  return { exitCode: 0, stdout: summary(built.data, linked, checked, changed, scope) };
 
   /** Steps 4–5. Returns the warning lines when the links are not written, undefined otherwise. */
   async function linkStep(): Promise<string[] | undefined> {
+    if (scope !== undefined && !scope.intact()) return MESSAGES.linkFailed(REPLACED, scope);
     // 4. The file must still be the one written; the link analysis reads it, exactly as `link` does.
     if (!(await unchanged(registryPath, written, fs))) {
       changed = true;
-      return MESSAGES.registryChanged();
+      return MESSAGES.registryChanged(scope);
     }
     let scan: TestScan;
     let targets: string[];
     const ids = built.data.rules.map((r) => r.id);
     try {
       const result = await checkRegistryText(rulesText!, registryPath, options.schema);
-      if (result.scan === undefined) return MESSAGES.linkFailed("the registry did not pass validation");
+      if (result.scan === undefined) return MESSAGES.linkFailed("the registry did not pass validation", scope);
       scan = result.scan;
       const uncovered = new Set(result.result.untested.map((u) => u.id));
       targets = ids.filter((id) => uncovered.has(id));
     } catch (error) {
-      return MESSAGES.linkFailed(`cannot read the test files: ${codeOf(error)}`);
+      return MESSAGES.linkFailed(`cannot read the test files: ${codeOf(error)}`, scope);
     }
     if (targets.length === 0) return undefined;
     say([MESSAGES.step2(targets.length)]);
+    // Never start the second agent in a directory that is no longer the one selected.
+    if (scope !== undefined && !scope.intact()) return MESSAGES.linkFailed(REPLACED, scope);
     const job = { prompt: `${linkPrompt.text}${targetLine(targets)}`, output: "links" as const };
     const second = seams === undefined ? await runAgents([job], runOptions) : await runAgents([job], runOptions, seams);
-    if (!second.ok) return MESSAGES.linkFailed(failureReason(second.failure));
+    if (!second.ok) return MESSAGES.linkFailed(failureReason(second.failure), scope);
     const verified = verifyLinks(second.links, { ids, targets, scan, schema: options.schema });
     say(verified.warnings.map((w) => `⚠ ${w}`));
     const ordered = draftOrder(verified.kept, targets);
@@ -432,7 +476,7 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
 
     // 5. The same merge `apply` uses, on the registry with its final header; then a temporary file and one rename.
     const headed = withHeader(rulesText!, MESSAGES.header(rulesPrompt.promptVersion, linkPrompt.version));
-    if (headed === undefined) return MESSAGES.linkFailed("the merged registry did not pass validation");
+    if (headed === undefined) return MESSAGES.linkFailed("the merged registry did not pass validation", scope);
     const draft: LinksDraft = {
       kind: "links",
       label: "init",
@@ -441,27 +485,29 @@ export async function init(dir: string, options: { schema: object }, deps: InitD
         .map((id, i) => ({ id, path: `/links/${i}`, tests: ordered.filter((l) => l.id === id).map((l, j) => ({ test: l.test, reason: l.reason, path: `/links/${i}/tests/${j}` })) })),
     };
     const merged = (deps.merge ?? mergeDrafts)({ registry: headed, drafts: [draft], scan, schema: options.schema });
-    if (!merged.ok) return MESSAGES.linkFailed("the merged registry did not pass validation");
+    if (!merged.ok) return MESSAGES.linkFailed("the merged registry did not pass validation", scope);
     // The merge keeps comments: the file still carries exactly one header, the linked one.
     if (!isDeepStrictEqual(leadingComment(merged.text), MESSAGES.header(rulesPrompt.promptVersion, linkPrompt.version))) {
-      return MESSAGES.linkFailed("the merged registry did not keep its header");
+      return MESSAGES.linkFailed("the merged registry did not keep its header", scope);
     }
     const bytes = Buffer.from(merged.text, "utf8");
 
     const temp = await writeExclusive(tempPath, bytes, fs);
-    if (temp.kind === "exists") return MESSAGES.linkFailed(`${INIT_TEMP_NAME} appeared while init ran; it was left alone`);
-    if (temp.kind === "create-failed") return MESSAGES.linkFailed(`cannot create ${INIT_TEMP_NAME}: ${temp.code}`);
-    if (temp.kind === "write-failed") return [...MESSAGES.linkFailed(`writing ${INIT_TEMP_NAME} failed: ${temp.code}`), ...MESSAGES.tempCleanup(tempPath, temp.cleanup)];
-    const release = (deps.onInterrupt ?? processInterrupt)(() => removeOwnSync(tempPath, temp.identity));
+    if (temp.kind === "exists") return MESSAGES.linkFailed(`${INIT_TEMP_NAME} appeared while init ran; it was left alone`, scope);
+    if (temp.kind === "create-failed") return MESSAGES.linkFailed(`cannot create ${INIT_TEMP_NAME}: ${temp.code}`, scope);
+    if (temp.kind === "write-failed") return [...MESSAGES.linkFailed(`writing ${INIT_TEMP_NAME} failed: ${temp.code}`, scope), ...MESSAGES.tempCleanup(tempPath, temp.cleanup)];
+    const release = (deps.onInterrupt ?? processInterrupt)(() => {
+      if (scope === undefined || scope.intact()) removeOwnSync(tempPath, temp.identity);
+    });
     try {
       if (!(await unchanged(registryPath, written, fs))) {
         changed = true;
-        return [...MESSAGES.registryChanged(), ...MESSAGES.tempCleanup(tempPath, await removeOwn(tempPath, temp.identity, fs))];
+        return [...MESSAGES.registryChanged(scope), ...MESSAGES.tempCleanup(tempPath, await removeOwn(tempPath, temp.identity, fs))];
       }
       try {
         await fs.rename(tempPath, registryPath);
       } catch (error) {
-        return [...MESSAGES.linkFailed(`replacing invariants.yaml failed: ${codeOf(error)}`), ...MESSAGES.tempCleanup(tempPath, await removeOwn(tempPath, temp.identity, fs))];
+        return [...MESSAGES.linkFailed(`replacing invariants.yaml failed: ${codeOf(error)}`, scope), ...MESSAGES.tempCleanup(tempPath, await removeOwn(tempPath, temp.identity, fs))];
       }
     } finally {
       release();
@@ -492,10 +538,11 @@ export function checkRegistry(text: string, data: DraftData, schema: object): Pr
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function summary(data: DraftData, linked: readonly KeptLink[], checked: CheckResult | undefined, changed: boolean): string[] {
+function summary(data: DraftData, linked: readonly KeptLink[], checked: CheckResult | undefined, changed: boolean, scope?: Scope): string[] {
   const out: string[] = [];
+  const where = scope === undefined ? REGISTRY_NAME : `${scope.name}/${REGISTRY_NAME}`;
   if (linked.length > 0) {
-    out.push(`Test links written to invariants.yaml: ${plural(linked.length, "link")} for ${plural(new Set(linked.map((l) => l.id)).size, "rule")}`);
+    out.push(`Test links written to ${where}: ${plural(linked.length, "link")} for ${plural(new Set(linked.map((l) => l.id)).size, "rule")}`);
     let previous = "";
     for (const l of linked) {
       if (l.id !== previous) {
@@ -510,7 +557,7 @@ function summary(data: DraftData, linked: readonly KeptLink[], checked: CheckRes
   const range = ids.length === 1 ? ids[0]! : `${ids[0]} to ${ids.at(-1)}`;
   const proposed = data.rules.filter((r) => r.status === "proposed").length;
   const toConfirm = data.rules.filter((r) => r.status === "to-confirm").length;
-  out.push(`✔ invariants.yaml written: ${plural(ids.length, "rule")} (${range}): ${proposed} proposed, ${toConfirm} to-confirm, none approved`);
+  out.push(`✔ ${where} written: ${plural(ids.length, "rule")} (${range}): ${proposed} proposed, ${toConfirm} to-confirm, none approved`);
   if (checked !== undefined) {
     const untested = checked.untested.map((u) => u.id);
     out.push(`  Rules with an active test:  ${checked.ruleCount - untested.length}`);
@@ -522,10 +569,12 @@ function summary(data: DraftData, linked: readonly KeptLink[], checked: CheckRes
   if (linked.length > 0) out.push("  Every link was found by an agent: keep one only if the test really checks the rule.");
   if (checked !== undefined && !checked.ok) {
     out.push("  invariantly check exits 1 until every rule has an active test and every marker names a rule:");
-    out.push(`  link a test with invariantly link and invariantly apply ${LINK_DRAFT_NAME}, or mark one with [INV-NN].`);
+    out.push(scope === undefined
+      ? `  link a test with invariantly link and invariantly apply ${LINK_DRAFT_NAME}, or mark one with [INV-NN].`
+      : `  link a test with ${scope.command("link")} and ${scope.command("apply")}, or mark one with [INV-NN].`);
   }
   if (changed) out.push("  invariants.yaml changed after init wrote it; these counts are for the file init wrote.");
-  out.push("Next: npx @invariantly/cli check");
+  out.push(scope === undefined ? "Next: npx @invariantly/cli check" : `Next: npx @invariantly/cli check ${scope.argument(join(scope.dir, REGISTRY_NAME))}`);
   return out;
 }
 

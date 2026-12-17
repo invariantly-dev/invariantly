@@ -691,6 +691,18 @@ ln -sfn "$FAKE_CLI" "$prefix/node_modules/@invariantly/cli"
     return { status: r.status, stdout: r.stdout, stderr: r.stderr, summary: read(summary), npmArgs: read(npm.log).split("\n"), npmEnv: read(`${npm.log}.env`) };
   };
 
+  it("[INV-34] one run per package: `file` selects a package's registry, and a sibling with the same id is judged alone", () => {
+    const ws = workspace();
+    for (const [name, title] of [["a", "[INV-01] a"], ["b", "untested"]] as const) {
+      mkdirSync(join(ws, "packages", name), { recursive: true });
+      writeFileSync(join(ws, "packages", name, "invariants.yaml"), readFileSync(join(ws, "invariants.yaml")));
+      writeFileSync(join(ws, "packages", name, "x.test.ts"), `it("${title}", () => {});\n`);
+    }
+    const runs = ["a", "b"].map((name) => runAction(ws, { INV_EVENT: "push", INV_FILE: `packages/${name}/invariants.yaml` }));
+    expect(runs.map((r) => r.status)).toEqual([0, 1]);
+    expect(runs[1]!.summary).toContain("INV-01");
+  });
+
   it("installs the Action's own CLI version with --ignore-scripts, not the caller's", () => {
     const ws = workspace();
     const r = runAction(ws, { INV_BASE: git(ws, "rev-parse", "HEAD") });

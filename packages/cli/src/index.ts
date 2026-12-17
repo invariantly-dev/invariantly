@@ -93,6 +93,15 @@ const HELP_APPLY = `  invariantly init [dir]                 Create invariants.y
                                          if any fails; then deletes the draft. No agent, no
                                          network; does not run in CI
   invariantly --version`;
+// `--scope` is listed in --help only, like the local-runner flags.
+const HELP_SCOPE = `    --scope <dir>                        For analyze, propose, link, init and apply: use this one
+                                         directory of the repository, relative to the current
+                                         directory, in place of the repository's root. Its
+                                         registry, drafts, tests and paths are then its own. The
+                                         installed agent CLI is only asked to stay inside it;
+                                         --runner local is held to it. A draft written with
+                                         --scope is merged only with apply --scope <dir>
+`;
 const HELP_APPLY_EXIT = `  init      0 invariants.yaml written (also with rules without a test, or rules only after a
             failed link step, with a warning), 1 the first agent ran but its output is empty,
             invalid or used a refused tool, or no rule was left, 2 usage error, invariants.yaml
@@ -201,6 +210,9 @@ const ANALYZE_OPTIONS = {
   "plan-only": { type: "boolean" },
 } as const;
 const LOCAL_ONLY_FLAGS = ["endpoint", "model", "timeout", "context"] as const;
+/** The agent commands and `apply`: one directory instead of the work tree (.ai/specs/2026-12-17-directory-scope.md). */
+const SCOPE_OPTION = { scope: { type: "string", multiple: true } } as const;
+const SCOPED_COMMANDS: ReadonlySet<string | undefined> = new Set(["propose", "link", "init", "apply"]);
 /** `check --report` only: strict provenance (.ai/specs/2026-12-14-report-provenance.md, phase 3). */
 const CHECK_OPTIONS = {
   "require-provenance": { type: "boolean" },
@@ -225,17 +237,17 @@ async function main(argv: string[]): Promise<number> {
   try {
     // The strict-provenance flags belong to `check` only: every other command (or none) is parsed exactly as
     // before they existed, so its usage errors keep their message and help text (golden snapshots).
-    // Likewise the local-runner flags belong to `analyze` only.
-    const all = { ...OPTIONS, ...CHECK_OPTIONS, ...ANALYZE_OPTIONS };
+    // Likewise the local-runner flags belong to `analyze` only, and --scope to the agent commands and `apply`.
+    const all = { ...OPTIONS, ...CHECK_OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION };
     const first = parseArgs({ args: argv, allowPositionals: true, strict: false, options: all }).positionals[0];
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS } : OPTIONS });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: first === "check" ? { ...OPTIONS, ...CHECK_OPTIONS } : first === "analyze" ? { ...OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION } : SCOPED_COMMANDS.has(first) ? { ...OPTIONS, ...SCOPE_OPTION } : OPTIONS });
   } catch (error) {
     console.error(`${(error as Error).message}\n\n${HELP}`);
     return 2;
   }
   // Without `check`, the three strict-provenance keys are simply absent; without `analyze`, the local-runner keys.
   const { values, positionals } = parsed as typeof parsed & {
-    values: { "require-provenance"?: boolean; "require-execution"?: boolean; "run-id"?: string; "run-attempt"?: string } & { [K in Exclude<keyof typeof ANALYZE_OPTIONS, "plan-only">]?: string } & { "plan-only"?: boolean };
+    values: { "require-provenance"?: boolean; "require-execution"?: boolean; "run-id"?: string; "run-attempt"?: string; scope?: string[] } & { [K in Exclude<keyof typeof ANALYZE_OPTIONS, "plan-only">]?: string } & { "plan-only"?: boolean };
   };
 
   if (positionals[0] === "stamp") {
@@ -257,10 +269,15 @@ async function main(argv: string[]): Promise<number> {
                                          Repeat as needed. Requires --report.
 ${HELP_STRICT}
   invariantly doctor`).replace(CHECK_EXIT_2, HELP_STRICT_EXIT)
-      .replace(ANALYZE_ENTRY_END, `${ANALYZE_ENTRY_END}${HELP_LOCAL}`).replace(ANALYZE_EXIT_2, HELP_LOCAL_EXIT).replace("  invariantly --version", HELP_APPLY).replace("--json documents carry", HELP_APPLY_EXIT)
+      .replace(ANALYZE_ENTRY_END, `${ANALYZE_ENTRY_END}${HELP_LOCAL}`).replace(ANALYZE_EXIT_2, HELP_LOCAL_EXIT).replace("  invariantly --version", HELP_APPLY).replace("  invariantly --version", `${HELP_SCOPE}  invariantly --version`).replace("--json documents carry", HELP_APPLY_EXIT)
       .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
+  if (values.scope !== undefined && (values.scope.length !== 1 || values.scope[0] === "")) {
+    console.error(values.scope.length !== 1 ? "--scope may be given only once" : "--scope requires a directory");
+    return 2;
+  }
+  const scoped = values.scope === undefined ? {} : { scope: values.scope[0]! };
   const reportPaths = values.report ?? [];
   const roots = values["report-root"] ?? [];
   if (reportPaths.length || roots.length) {
@@ -355,7 +372,7 @@ ${HELP_STRICT}
     const passes = values.passes === undefined ? {} : { passes: values.passes, ...(planOnly ? { planOnly } : {}) };
     // Loaded only for `analyze`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { analyze } = await import("./analyze.js");
-    const { exitCode, stdout } = await analyze(positionals[1] ?? ".", local === undefined ? { json: values.json } : { json: values.json, local, ...passes }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await analyze(positionals[1] ?? ".", local === undefined ? { json: values.json, ...scoped } : { json: values.json, local, ...passes, ...scoped }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }
@@ -366,7 +383,7 @@ ${HELP_STRICT}
     }
     // Loaded only for `propose`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { propose } = await import("./propose.js");
-    const { exitCode, stdout } = await propose(positionals[1] ?? ".", { json: values.json, schema }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await propose(positionals[1] ?? ".", { json: values.json, schema, ...scoped }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }
@@ -377,7 +394,7 @@ ${HELP_STRICT}
     }
     // Loaded only for `link`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { link } = await import("./link.js");
-    const { exitCode, stdout } = await link(positionals[1] ?? ".", { json: values.json, schema }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await link(positionals[1] ?? ".", { json: values.json, schema, ...scoped }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }
@@ -388,7 +405,7 @@ ${HELP_STRICT}
     }
     // Loaded only for `init`, so `check` and `validate` never load the runner or a process module (INV-06).
     const { init } = await import("./init.js");
-    const { exitCode, stdout } = await init(positionals[1] ?? ".", { schema }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await init(positionals[1] ?? ".", { schema, ...scoped }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }
@@ -399,7 +416,7 @@ ${HELP_STRICT}
     }
     // Loaded only for `apply`; apply.ts loads neither the runner nor doctor.ts (INV-24).
     const { apply } = await import("./apply.js");
-    const { exitCode, stdout } = await apply(positionals[1], { schema }, { stderr: (line) => console.error(line) });
+    const { exitCode, stdout } = await apply(positionals[1], { schema, ...scoped }, { stderr: (line) => console.error(line) });
     for (const line of stdout) console.log(line);
     return exitCode;
   }

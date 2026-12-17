@@ -164,8 +164,8 @@ rules:
   # Added with their [INV-NN] tests in the propose implementation PR, with propose.ts in the
   # components of INV-11, INV-12 and INV-15; a maintainer approves them there.
   - id: INV-19
-    statement: "`invariantly propose` creates no file but invariants.proposed.yaml at the work-tree root, creates it only when nothing exists at that path and only from a complete draft that passed validation, changes no other file (invariants.yaml and every contract path included), deletes no file except a draft it created in the same run when writing it failed, and never opens a path named in the agent's output."
-    source: "Issue #70 AC2, AC3, AC8, AC9; product brief R01, D14, R04"
+    statement: "`invariantly propose` creates no file but invariants.proposed.yaml at the work-tree root (with `--scope`, in the selected directory), creates it only when nothing exists at that path and only from a complete draft that passed validation, changes no other file (invariants.yaml and every contract path included), deletes no file except a draft it created in the same run when writing it failed, and never opens a path named in the agent's output."
+    source: "Issue #70 AC2, AC3, AC8, AC9; product brief R01, D14, R04; .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "propose is the first command that writes into the user's repository; a draft that overwrote a file, touched the registry or followed an agent-supplied path would change promises without a human, which R01 forbids."
     status: approved
     check: integration
@@ -182,8 +182,8 @@ rules:
   # Added with their [INV-NN] tests in the link implementation PR, with link.ts in the components
   # of INV-11, INV-12, INV-13 and INV-15; a maintainer approves them there.
   - id: INV-21
-    statement: "`invariantly link` creates no file but invariants.links.proposed.yaml at the work-tree root, creates it only when nothing exists at that path and only from a draft in which every link names one existing, active test found by invariantly's own scan, changes no other file (invariants.yaml, every test file and every contract path included), deletes no file except a draft it created in the same run when writing it failed, and never opens a path named in the agent's output."
-    source: "Issue #108; .ai/specs/2026-12-12-link-tests-to-rules.md (Q5, Q6, step 11); product brief D32, R01, D14, N03"
+    statement: "`invariantly link` creates no file but invariants.links.proposed.yaml at the work-tree root (with `--scope`, in the selected directory), creates it only when nothing exists at that path and only from a draft in which every link names one existing, active test found by invariantly's own scan, changes no other file (invariants.yaml, every test file and every contract path included), deletes no file except a draft it created in the same run when writing it failed, and never opens a path named in the agent's output."
+    source: "Issue #108; .ai/specs/2026-12-12-link-tests-to-rules.md (Q5, Q6, step 11); product brief D32, R01, D14, N03; .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "A wrong link creates false coverage, which is worse than a red rule (D27); link may only propose, the owner copies links by hand (R01), and a draft that touched the registry, a test or an agent-named path would change promises or tests without a human."
     status: approved
     check: integration
@@ -209,15 +209,15 @@ rules:
   # Added with their [INV-NN] tests in the apply implementation PR, with apply.ts and merge.ts in
   # contract_paths; a maintainer approves them there.
   - id: INV-24
-    statement: "`invariantly apply` writes no file but `invariants.yaml` at the work-tree root, through one temporary file `.invariants.yaml.apply.tmp` renamed over it, or one exclusive create when no registry exists. It writes only after every item of the draft passed its checks and the result passed validation with every existing rule and `contract_paths` unchanged in value, and only while `invariants.yaml` is still the file it read, byte for byte. It deletes no file except its own temporary file and, after a successful write, the draft or drafts it read, each only while unchanged since it was read. It starts no agent, makes no network call, never runs when `CI` is set, and never opens a path named inside a draft. The same merge, with the same checks, is the only way `invariantly init` adds links to the registry it wrote."
-    source: ".ai/specs/2026-12-13-init.md (invariantly apply, Q7–Q9); product brief R10 (supersedes R01), D33"
+    statement: "`invariantly apply` writes no file but `invariants.yaml` at the work-tree root (with `--scope`, in the selected directory), through one temporary file `.invariants.yaml.apply.tmp` beside it renamed over it, or one exclusive create when no registry exists. With `--scope`, the drafts it merges and deletes and the tests it accepts all lie in the selected directory. It writes only after every item of the draft passed its checks and the result passed validation with every existing rule and `contract_paths` unchanged in value, and only while `invariants.yaml` is still the file it read, byte for byte. It deletes no file except its own temporary file and, after a successful write, the draft or drafts it read, each only while unchanged since it was read. It starts no agent, makes no network call, never runs when `CI` is set, and never opens a path named inside a draft. The same merge, with the same checks, is the only way `invariantly init` adds links to the registry it wrote."
+    source: ".ai/specs/2026-12-13-init.md (invariantly apply, Q7–Q9); product brief R10 (supersedes R01), D33; .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "apply is the one command that changes a user's registry; a write that skipped a check, mixed in a stale file, overwrote a concurrent edit or ran unattended in CI would change promises without the review R10 requires."
     status: approved
     check: integration
     components: [packages/cli/src/apply.ts, packages/cli/src/merge.ts, packages/cli/src/check.ts, packages/cli/src/index.ts]
   - id: INV-25
-    statement: "`invariantly apply` exits 0 only after writing `invariants.yaml`, 1 when the draft is not a recognised draft or any of its items fails a check (nothing written), and 2 for a usage, environment, file or registry error (nothing written); on failure it prints nothing to stdout."
-    source: ".ai/specs/2026-12-13-init.md (invariantly apply: exit codes)"
+    statement: "`invariantly apply` exits 0 only after writing `invariants.yaml`, 1 when the draft is not a recognised draft, names a directory other than the selected one, or any of its items fails a check (nothing written), and 2 for a usage, environment, file or registry error (nothing written); on failure it prints nothing to stdout."
+    source: ".ai/specs/2026-12-13-init.md (invariantly apply: exit codes); .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "Scripts and people branch on these codes; a zero without a written registry, or a mixed stdout on failure, would be read as a merged draft."
     status: approved
     check: integration
@@ -227,8 +227,8 @@ rules:
   # phasing). Added with their [INV-NN] tests in the init implementation PR, with init.ts in
   # contract_paths and in the components of INV-11, INV-12 and INV-15; a maintainer approves them there.
   - id: INV-26
-    statement: "`invariantly init` creates no file but `invariants.yaml` at the work-tree root and, while it runs, one temporary file `.invariants.yaml.init.tmp` beside it. It creates `invariants.yaml` only when nothing exists at that path before the first agent starts and at the moment of writing, and only from a registry that passed validation in which no rule is `approved`. It replaces `invariants.yaml` at most once, by renaming its temporary file over it, only with a validated registry that adds to the rules it wrote in the same run nothing but `tests` entries each naming one existing, active test found by invariantly's own scan, and only while that file is still the one it wrote, byte for byte. It changes no other file, deletes no file except its own temporary file and an `invariants.yaml` it created in the same run when writing it failed, creates no draft file, and never opens a path named in an agent's output."
-    source: ".ai/specs/2026-12-13-init.md (invariantly init, Q3–Q5); product brief R10, D33"
+    statement: "`invariantly init` creates no file but `invariants.yaml` at the work-tree root (with `--scope`, in the selected directory) and, while it runs, one temporary file `.invariants.yaml.init.tmp` beside it. It creates `invariants.yaml` only when nothing exists at that path before the first agent starts and at the moment of writing, and only from a registry that passed validation in which no rule is `approved`. It replaces `invariants.yaml` at most once, by renaming its temporary file over it, only with a validated registry that adds to the rules it wrote in the same run nothing but `tests` entries each naming one existing, active test found by invariantly's own scan, and only while that file is still the one it wrote, byte for byte. It changes no other file, deletes no file except its own temporary file and an `invariants.yaml` it created in the same run when writing it failed, creates no draft file, and never opens a path named in an agent's output."
+    source: ".ai/specs/2026-12-13-init.md (invariantly init, Q3–Q5); product brief R10, D33; .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "init is the one place where agent output reaches the registry without a review step in between; it is allowed only because no registry existed, so it must never overwrite a user's file, never mark a rule approved, and never add a link invariantly did not verify."
     status: approved
     check: integration
@@ -270,8 +270,8 @@ rules:
     check: integration
     components: [packages/cli/src/local-http.ts, packages/cli/src/local-runner.ts, packages/cli/src/analyze.ts, packages/cli/src/index.ts]
   - id: INV-31
-    statement: "The local runner's tools read only regular files inside the work tree, never under a `.git` segment in any letter case, never through a symbolic link, never a binary file, within fixed per-call and per-job byte caps; they write, move or delete no file, start no process, and their results are sent only to the endpoint as data, never printed or used as a path invariantly opens."
-    source: ".ai/specs/2026-12-15-local-runner.md (The three tools, Q9); product brief R04, D14"
+    statement: "The local runner's tools read only regular files inside the work tree (with `--scope`, inside the selected directory), never under a `.git` segment in any letter case, never through a symbolic link, never a binary file, within fixed per-call and per-job byte caps; they write, move or delete no file, start no process, and their results are sent only to the endpoint as data, never printed or used as a path invariantly opens."
+    source: ".ai/specs/2026-12-15-local-runner.md (The three tools, Q9); product brief R04, D14; .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "Here invariantly itself executes every file read the model asks for; a path outside the tree, under .git (which can hold credentials in remote URLs) or behind a link would send content the user never meant to share."
     status: approved
     check: integration
@@ -288,12 +288,25 @@ rules:
   # phase 1; D39). Added with its [INV-33] tests in the phase-1 implementation PR, with local-plan.ts in
   # contract_paths; a maintainer approves it there.
   - id: INV-33
-    statement: "With `--passes`, invariantly derives the plan from the work tree without a model or a connection; the same tree and flags give the same plan and plan hash; every planned file is in exactly one pass and every other walked file in one skip category; the local runner's tools refuse every path outside the current pass's files before opening it; `--plan-only` opens no connection."
-    source: ".ai/specs/2026-12-16-local-runner-directed-passes.md (The plan, Scope enforcement, Q1–Q3, Q8, Q11, Q15, Q16); product brief D39, D40"
+    statement: "With `--passes`, invariantly derives the plan from the work tree (with `--scope`, from the selected directory alone) without a model or a connection; the same tree and flags give the same plan and plan hash; every planned file is in exactly one pass and every other walked file in one skip category; the local runner's tools refuse every path outside the current pass's files before opening it; `--plan-only` opens no connection."
+    source: ".ai/specs/2026-12-16-local-runner-directed-passes.md (The plan, Scope enforcement, Q1–Q3, Q8, Q11, Q15, Q16); product brief D39, D40; .ai/specs/2026-12-17-directory-scope.md (D41)"
     rationale: "A pre-registered measurement needs a plan that is reproducible from the tree alone; a scope that is only a hint lets a pass spend its budget where an earlier pass already read, and a plan that is shown before a run must not itself send anything."
     status: approved
     check: integration
     components: [packages/cli/src/local-plan.ts, packages/cli/src/local-tools.ts, packages/cli/src/local-runner.ts, packages/cli/src/analyze.ts]
+
+  # INV-34 guards `--scope` (.ai/specs/2026-12-17-directory-scope.md; D41). Added with its [INV-34] tests in the
+  # implementation PR, with scope.ts in contract_paths; the same PR names the selected output root in INV-19,
+  # INV-21, INV-24 and INV-26, the wrong-target refusal in INV-25 and the selected root in INV-31 and INV-33.
+  # A maintainer approves them there.
+  - id: INV-34
+    statement: "`--scope <dir>` is opt-in on `analyze`, `propose`, `link`, `init` and `apply`: without it, or when it names the work-tree root, each behaves exactly as if the flag did not exist. It selects one directory of the located work tree, resolved from the current directory; one that is missing, unreadable, outside that work tree, git metadata, in a nested work tree or reached through a symbolic link inside the tree exits 2 before an agent starts, a connection opens or a file is written, and the selection is never widened. Before an installed agent CLI starts on a selected directory, the user is told that invariantly cannot keep it inside."
+    source: ".ai/specs/2026-12-17-directory-scope.md (Q1–Q5, Resolve once); product brief D41"
+    rationale: "A selection that silently changed, fell back to the whole tree or reached another package would send content the user did not choose and write promises into the wrong registry; a limit that cannot be enforced must not be presented as one."
+    status: approved
+    check: integration
+    components: [packages/cli/src/scope.ts, packages/cli/src/index.ts, packages/cli/src/analyze.ts, packages/cli/src/propose.ts, packages/cli/src/link.ts, packages/cli/src/init.ts, packages/cli/src/apply.ts]
+
 
 contract_paths:
   - invariants.yaml
@@ -311,6 +324,7 @@ contract_paths:
   - packages/cli/src/apply.ts
   - packages/cli/src/merge.ts
   - packages/cli/src/init.ts
+  - packages/cli/src/scope.ts
   - packages/cli/src/stamp.ts
   - packages/cli/src/local-http.ts
   - packages/cli/src/local-tools.ts
