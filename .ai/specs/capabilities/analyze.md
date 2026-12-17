@@ -2,8 +2,10 @@
 
 Lets a solo builder preview, with `invariantly analyze [dir] [--json]`, the candidate rules one read-only agent run finds in their repository, with each source checked without being opened and nothing written.
 
+Without `--scope`, `analyze` works on the whole work tree, whichever directory inside it `[dir]` names; the requirements below describe that default. With `--scope <dir>`, the selected directory takes the place of the work-tree root: read "the root" and "the repository" below as that directory, except where `[dir]` is used to find the repository. See [directory-scope.md](directory-scope.md).
+
 ## Requirement: Command surface and usage errors (INV-18)
-`invariantly analyze [dir] [--json]` SHALL accept at most one positional (default `.`) and the flag `--json`. Any other positional, `--base`, or an unknown flag SHALL exit `2` with the usage text on stderr and start nothing. `--help` SHALL list `analyze` and its exit codes.
+`invariantly analyze [dir] [--json]` SHALL accept at most one positional (default `.`) and the flag `--json`, and one `--scope <dir>` ([directory-scope.md](directory-scope.md)). Any other positional, `--base`, or an unknown flag SHALL exit `2` with the usage text on stderr and start nothing. `--help` SHALL list `analyze` and its exit codes.
 
 ### Scenario: Extra argument
 - WHEN `invariantly analyze a b` or `invariantly analyze --base main` runs with a fake `claude` on `PATH`
@@ -13,7 +15,7 @@ Lets a solo builder preview, with `invariantly analyze [dir] [--json]`, the cand
 - WHEN `invariantly --help` runs
 - THEN the output contains the `analyze` usage line and an `analyze` exit-code line
 
-Source: .ai/specs/2026-12-11-analyze.md
+Source: .ai/specs/2026-12-11-analyze.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: No agent and no notice in CI (INV-12)
 `analyze` SHALL, when `CI` is set to anything but empty, `false` or `0`, print the runner's CI message and exit `2` before it resolves `[dir]`, reads any file or starts any process.
@@ -25,7 +27,7 @@ Source: .ai/specs/2026-12-11-analyze.md
 Source: .ai/specs/2026-12-11-analyze.md
 
 ## Requirement: Repository checks (INV-18)
-`analyze` SHALL analyse the work-tree root that contains `[dir]`, found by `openRepo`. It SHALL exit `2` without starting an agent when `[dir]` is missing or not a directory, is not inside a git work tree, is in a repository `git.ts` cannot read, or when the root holds nothing but `.git`.
+`analyze` SHALL find the work tree that contains `[dir]` with `openRepo` and, without `--scope`, analyse it from its root; with `--scope`, it SHALL analyse only the selected directory, and `[dir]` still only finds the repository. It SHALL exit `2` without starting an agent when `[dir]` is missing or not a directory, is not inside a git work tree, is in a repository `git.ts` cannot read, when the root holds nothing but `.git`, or when the selected directory is refused or empty.
 
 ### Scenario: Not a git repository
 - WHEN `[dir]` is a temporary directory with files and no `.git` above it
@@ -36,22 +38,22 @@ Source: .ai/specs/2026-12-11-analyze.md
 - THEN the exit is `2`, stderr says there is nothing to analyse, and the fake recorded no start
 
 ### Scenario: Subdirectory
-- WHEN `[dir]` is `<repo>/docs`
+- WHEN `[dir]` is `<repo>/docs` and `--scope` is not given
 - THEN the fake's recorded `cwd` is `<repo>`, and the notice names `<repo>`
 
-Source: .ai/specs/2026-12-11-analyze.md
+Source: .ai/specs/2026-12-11-analyze.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Notice before the run (INV-15)
-Before the agent starts, `analyze` SHALL print the notice from Proposed Solution step 5 to stderr, in human and `--json` mode alike. The notice SHALL name the root, say that file content goes to the model provider through the user's own CLI, and say that the user is responsible for staying within their own agreement with the provider. It SHALL match no pattern of the INV-15 deny-list.
+Before the agent starts, `analyze` SHALL print the notice from Proposed Solution step 5 to stderr, in human and `--json` mode alike. The notice SHALL name the root, say that file content goes to the model provider through the user's own CLI, and say that the user is responsible for staying within their own agreement with the provider. It SHALL match no pattern of the INV-15 deny-list. With `--scope`, the notice names the selected directory and is followed by the lines of *Scoped exploration* in [directory-scope.md](directory-scope.md).
 
 ### Scenario: Notice shown, wording clean
 - WHEN `analyze --json` runs with the fake in scenario `ok-sourced`
 - THEN stderr contains the notice before any other line, stdout parses as one JSON document, and the INV-15 deny-list scan, extended to the notice and to every `analyze` message, finds nothing
 
-Source: .ai/specs/2026-12-11-analyze.md
+Source: .ai/specs/2026-12-11-analyze.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: One job, the versioned prompt
-`analyze` SHALL call `runAgents` exactly once with one job whose prompt is the bytes of `dist/prompts/candidates-v3.md`, with the default `parallel` and `timeoutMs`. `promptVersion` SHALL be `candidates-v3+` followed by the first 12 hex digits of the SHA-256 of those bytes.
+`analyze` SHALL call `runAgents` exactly once with one job whose prompt is the bytes of `dist/prompts/candidates-v3.md`, with the default `parallel` and `timeoutMs`. `promptVersion` SHALL be `candidates-v3+` followed by the first 12 hex digits of the SHA-256 of those bytes. With `--scope`, the fixed `scope-v1` instruction follows those bytes and `promptVersion` gets `+scope-v1` after that hash.
 
 ### Scenario: One start, prompt on stdin
 - WHEN `analyze` runs with the fake in scenario `ok-sourced`
@@ -61,7 +63,7 @@ Source: .ai/specs/2026-12-11-analyze.md
 - WHEN the unit test hashes `packages/cli/prompts/candidates-v3.md`
 - THEN the hash equals the pinned value, and the file contains `7. Interface contracts:` and does not contain `purely technical` (D30)
 
-Source: .ai/specs/2026-12-11-analyze.md
+Source: .ai/specs/2026-12-11-analyze.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Sources checked, never opened (INV-17)
 `analyze` SHALL drop a candidate whose `source` is outside the repository by the lexical rules of step 8, without any file-system call for that path. It SHALL keep a candidate whose inside `source` is missing or goes through a symlink, with a warning. It SHALL never open, read or follow a path named in agent output. If every candidate is dropped, it SHALL exit `1`.

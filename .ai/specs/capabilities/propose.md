@@ -2,8 +2,10 @@
 
 Lets a solo builder turn one read-only agent run over their repository, with `invariantly propose [dir] [--json]`, into a draft registry, `invariants.proposed.yaml`, to complete and approve, without the tool ever changing `invariants.yaml` or any other file.
 
+Without `--scope`, `propose` works on the whole work tree that contains `[dir]`, and `<root>` below is its root. With `--scope <dir>`, the selected directory takes the place of `<root>`, for the analysis, the registry it reads and the draft it writes, and `[dir]` still only finds the repository. See [directory-scope.md](directory-scope.md).
+
 ## Requirement: Command surface and usage errors (INV-20)
-`invariantly propose [dir] [--json]` SHALL accept at most one positional (default `.`) and the flag `--json`. Any other positional, `--base`, or an unknown flag SHALL exit `2` with the usage text on stderr, start nothing and create nothing. `--help` SHALL list `propose` and its exit codes.
+`invariantly propose [dir] [--json]` SHALL accept at most one positional (default `.`) and the flag `--json`, and one `--scope <dir>` ([directory-scope.md](directory-scope.md)). Any other positional, `--base`, or an unknown flag SHALL exit `2` with the usage text on stderr, start nothing and create nothing. `--help` SHALL list `propose` and its exit codes.
 
 ### Scenario: Extra argument
 - WHEN `invariantly propose a b` or `invariantly propose --base main` runs with a fake `claude` on `PATH`
@@ -13,7 +15,7 @@ Lets a solo builder turn one read-only agent run over their repository, with `in
 - WHEN `invariantly --help` runs
 - THEN the output contains the `propose` usage line and a `propose` exit-code line
 
-Source: .ai/specs/2026-12-11-propose.md
+Source: .ai/specs/2026-12-11-propose.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: No agent, no notice and no file in CI (INV-12)
 `propose` SHALL, when `CI` is set to anything but empty, `false` or `0`, print the runner's CI message and exit `2` before it resolves `[dir]`, reads or stats any file or starts any process.
@@ -25,7 +27,7 @@ Source: .ai/specs/2026-12-11-propose.md
 Source: .ai/specs/2026-12-11-propose.md
 
 ## Requirement: Checks before the agent, in order (INV-20)
-`propose` SHALL run the checks of Proposed Solution steps 2–7 in that order. It SHALL exit `2` without starting an agent when `[dir]` is missing or not a directory, is not in a git work tree `git.ts` can read, or the root holds only `.git`. It SHALL also exit `2` without starting an agent when **anything** exists at `<root>/invariants.proposed.yaml`, when the root is not writable, when `invariants.yaml` exists but cannot be read or is invalid, or when a prompt file is missing.
+`propose` SHALL run the checks of Proposed Solution steps 2–7 in that order. It SHALL exit `2` without starting an agent when `[dir]` is missing or not a directory, is not in a git work tree `git.ts` can read, or the root holds only `.git`. It SHALL also exit `2` without starting an agent when **anything** exists at `<root>/invariants.proposed.yaml`, when the root is not writable, when `invariants.yaml` exists but cannot be read or is invalid, or when a prompt file is missing. With `--scope`, the selected directory is resolved after the work tree is found and before the checks of the draft and the registry; a refused or empty directory, or a registry in it that is a symbolic link, SHALL also exit `2` without starting an agent.
 
 ### Scenario: Draft already exists (#70 AC3)
 - WHEN `<root>/invariants.proposed.yaml` is, in turn, a regular file with known bytes, an empty file, a directory, a symlink to a file outside the repository, and a dangling symlink
@@ -39,10 +41,10 @@ Source: .ai/specs/2026-12-11-propose.md
 - WHEN the directory is not a repository **and** a draft-named file exists in it, or the draft exists **and** `invariants.yaml` is invalid
 - THEN the message is the one of the earlier check (not a repository; draft exists)
 
-Source: .ai/specs/2026-12-11-propose.md
+Source: .ai/specs/2026-12-11-propose.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Prompt and promptVersion
-`propose` SHALL call `runAgents` exactly once with one job. With no `invariants.yaml`, the prompt SHALL be the bytes of `candidates-v3.md` and `promptVersion` SHALL equal `analyze`'s. With a valid `invariants.yaml`, the prompt SHALL be the bytes of `candidates-v3.md`, `"\n"` and `skip-registry-v1.md`, and `promptVersion` SHALL be `candidates-v3+<12 hex>+skip-registry-v1+<12 hex>`.
+`propose` SHALL call `runAgents` exactly once with one job. With no `invariants.yaml`, the prompt SHALL be the bytes of `candidates-v3.md` and `promptVersion` SHALL equal `analyze`'s. With a valid `invariants.yaml`, the prompt SHALL be the bytes of `candidates-v3.md`, `"\n"` and `skip-registry-v1.md`, and `promptVersion` SHALL be `candidates-v3+<12 hex>+skip-registry-v1+<12 hex>`. With `--scope`, the fixed `scope-v1` instruction follows either prompt and `promptVersion` ends with `+scope-v1`.
 
 ### Scenario: Same analysis as analyze without a registry (#68 AC2)
 - WHEN `analyze --json` and `propose --json` run on two identical repositories without `invariants.yaml`, with the same fake scenario
@@ -56,7 +58,7 @@ Source: .ai/specs/2026-12-11-propose.md
 - WHEN the unit test hashes `packages/cli/prompts/skip-registry-v1.md`
 - THEN the hash equals the pinned value
 
-Source: .ai/specs/2026-12-11-propose.md
+Source: .ai/specs/2026-12-11-propose.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Covered and repeated statements removed by invariantly (#70 AC5)
 `propose` SHALL drop every candidate whose normalised statement (Q2) equals that of a rule in `invariants.yaml` (any status) or of an earlier candidate, with a `statement-covered` or `statement-repeated` warning, whatever the agent was told. Two statements that differ only in runs of spaces inside the text SHALL NOT count as the same (#104). No draft id SHALL equal an id in `invariants.yaml`.
@@ -85,7 +87,7 @@ Source: .ai/specs/2026-12-11-propose.md
 Source: .ai/specs/2026-12-11-propose.md
 
 ## Requirement: A valid, ordered, serialised draft
-The draft SHALL be a format-v0 registry built only through the `yaml` `Document` API, with the shape, order and comments of *The draft file*. Every comment line SHALL be a single line. Values SHALL be the agent's text with only ANSI sequences, control characters, bidirectional controls and U+2028, U+2029 and U+FEFF removed, each line break and tab turned into one space, and leading and trailing whitespace trimmed; runs of spaces inside a value SHALL be kept (#104). A rule kept with a `source-missing` or `source-unverified` warning SHALL have a comment line above it that names the warning. The draft SHALL pass `validate` with exit `0`. No candidate that passed the filters SHALL be missing from it.
+The draft SHALL be a format-v0 registry built only through the `yaml` `Document` API, with the shape, order and comments of *The draft file*. Every comment line SHALL be a single line. Values SHALL be the agent's text with only ANSI sequences, control characters, bidirectional controls and U+2028, U+2029 and U+FEFF removed, each line break and tab turned into one space, and leading and trailing whitespace trimmed; runs of spaces inside a value SHALL be kept (#104). A rule kept with a `source-missing` or `source-unverified` warning SHALL have a comment line above it that names the warning. A draft written without `--scope` SHALL pass `validate` with exit `0`. A draft written with `--scope` is the same checked registry plus one top-level key, `draftScope`, which binds it to its directory: `validate` refuses it until `invariantly apply --scope <dir>` has merged it. No candidate that passed the filters SHALL be missing from it.
 
 ### Scenario: Order and statuses
 - WHEN the fake returns code-only and documented candidates across lenses `7`, `1`, `3`, `" 2 "` and `"x"`, interleaved
@@ -111,7 +113,7 @@ The draft SHALL be a format-v0 registry built only through the `yaml` `Document`
 - WHEN a candidate's `statement`, `source` or `rationale` is longer than 2 000 characters after the Q6 value cleaning, including two statements that differ only after character 2 000
 - THEN each such candidate is dropped with `value-too-long: candidate <n>: <field> is longer than 2000 characters; dropped` before the statement filter, it is counted in the human "removed before writing" line, a value of exactly 2 000 characters is kept whole, and no value in the draft is cut
 
-Source: .ai/specs/2026-12-11-propose.md
+Source: .ai/specs/2026-12-11-propose.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Writes only the draft, exclusively and completely (INV-19)
 The `invariantly propose` process SHALL create no file other than `<root>/invariants.proposed.yaml`, SHALL create it with `O_CREAT | O_EXCL | O_NOFOLLOW` only after step 11 passed, and SHALL change no other file, `invariants.yaml` and every contract path included. When writing fails after creation, it SHALL delete only the file it created (same device and inode as its own handle) and exit `2`; it SHALL delete nothing else. It SHALL never open, read or follow a path named in the agent's output.
@@ -180,7 +182,7 @@ Before the agent starts, `propose` SHALL print the notice of step 8 to stderr in
 Source: .ai/specs/2026-12-11-propose.md
 
 ## Requirement: The draft is ignored by validate and check unless named
-`invariantly validate` and `invariantly check` without a file argument SHALL read only `invariants.yaml`. `check` SHALL never treat `invariants.proposed.yaml` as a registry or as a test file. `validate invariants.proposed.yaml` SHALL validate the draft.
+`invariantly validate` and `invariantly check` without a file argument SHALL read only `invariants.yaml`. `check` SHALL never treat `invariants.proposed.yaml` as a registry or as a test file. `validate invariants.proposed.yaml` SHALL validate the draft (a draft written with `--scope` fails on its `draftScope` key; see *A valid, ordered, serialised draft*).
 
 ### Scenario: Draft beside a registry
 - WHEN a repository holds a valid `invariants.yaml` whose rules all have marked tests, and an `invariants.proposed.yaml` with rules `INV-90`, `INV-91` whose statements and comments contain `[INV-99]`
@@ -192,7 +194,7 @@ Source: .ai/specs/2026-12-11-propose.md
 
 This is a pin of today's behaviour, not a new guard: `index.ts` defaults `file` to `invariants.yaml` for both commands. `check.ts` scans only `*.test.*`/`*.spec.*` (`TEST_FILE`) and pytest's Python files, and reads only the registry it is given. So no behaviour changes; the test pins it.
 
-Source: .ai/specs/2026-12-11-propose.md
+Source: .ai/specs/2026-12-11-propose.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Lazy loading (INV-06)
 `validate` and `check` SHALL never resolve `propose.js`, `analyze.js`, `runner.js` or `node:child_process`. `index.ts` SHALL import `./propose.js` exactly once, inside the `propose` branch.

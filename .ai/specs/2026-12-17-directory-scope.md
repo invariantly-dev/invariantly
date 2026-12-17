@@ -7,7 +7,7 @@ Extends: .ai/specs/2026-12-13-init.md
 Extends: .ai/specs/2026-12-15-local-runner.md
 Extends: .ai/specs/2026-12-16-local-runner-directed-passes.md
 
-**Status** Design only. Owner answered Q1–Q6 on 2026-12-17 (D41). No implementation.
+**Status: implemented 2026-12-17** (phases 1–3: PR #197, unreleased; the owner's acceptance trial passed, see *Acceptance result*). The Delta is archived in [capabilities/directory-scope.md](capabilities/directory-scope.md). *Status at design time:* design only, no implementation; the owner answered Q1–Q6 on 2026-12-17 (D41). This file stays as the decision record.
 
 ## 📝 TLDR
 
@@ -172,10 +172,16 @@ Implementation requires maintainer approval for the flag and **contract-change**
 One implementation PR after design approval. Keep the public flag unavailable until all paths are ready.
 
 ### Phase 1 — Characterize and resolve
+
+**Status: done** (PR #197).
+
 1. Freeze unscoped nested [dir] behaviour in the four command suites and local golden tests. Characterize unscoped apply with both default drafts and a named legacy draft outside the root directory. Assert exact prompts, notices, outputs, paths, plan hashes and failures.
 2. Unit-test the shared resolver on cwd versus [dir], root, sibling navigation, missing/file/empty/unreadable targets, prefix collisions, symlinks, metadata, nested repositories and replacement. Assert zero agent starts, requests and writes on rejection.
 
 ### Phase 2 — Integrate and verify
+
+**Status: done** (PR #197).
+
 3. Use fake installed executables and the local fake server only. Capture cwd, warnings, prompt bytes and versions. Exercise all three local tools, sibling sentinels, pass boundaries, skipped paths, hash stability, plan-only offline and CI refusal. Test token limits and unchanged credential redaction.
 4. Exercise both drafts and init with a root registry and two packages sharing ids. Test collisions, stale temporary files, partial success, unsafe source rejection, sibling link refusal, a linked registry containing sentinel ids, traversal of a nested checkout and scoped apply hints. Run built CLI checks for sibling isolation, parent marker collision, committed base changes, report mapping, 32/33 boundaries, stamp and Action inputs.
 5. Cover scoped apply in apply.test.ts and built CLI tests under [INV-24] and [INV-25]. Exercise each draft alone, both together, a named descendant, exclusive creation and atomic replacement. Assert root and same-id sibling registries stay byte-identical. Reject outside and symlinked drafts, leftover temporary files, sibling-only matches, replaced inputs and invalid second drafts. Verify no partial writes or premature deletion. Test both generated bindings after renaming, copying to root and removing comments, with omitted, root and wrong scopes. Verify ordinary legacy classification rejects marked drafts and the final registry carries no draft metadata.
@@ -183,8 +189,25 @@ One implementation PR after design approval. Keep the public flag unavailable un
 
 ### Phase 3 — Owner acceptance before merging implementation
 
+**Status: done** (accepted by the owner on 2026-12-17, before the merge of PR #197).
+
 On a disposable clean checkout of the trial revision, record the root and sibling state. Pick the package previously tried standalone. Preview its local plan, inspect paths and skips, then run scoped init with the same settings as the comparison. Inspect notices, sources and every link, compare meaningful promises and omissions with the standalone result, and record counts and elapsed time. Check the package by filename from the root. Resolve genuine uncovered rules manually and repeat until green. Run scoped propose, review the draft, and confirm unscoped apply naming it refuses without changing any file. Run `invariantly apply --scope packages/a` with the actual package path. For a controlled uncovered rule run scoped link, review the links and repeat scoped apply. Check the package again, verify both merges and confirm the root and same-id sibling registries stayed byte-identical. Confirm no unexpected writes, parent context in supplied prompts or out-of-package links. Repeat a check on a sibling with a reused id. Record only anonymized counts, discrepancies and the owner's usefulness verdict. Block acceptance on boundary failures, unusable evidence or unexplained regressions. Neither 56 rules nor any percentage is a gate. This exercise cannot prove what the installed CLI read.
 
+#### Acceptance result (2026-12-17)
+
+A build of head 9fd8ca7 on a large private monorepo. Numbers only:
+
+| Measure | Result |
+|---|---|
+| Rules `init --scope` wrote for one package | 55 (13 `proposed`, 42 `to-confirm`), with package-relative paths |
+| Rules with an active test | 41 |
+| Registry at the repository root, before and after | byte-identical |
+| `check` on the package registry with a runner report | 855 entries, 757 matched |
+
+Verdict: accepted. No figure was recorded here for the other steps listed above (elapsed time, the local plan preview, scoped `propose`, `link` and `apply`, the repeated check on a sibling). Scoped `propose`, `link` and `apply` and sibling isolation are covered by the automated tests of phase 2, with fake agents.
+
 ### Archive
+
+**Status: done** (2026-12-17).
 
 7. **Archive** after acceptance. Apply the Delta to capabilities/directory-scope.md, cross-reference it from analyze, propose and local-runner capabilities and reconcile their unscoped defaults. Link the init, apply and link sections of their dated specs from the capability. Preserve this dated decision record.
