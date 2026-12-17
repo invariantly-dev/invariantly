@@ -302,6 +302,26 @@ describe("the agent commands on a selected directory (installed runner)", () => 
   });
 });
 
+describe("the commands a scoped failure recommends", () => {
+  it("[INV-34] init without a usable candidate names the scoped commands and registry", () => {
+    const t = setup({ files: noRegistryInA, scenario: { default: "ok" } });
+    const run = cli(t, ["init", "--scope", A]);
+    expect([run.status, run.changed], run.stderr).toEqual([1, []]);
+    expect(run.stderr).toContain("Write a first rule by hand in packages/a/invariants.yaml (see docs/format.md), then use invariantly link --scope packages/a and invariantly apply --scope packages/a.");
+  });
+
+  it("[INV-34] a path with two spaces is quoted as it is, so each command can be pasted", () => {
+    const dir = "packages/with  two";
+    const t = setup({ files: { [`${dir}/${REGISTRY}`]: "version: 0\nrules: []\n", [`${dir}/d.yaml`]: rulesDraft("INV-01", "New.") } });
+    for (const args of [["propose"], ["link"], ["apply", `${dir}/d.yaml`]]) {
+      const run = cli(t, [...args, "--scope", dir]);
+      expect([run.status, run.changed]).toEqual([2, []]);
+      expect(run.stderr, args[0]).toContain(`invariantly validate '${dir}/${REGISTRY}'`);
+      if (args[0] === "apply") expect(run.stderr).toContain(`invariantly apply '${dir}/d.yaml' --scope '${dir}'`);
+    }
+  });
+});
+
 describe("a directory replaced while a command runs", () => {
   const swapAfter = (t: Setup) => {
     renameSync(t.a, join(t.repo, "packages", "moved"));
@@ -365,7 +385,23 @@ describe("a directory replaced while a command runs", () => {
     const moved = snapshot(join(t.repo, "packages", "moved"));
     expect(moved[REGISTRY]).toBe(registry("a"));
     expect(moved[RULES]).toBe(rulesDraft("INV-03", "New.", A));
-    expect(stderr.join("\n")).toContain("nothing written");
+    const said = stderr.join("\n");
+    expect(said).toContain("✖ apply: packages/a was replaced while apply ran; nothing was written");
+    expect(moved).toHaveProperty([".invariants.yaml.apply.tmp"]);
+    expect(said).toContain(".invariants.yaml.apply.tmp was left behind in the directory that was replaced");
+    expect(said).not.toContain("invariants.yaml changed");
+  });
+
+  it("[INV-34] analyze exits 2 without candidates when the directory was replaced while the agent ran", async () => {
+    const t = setup({ scenario: { default: "ok-sourced" } });
+    const stderr: string[] = [];
+    const seams = fakeRunner(t, () => swapAfter(t));
+    const result = await analyze(t.repo, { json: false, scope: t.a }, {
+      env: seams.env, probe: seams.probe, stderr: (l) => stderr.push(l),
+      spawner: ((path, args, options) => { const child = spawn(path, args as string[], options); child.on("exit", seams.onStart); return child; }) as typeof spawn as never,
+    });
+    expect(result).toEqual({ exitCode: 2, stdout: [] });
+    expect(stderr.join("\n")).toContain("packages/a was replaced while analyze ran");
   });
 });
 
