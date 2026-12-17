@@ -583,6 +583,46 @@ describe("action render()", () => {
         }
       });
 
+      /**
+       * Characterization (.ai/specs/2026-12-17-report-directory-binding.md, step 6): the Provenance line of a document
+       * without any directory field, as a registry at the work-tree root and every CLI before 0.0.20 print it. Written
+       * on the code before the directory was rendered; it must stay byte for byte.
+       */
+      describe("Provenance line of a document without a directory", () => {
+        const provenanceLines = (r: Rendered) => ({
+          summary: r.summary.split("\n").filter((line) => line.startsWith("Provenance:")),
+          log: r.log.split("\n").filter((line) => line.startsWith("Provenance:")),
+        });
+        const TARGET = "commit `9dbfde5` and run `102` attempt `1`";
+        const cases: Array<[string, boolean, ReturnType<typeof status>, string]> = [
+          ["required, match", true, status("match"), `Provenance: required; 1 of 1 report matches ${TARGET}.`],
+          ["required, mismatch", true, status("mismatch", ["commit"]), `Provenance: required; 0 of 1 report matches ${TARGET}; 1 mismatch.`],
+          ["required, unchecked", true, status("unchecked"), `Provenance: required; 0 of 1 report matches ${TARGET}; 1 not checked.`],
+          ["advisory, match", false, status("match"), `Provenance: not required; 1 of 1 report matches ${TARGET}.`],
+          ["advisory, mismatch", false, status("mismatch", ["commit", "run"]), `Provenance: not required; 0 of 1 report matches ${TARGET}; 1 mismatch.`],
+          ["advisory, unchecked", false, status("unchecked"), `Provenance: not required; 0 of 1 report matches ${TARGET}; 1 not checked.`],
+        ];
+        it.each(cases)("[INV-10] %s", (_name, required, report, line) => {
+          const stdout = doc(required, [report]);
+          expect(JSON.stringify(JSON.parse(stdout))).not.toContain("directory");
+          const r = required ? strict(stdout, 0) : withReports(stdout, 0);
+          expect(r.exit).toBe(0);
+          expect(provenanceLines(r)).toEqual({ summary: [line], log: [line.replaceAll("`", "")] });
+        });
+
+        it("[INV-10] without a CI run, without a HEAD commit, and with several reports of mixed statuses", () => {
+          const noRun = doc(true, [status("match")], (d) => { d.provenance.run = null; });
+          expect(provenanceLines(strict(noRun, 0)).summary).toEqual(["Provenance: required; 1 of 1 report matches commit `9dbfde5` (no CI run identity)."]);
+          const noHead = doc(false, [status("unchecked")], (d) => { d.provenance.commit = null; });
+          expect(provenanceLines(withReports(noHead, 0)).summary).toEqual(["Provenance: not required; 0 of 1 report matches (no HEAD commit to compare with); 1 not checked."]);
+          const mixed = doc(false, [status("match"), status("mismatch", ["commit"]), status("unchecked")]);
+          expect(provenanceLines(withReports(mixed, 0))).toEqual({
+            summary: [`Provenance: not required; 1 of 3 reports match ${TARGET}; 1 mismatch; 1 not checked.`],
+            log: ["Provenance: not required; 1 of 3 reports match commit 9dbfde5 and run 102 attempt 1; 1 mismatch; 1 not checked."],
+          });
+        });
+      });
+
       const malformedProvenance: Array<[string, (d: Record<string, any>) => void, string]> = [
         ["provenance an array", (d) => { d.provenance = []; }, "provenance is malformed"],
         ["provenance.required a string", (d) => { d.provenance.required = "true"; }, "provenance is malformed"],
