@@ -2,13 +2,15 @@
 
 Lets a user run `invariantly analyze --runner local` against an OpenAI-compatible model server on their own machine, with invariantly's own confined read-only tools; this file records the requirements added or changed since directed passes (earlier ones live in .ai/specs/2026-12-15-local-runner.md).
 
+Without `--scope`, the tools and the plan cover the whole work tree. With `--scope <dir>`, the selected directory takes its place: the tools refuse every path outside it, and the plan walks only its files, with paths relative to it. This is enforced, unlike with the installed `claude` CLI. See [directory-scope.md](directory-scope.md). "Scope" in the requirements below means a pass's scope, the set of files of one pass; with `--scope` it always lies inside the selected directory.
+
 ## Requirement: Directed passes, opt-in
 WHEN `analyze --runner local --passes <n>` is given with `n` from 2 to 12, THEN invariantly derives the plan without a model and runs at most `n` passes one after another, each a new conversation started once, each with its own read budget, turn cap, timeout and at most one D38 correction.
 
 Frozen by: none (new behaviour; guarded by the new `[INV-33]` tests and the golden single-pass test).
 
 ### Scenario: Default unchanged
-- WHEN `--passes` is not given
+- WHEN neither `--passes` nor `--scope` is given
 - THEN requests, notice, progress lines, stdout, `--json` and `promptVersion` are byte for byte those of today
 
 ### Scenario: Bad value or wrong runner
@@ -19,16 +21,16 @@ Frozen by: none (new behaviour; guarded by the new `[INV-33]` tests and the gold
 - WHEN a run has several passes
 - THEN the fake server never sees two requests open at once, each pass's first request is sent once, and no pass's messages are sent again after it ends
 
-Source: .ai/specs/2026-12-16-local-runner-directed-passes.md
+Source: .ai/specs/2026-12-16-local-runner-directed-passes.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Deterministic plan
 ### Scenario: Same tree, same plan
-- WHEN the plan is made twice for the same tree and `n`, with directory entries returned in different orders
+- WHEN the plan is made twice for the same tree (with `--scope`, the same selected directory) and `n`, with directory entries returned in different orders
 - THEN both plans and their hashes are identical
 
 ### Scenario: Disjoint and complete
 - WHEN a plan is made
-- THEN every walked regular file is either in exactly one pass or counted in exactly one skip category
+- THEN every regular file walked in the work tree (with `--scope`, in the selected directory) is either in exactly one pass or counted in exactly one skip category
 
 ### Scenario: Dot-directories not entered (Q16)
 - WHEN the tree has a directory whose name starts with a dot, at the root or nested
@@ -42,7 +44,7 @@ Source: .ai/specs/2026-12-16-local-runner-directed-passes.md
 - WHEN the walk exceeds 20,000 files
 - THEN exit `2`, nothing contacted
 
-Source: .ai/specs/2026-12-16-local-runner-directed-passes.md
+Source: .ai/specs/2026-12-16-local-runner-directed-passes.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: Scope enforced by the tools
 ### Scenario: Read outside the scope
@@ -99,9 +101,9 @@ Source: .ai/specs/2026-12-16-local-runner-directed-passes.md
 ## Requirement: Passes in `--json` and `promptVersion`
 ### Scenario: Passes recorded
 - WHEN `--passes` and `--json` are given and the run succeeds
-- THEN the document has `passes[]` with one entry per planned pass, and `promptVersion` ends with `+local-pass-v1+<12 hex>+plan-v1+<12 hex>`
+- THEN the document has `passes[]` with one entry per planned pass, and `promptVersion` ends with `+local-pass-v1+<12 hex>+plan-v1+<12 hex>`; with `--scope`, `+scope-v1` stands earlier, right after the task's own version
 
-Source: .ai/specs/2026-12-16-local-runner-directed-passes.md
+Source: .ai/specs/2026-12-16-local-runner-directed-passes.md; .ai/specs/2026-12-17-directory-scope.md
 
 ## Requirement: At most two agents, one by default, never retried (INV-14)
 WHEN the `local` runner runs, THEN it runs one job at a time (with `--passes`, the passes strictly one after another, each a new conversation started at most once), never repeats exploration or a pass, never retries a failed HTTP request, and asks for a job's final answer once more only after a format refusal under INV-32.
