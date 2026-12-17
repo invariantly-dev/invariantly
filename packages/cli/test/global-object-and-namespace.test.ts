@@ -201,7 +201,7 @@ describe("rule B: uses of the global object that still block", () => {
     ["a non-null assertion", "G!.it"],
     ["a comma expression", "(0, G).it"],
     ["parentheses without a cast", "(G).it"],
-  ])("[INV-07] blocks %s", (_label, use) => {
+  ])("[INV-07] blocks any other use of the global object: %s", (_label, use) => {
     for (const name of OBJECTS) blocks(use.replace("G", name), access(name));
   });
 
@@ -230,7 +230,7 @@ describe("rule B: uses of the global object that still block", () => {
     ["an angle-bracket cast", "const x = (<any>window).x", ["a.test.ts"]],
     ["a type that is not read", "(window as `a${b}`).x"],
     ["an optional member of the cast object", "(window as any)?.x"],
-  ])("[INV-07] blocks %s", (_label, use, files: string[] = TYPESCRIPT) => {
+  ])("[INV-07] blocks a cast that is not read: %s", (_label, use, files: string[] = TYPESCRIPT) => {
     blocks(use, access("window"), ALL, files);
   });
 
@@ -398,7 +398,7 @@ describe("check --report on the built CLI", () => {
     ["an allowed type", "const m = load as jest.Mock;", "1 of 1 linked rules; 0 not executed; 0 not covered"],
     ["a hidden test", "(globalThis as any).it('[INV-101] pays x', run);", "0 of 1 linked rules; 0 not executed; 1 not covered"],
     ["a spread", "const { it: t } = { ...globalThis }; t('[INV-101] pays x', run);", "0 of 1 linked rules; 0 not executed; 1 not covered"],
-  ])("[INV-08] with %s, --require-execution reports %j %s", (_label, use, summary) => {
+  ])("[INV-08] with %s (%s), --require-execution reports %s", (_label, use, summary) => {
     const root = mkdtempSync(join(tmpdir(), "invariantly-global-object-"));
     directories.push(root);
     writeFileSync(join(root, "invariants.yaml"), "version: 0\nrules:\n  - id: INV-101\n    statement: An order is paid before shipment.\n    source: Example\n    rationale: Prevents unpaid shipments.\n");
