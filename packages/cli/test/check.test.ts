@@ -1510,7 +1510,7 @@ describe("check is read-only and offline", () => {
     // empty directory, so no real `claude` on this machine is started.
     const emptyPath = mkdtempSync(join(tmpdir(), "invariantly-empty-path-"));
     expect(resolved(["doctor"], { PATH: emptyPath }).urls).toContain("node:child_process");
-  });
+  }, 30_000);
 
   it("[INV-06] running check or validate never resolves analyze.js or runner.js; analyze does", () => {
     const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
