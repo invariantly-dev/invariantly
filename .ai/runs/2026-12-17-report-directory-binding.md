@@ -31,12 +31,14 @@ Steps 1 to 5 of the spec's Implementation Plan: `stamp.ts`, `report.ts`, `check.
 
 ## Progress
 
+PR: #209
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: CLI
 
-- [ ] 1.1 Characterize a root registry on unchanged code
-- [ ] 1.2 Stamp the directory
-- [ ] 1.3 Compare the directory in check
-- [ ] 1.4 Acceptance probe as automated tests
-- [ ] 1.5 Rules and docs
+- [x] 1.1 Characterize a root registry on unchanged code — 0bbee2d
+- [x] 1.2 Stamp the directory — e50ef0c
+- [x] 1.3 Compare the directory in check — fbc2bfe
+- [x] 1.4 Acceptance probe as automated tests — fbc2bfe
+- [x] 1.5 Rules and docs — 4c32fbb
