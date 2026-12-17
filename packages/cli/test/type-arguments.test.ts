@@ -167,16 +167,17 @@ describe("rule A: what keeps blocking next to type arguments", () => {
     blocked(suite(VITEST, "const p = vi.fn<typeof vi.fn>()"));
   });
 
+  // The known limit of issue #188, lifted by issue #198: see test-call-type-arguments.test.ts.
   it.each([
-    ["a test function", "import { describe, it } from 'vitest'\n", "it<{ db: number }>('other', () => {})", "it used as a value before \"<\""],
-    ["a test modifier", "import { describe, it, test } from 'vitest'\n", "test.each<number>([1])('other %i', () => {})", "test used as a value before \".\""],
-    ["a suite function", "import { describe, it } from 'vitest'\n", "describe<number>('other', () => {})", "describe used as a value before \"<\""],
-    ["a global test function", "", "it<{ db: number }>('other', () => {})", "it used as a value before \"<\""],
-  ])("[INV-07] still blocks type arguments on %s (known limit: the scan does not read such a test)", (_label, header, use, reason) => {
+    ["a test function", "import { describe, it } from 'vitest'\n", "it<{ db: number }>('other', () => {})", "other"],
+    ["a test modifier", "import { describe, it, test } from 'vitest'\n", "test.each<number>([1])('other %i', () => {})", "other %i"],
+    ["a suite function", "import { describe, it } from 'vitest'\n", "describe<number>('other', () => {})", "other"],
+    ["a global test function", "", "it<{ db: number }>('other', () => {})", "other"],
+  ])("[INV-07] reads a test with type arguments on %s and no longer blocks the file (issue #198)", (_label, header, use, name) => {
     const source = suite(header, use);
-    blocked(source, reason);
-    // The test written with type arguments is not read, which is why it must keep blocking the file.
-    expect(scanTests(source).tests.map((t) => t.name)).toEqual(["s", "pays %s"]);
+    expect(scanTests(source).blocked).toBeUndefined();
+    expect(scanTests(source).tests.map((t) => t.name)).toEqual(["s", name, "pays %s"]);
+    for (const format of FORMATS) expect(attribute(source, PAYS, format).states).toEqual(PAID);
   });
 });
 

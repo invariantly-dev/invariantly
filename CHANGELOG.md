@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Fixed
+
+- **`check`: a test or suite call with type arguments is read, and no longer blocks every `.each` template in its file** (#198, a trial of 0.0.18 on a large TypeScript monorepo, where 690 passed report entries in 44 test files stayed unmatched). `it.each<Row>([...])('title %s', fn)`, `test.each<[string, number]>(...)`, `describe.each<Case>(...)` and `it<Ctx>('x', fn)`, also with the list or the table over several lines, were not read at all: the test was missing (`no active test`, `linked test not found`) and rule A blocked the file with `it used as a value before "."`. Now, in `.ts`, `.mts`, `.cts` and `.tsx` files, a type-argument list written directly after a test or suite function, or after `.each`, `.for`, `.skip`, `.only`, `.todo`, `.concurrent`, `.sequential`, `.fails`, `.failing` or `.shuffle` in its chain, is read with the check #188 added, and the call is the same test as without the list. Nothing inside the list is read as a test, a title or a marker. Still blocking, as before: a list that check refuses (a spaced comparison, an operator, a template literal type, unpaired brackets, no `(` directly after it), type arguments on `test.extend`, `.scoped`, `.override`, `.skipIf`, `.runIf` or another member, a tagged-template table, a runner name used as a value inside the list, and any `<` after a test function in a JavaScript file. **Upgrade note:** because these tests are now seen, `check` can newly report an unknown marker on one, and a suite title around a linked test can appear in its `tests` reference (`s > case %s > inner` instead of `s > inner`). No change to exit codes, `--json` field names or report formats. See [Runner reports](docs/format.md#runner-reports).
+
 ## 0.0.18 — 2026-12-16
 
 **`check` reads more valid TypeScript test files: code without semicolons, typed mocks on an imported runner object, function types, JSX bodies and, in `.tsx`, JSX type arguments and generic function types.** Four scanner fixes from trials of 0.0.17 on a large TypeScript repository; no change to exit codes, `--json` field names or report formats.
