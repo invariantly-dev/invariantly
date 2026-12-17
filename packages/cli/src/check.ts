@@ -655,7 +655,6 @@ function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, f
     const title = nfc ? l.title.normalize("NFC") : l.title;
     return l.each ? compileTemplate(strict ? title.replace(VARIABLE_DOTS, "$1") : title, strict) : [title];
   };
-  const hasText = (l: TitleLevel): boolean => /[\p{L}\p{N}]/u.test(level(l, true).join(""));
   const liberal = levels.map((l) => level(l, false));
   const joined = joinLevels(liberal);
   const rawLiberal = levels.map((l) => level(l, false, false));
@@ -668,9 +667,19 @@ function compilePatternTest(levels: readonly TitleLevel[], test?: IndexedTest, f
     rawLiberal,
     rawJoined: joinLevels(rawLiberal),
     ...(floating ? { floating: true as const } : {}),
-    ...(levels.some((l) => l.each && l.title !== undefined && !hasText(l)) ? { literalFree: true as const } : {}),
-    ...(levels.some(hasText) ? {} : { noLiteral: true as const }),
+    ...(levels.some(isLiteralFree) ? { literalFree: true as const } : {}),
+    ...(levels.some((l) => hasLiteralText(l.template?.join("") ?? l.title ?? "", l.each === true)) ? {} : { noLiteral: true as const }),
   };
+}
+
+/** Whether a title has a letter or digit besides the placeholders `.each` / `.for` expand. */
+function hasLiteralText(title: string, each: boolean): boolean {
+  return /[\p{L}\p{N}]/u.test(each ? compileTemplate(title, true).join("") : title);
+}
+
+/** A template level whose literal text has no letter or digit (rule C). */
+function isLiteralFree(level: TitleLevel): boolean {
+  return level.each === true && level.title !== undefined && !hasLiteralText(level.title, true);
 }
 
 /**
@@ -1547,7 +1556,10 @@ export interface JsScan {
   blocked?: { line: number; reason: string };
   /** Phase 4: the first import of a module other than the runner and Node's built-ins (rule C). */
   external?: { line: number; module: string };
-  /** Issue #203: the first place where code of such a module may register tests while the file is collected (rule C). */
+  /**
+   * Issue #203: the first place where code of such a module may register tests while the file is collected (rule C).
+   * Looked for only in a file with a template level without literal text: no other template depends on it.
+   */
   registering?: { line: number; reason: string };
 }
 
@@ -1558,12 +1570,13 @@ type RunnerUse = Pick<JsScan, "blocked" | "external" | "registering">;
 export function scanTests(source: string, options: ScanOptions = {}): JsScan {
   const { tokens, fault } = tokenize(source, options.jsx === true, options.jsx === true && options.typescript === true);
   const typed = options.jsx !== true || options.typescript === true;
-  const { blocked, external, registering, names } = runnerUse(tokens, typed);
+  const { blocked, external, names, findRegistering } = runnerUse(tokens, typed);
   const callees: string[] = [];
   const tests = testsIn(tokens, typed, callees);
   if (names) tests.forEach((t, i) => {
     if (!names.has(callees[i]!)) t.outsideRunner = true;
   });
+  const registering = external && tests.some((t) => t.levels.some(isLiteralFree)) ? findRegistering() : undefined;
   return { tests, fault, ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(registering ? { registering } : {}) };
 }
 
@@ -1586,9 +1599,11 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  *   and `globalThis` / `global` / `window` access to a runner name (or the global object used as a value) block the file;
  *   the uses that cannot reach a test function are listed in `harmlessGlobalUse` (issue #201);
  * - C. `external` is the first import of a module other than the runner and Node's built-ins, even for side effects;
- *   `registering` (issue #203) is the first side-effect import of one, or the first place `registeringUse` finds.
+ *   `findRegistering` (issue #203) gives the first side-effect import of one, or the first place `registeringUse` finds.
  */
-function runnerUse(tokens: Token[], typed: boolean): RunnerUse & { names?: ReadonlySet<string> } {
+function runnerUse(tokens: Token[], typed: boolean): Pick<JsScan, "blocked" | "external"> & {
+  names?: ReadonlySet<string>; findRegistering: () => JsScan["registering"];
+} {
   let blocked: JsScan["blocked"];
   let external: JsScan["external"];
   let registering: JsScan["registering"];
@@ -1742,10 +1757,9 @@ function runnerUse(tokens: Token[], typed: boolean): RunnerUse & { names?: Reado
     if (reason) block(tok, reason);
     else if (!called) block(tok, `${tok.value} used as a value${next ? ` before "${next}"` : ""}`);
   }
-  if (external) registering ??= registeringUse(syntax, foreign, loads, skip);
   return {
-    ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(registering ? { registering } : {}),
-    ...(importsRunner ? { names: imported } : {}),
+    ...(blocked ? { blocked } : {}), ...(external ? { external } : {}), ...(importsRunner ? { names: imported } : {}),
+    findRegistering: () => registering ?? registeringUse(syntax, foreign, loads, skip),
   };
 }
 
