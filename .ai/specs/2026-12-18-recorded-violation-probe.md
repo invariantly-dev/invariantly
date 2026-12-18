@@ -6,7 +6,7 @@ Extends: .ai/specs/2026-12-17-report-directory-binding.md
 
 Steps of the definition of success (D42): **-4**, "for a rule there is a positive and a negative probe: the test passes on correct code and fails on the right assertion after a deliberate violation", and **-3**, "a changed or weakened test does not silently inherit an earlier confirmation".
 
-**Status: design only.** The owner answered Q1 to Q9 on 2026-12-18. This PR changes no code, no rule and no contract path. `stamp.ts`, `report.ts` and `check.ts` are contract paths, and the new `probe.ts` is proposed as one, so each implementation PR is a `contract-change` PR that the owner approves by hand. The new `probe` command is a CLI command (Ask First); the answers below approve its shape for implementation, not its final wording.
+**Status: phase 1 implemented and released in 0.0.21** (1a `stamp --probe` and the `planted` status: PR #214, with PR #215; 1b `probe record`: PR #216; 1c probe states in `check`: PR #217). Phase 2 (the Action's *Probes* line, the walkthrough and the manual run on the pilot) is not done, so phase 1 has not yet been used on a real repository. *Status at design time:* design only. The owner answered Q1 to Q9 on 2026-12-18. This PR changes no code, no rule and no contract path. `stamp.ts`, `report.ts` and `check.ts` are contract paths, and the new `probe.ts` is proposed as one, so each implementation PR is a `contract-change` PR that the owner approves by hand. The new `probe` command is a CLI command (Ask First); the answers below approve its shape for implementation, not its final wording.
 
 ## 📝 TLDR
 
@@ -421,7 +421,7 @@ Frozen by: `packages/cli/test/check-provenance.test.ts`
 - **Concurrent edit of the record** (two branches record probes): a normal merge conflict in a sorted JSON file. `probe record` refuses to write over a record that changed since it read it.
 - **Squash merge or rebase drops the probe commits:** the record keeps commit ids that may no longer exist. `check` never reads those commits; only `probe record` does, at recording time. The record stays meaningful as a statement about file hashes.
 - **An agent edits the record by hand to say `detected`:** nothing prevents it. The record is reviewable in the pull request diff, and `check --base` reports it only if the owner adds it to `contract_paths`, which the docs recommend.
-- **An older CLI reads a planted report:** a CLI from before the release that ships this ignores `probe` and counts the report, with *linked test failed* warnings. Both `stamp` and `check` must be at least the release that ships this; the implementation PRs fill in the number.
+- **An older CLI reads a planted report:** a CLI from before 0.0.21 ignores `probe` and counts the report, with *linked test failed* warnings. Both `stamp` and `check` must be 0.0.21 or later.
 
 ## 📝 Risks & Impact Review
 
@@ -486,5 +486,5 @@ Relies on D42 (steps -4 and -3; planted never counts as the summit; "proof of pr
 - **One violation is one violation.** *confirmed* says nothing about other ways to break the rule.
 - **The record is a claim.** It is not signed; a hand edit or a fabricated report with a matching sidecar passes, like provenance today.
 - **No gate yet.** Until the follow-up spec ships, a *needs re-confirmation* warning can be ignored in CI.
-- **Older CLIs** count planted reports as evidence: both `stamp` and `check` must be at least the release that ships this (the implementation PRs fill in the number).
+- **Older CLIs** count planted reports as evidence: both `stamp` and `check` must be 0.0.21 or later.
 - **Measured only on Vitest JSON** here; JUnit failure messages (pytest) are designed but not measured in this spec, because pytest was not available in the session that wrote it. Phase 1b's fixtures must include a pytest JUnit case.

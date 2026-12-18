@@ -9,7 +9,7 @@ New to invariantly? [getting-started.md](getting-started.md) shows how a rule an
 - [`check --report`](#check-execution-from-runner-reports-check---report)
 - [`check --base`](#report-a-contract-change-check---base)
 - [`stamp`](#stamp-a-runner-report-stamp)
-- [`probe record`](#record-a-probe-probe-record): record whether each linked test detected a planted violation of its rule (since the release that ships it)
+- [`probe record`](#record-a-probe-probe-record): record whether each linked test detected a planted violation of its rule (since 0.0.21)
 - [`doctor`](#check-that-the-claude-cli-starts-doctor)
 - [`analyze`](#preview-the-candidate-rules-an-agent-finds-analyze)
 - [`init`](#start-with-no-registry-init)
@@ -102,7 +102,7 @@ Each report gets one status:
 | `match` | the sidecar's `report.sha256` and `report.bytes` equal the report as read, its `commit` is HEAD, and, when a run is expected, its `run.id` is that run's and its `run.attempt` is not higher than this run's attempt (a re-run of failed jobs still matches), and, for a registry below the root, its `directory` is the registry's or below it | nothing |
 | `mismatch` | any of these differ (`reasons`: `hash`, `commit`, `run`, `attempt`, `directory`), or the sidecar cannot be used (`malformed manifest`: a symbolic link, not a regular file, over 64 KiB, not UTF-8 JSON, a required key missing or of the wrong type, or, for a registry below the root, a `directory` that is not a clean relative path; `unsupported manifest version`) | warning `report-provenance-mismatch`, for example `⚠ reports/A.json: provenance mismatch: commit c175348 ≠ HEAD 9dbfde5; run 101 ≠ 102; its evidence still counts (use --require-provenance to refuse it)` |
 | `missing` | no sidecar | nothing per report; the summary line counts it |
-| `planted` | since the release that ships it: a usable sidecar with a `probe` key, written by [`stamp --probe`](#stamp-a-runner-report-stamp). Decided first: nothing is compared | the report is not counted as evidence; warning `report-planted` (see [A report of a planted violation](#a-report-of-a-planted-violation)) |
+| `planted` | since 0.0.21: a usable sidecar with a `probe` key, written by [`stamp --probe`](#stamp-a-runner-report-stamp). Decided first: nothing is compared | the report is not counted as evidence; warning `report-planted` (see [A report of a planted violation](#a-report-of-a-planted-violation)) |
 | `unchecked` | a usable sidecar, nothing differs, and either there is no expected commit, or, for a registry below the root, the sidecar records no directory (0.0.13 to 0.0.19; reason `directory-not-recorded`) or the registry's real directory lies outside the work tree | warning `report-provenance-unchecked`, ending, like the mismatch warning, with `(use --require-provenance to refuse it)` |
 
 Without an expected run (a local run), only the hash and the commit are compared. A sidecar that is a symbolic link, a directory or over 64 KiB is not opened at all. Keys a reader does not know are ignored.
@@ -123,14 +123,14 @@ Without an expected run, when the manifests of two or more reports name differen
 With `--json`, only when `--report` is given:
 
 - top-level `provenance`: `{ "required": boolean, "commit": string | null, "run": { "provider", "id", "attempt" } | null }`, the expected identity;
-- `reports[].provenance`: `{ "status", "commit", "run", "reasons": [], "startTime", "olderThanCommit" }`, and, for `status` `planted` only (since the release that ships it), `probe`, the probe id the manifest names. `commit` and `run` are copied from a usable sidecar, otherwise `null`. `startTime` is the report's own start time or `null`. `olderThanCommit` is `true` or `false` in a CI run, and `null` when not evaluated (no start time, no expected commit, or no expected run). `status` and `reasons` are open sets: ignore values you do not know;
+- `reports[].provenance`: `{ "status", "commit", "run", "reasons": [], "startTime", "olderThanCommit" }`, and, for `status` `planted` only (since 0.0.21), `probe`, the probe id the manifest names. `commit` and `run` are copied from a usable sidecar, otherwise `null`. `startTime` is the report's own start time or `null`. `olderThanCommit` is `true` or `false` in a CI run, and `null` when not evaluated (no start time, no expected commit, or no expected run). `status` and `reasons` are open sets: ignore values you do not know;
 - since 0.0.20, only for a registry below the root of its work tree: `provenance.directory`, the registry's directory from the work-tree root (`null` when it lies outside the work tree), and `reports[].provenance.directory`, the one the sidecar records (`null` when it records none or an unusable one). For a registry at the root neither key is present.
 
 This is a consistency check against mistakes (a wrong path, a cache, an old artifact, a crashed test step), not a proof of origin: anyone who can write a report can write a matching sidecar. Uncommitted local changes are not seen.
 
 ### A report of a planted violation
 
-> **Since the release that ships it** ([.ai/specs/2026-12-18-recorded-violation-probe.md](../.ai/specs/2026-12-18-recorded-violation-probe.md), phase 1a). An older `check` ignores the `probe` key and counts such a report as evidence, with `linked test failed in a report` warnings: both `stamp` and `check` must be at least the release that ships this.
+> **Since 0.0.21** ([.ai/specs/2026-12-18-recorded-violation-probe.md](../.ai/specs/2026-12-18-recorded-violation-probe.md), phase 1a). An older `check` ignores the `probe` key and counts such a report as evidence, with `linked test failed in a report` warnings: both `stamp` and `check` must be 0.0.21 or later.
 
 A *probe* is a deliberate violation of one rule that you apply by hand, run your tests on, and revert. The report of that run is expected to fail, and must never count as evidence that the rule's tests ran on the code you ship. Mark it when you stamp it:
 
@@ -146,7 +146,7 @@ When such a report is passed to `check --report`, its status is `planted`, decid
 - **A report stamped without `--probe`** behaves exactly as before: a report of a real run whose linked tests fail still gives `linked test failed in a report`.
 - **A sidecar that is missing or not a usable manifest** keeps its usual status: nothing marks the report as planted. A `probe` key whose value is not a probe id makes the manifest `malformed manifest` (a `mismatch`).
 
-Recording what a planted violation showed for each linked test (`invariantly probe record`) is planned, not part of this release.
+To record what a planted violation showed for each linked test, use [`probe record`](#record-a-probe-probe-record) (since 0.0.21).
 
 ### Require provenance: `--require-provenance`
 
@@ -269,7 +269,7 @@ npx @invariantly/cli stamp vitest.json
 - **Commit.** HEAD of the git repository that contains the current directory. Outside a repository, with an unborn HEAD, or in a repository the reader cannot handle (reftable, SHA-256), `stamp` exits `2` (`cannot read HEAD: …`).
 - **Run.** `--run-id <id>` (1 to 128 printable ASCII characters, no spaces) and `--run-attempt <n>` (a positive whole number, default `1`; only with `--run-id`) give the run, with `provider` `cli`. Without them, when `GITHUB_ACTIONS` is `true`, `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` (default `1`) give it, with `provider` `github`; `GITHUB_ACTIONS=true` without `GITHUB_RUN_ID` exits `2`. Otherwise `run` is `null`. On another CI system pass its pipeline id, for example `--run-id "$CI_PIPELINE_ID"`. These three are the only environment variables `stamp` reads.
 - **Directory** (since 0.0.20). The directory the tests belong to, which `check` compares for a registry below the repository's root: the current directory, or the one `--scope <dir>` names, relative to the current directory or absolute. From the root, `stamp "$RUNNER_TEMP/b.xml" --scope packages/b` records what `cd packages/b` and `stamp "$RUNNER_TEMP/b.xml"` record. The path rules are those of [`--scope`](#work-on-one-directory---scope): it must exist inside the same work tree, and git metadata, a nested repository or a symbolic link on the way exit `2`, as does a current directory that cannot be recorded. Unlike the other commands, `stamp` without `--scope` means the current directory, not the root. `--scope` may be given once and applies to every report named, so several packages need several calls. It is never taken from where the report lies or from what it contains, and it is not [`--report-root`](#check-execution-from-runner-reports-check---report), which says how the runner spelled its paths.
-- **Probe** (since the release that ships it). `--probe <id>` marks the reports of a run with a planted violation: the manifest records `"probe": "<id>"`, and `check --report` never counts such a report as evidence (see [A report of a planted violation](#a-report-of-a-planted-violation)). The id is 1 to 64 characters, letters, digits, `.`, `_` and `-`, starting with a letter or a digit; only this syntax is checked, no probe file is opened. `--probe` may be given once and applies to every report named. Without it the manifest is exactly as before.
+- **Probe** (since 0.0.21). `--probe <id>` marks the reports of a run with a planted violation: the manifest records `"probe": "<id>"`, and `check --report` never counts such a report as evidence (see [A report of a planted violation](#a-report-of-a-planted-violation)). The id is 1 to 64 characters, letters, digits, `.`, `_` and `-`, starting with a letter or a digit; only this syntax is checked, no probe file is opened. `--probe` may be given once and applies to every report named. Without it the manifest is exactly as before.
 - **Stale-file guard.** When a report's own start time is earlier than the HEAD commit's committer time, the report cannot have been produced from that commit (in CI the checkout comes first), so `stamp` refuses it: `vitest.json: report started 2026-12-14T09:59:59.999Z before HEAD was committed 2026-12-14T10:00:00.000Z; run the tests again, then stamp`. This catches a report left in place when the test step crashed before writing a new one. Locally it means the order is: commit, run the tests, stamp. A report without a start time is stamped with `startTime: null`.
 - **All or nothing.** Every report is read and checked first, and every problem is reported in one run. If any report fails, no sidecar is written for any of them and `stamp` exits `2` (`nothing written: 1 of 2 report(s) could not be stamped`).
 - **No re-labelling.** When the sidecar already is a usable version-1 manifest for the same report bytes (its `report.sha256` equals the report's), `stamp` writes it again only if its `commit`, run id, run attempt, directory and probe (none, or the same id) equal what it would write now (stamping twice in one job is harmless; the run's `provider` is not compared). Otherwise it refuses the report: `r.xml: already stamped for commit 9dbfde5, run 101 attempt 1; refusing to re-label it as run 102 attempt 1 (stamp a report once, in the job that produced it; delete r.xml.provenance.json to stamp it again)` (the new commit is named too when it differs, and both directories when they do, and both probes, `planted violation <id>` or `no probe`, when they do; a missing run reads `no CI run`). So the same report bytes cannot be stamped once with and once without a probe, or for two probes. A manifest without a directory (0.0.13 to 0.0.19) may be stamped again at the repository's root only: below it, the report's origin is unknown. Like every other refusal this exits `2` and writes no sidecar for any report. A sidecar for other bytes (the report was regenerated), or one that is not a usable manifest (malformed, another version, over 64 KiB), is replaced. This keeps an artifact downloaded into another job or run from being stamped as that job's own.
@@ -299,7 +299,7 @@ It is a CLI file, not part of the registry format. Any CI can write it without N
 | `commit` | the full 40-character hex id of HEAD. |
 | `run` | `null` outside CI, or `{ "provider", "id", "attempt" }`: `provider` is `github` (from `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT`) or `cli` (from `--run-id` / `--run-attempt`); `id` and `attempt` are strings. |
 | `directory` | since 0.0.20: the directory the tests belong to, from the work-tree root, with `/` separators and the names as stored on disk; `.` is the root. Never absolute. Readers up to 0.0.19 ignore it. |
-| `probe` | since the release that ships it, only with `stamp --probe`: the id of the probe whose planted violation the report ran with (1 to 64 characters, letters, digits, `.`, `_`, `-`, starting with a letter or a digit). Absent for every other report. A reader that knows it treats the report as `planted` and never counts it as evidence; a value that is not such an id makes the manifest malformed. Older readers ignore it. |
+| `probe` | since 0.0.21, only with `stamp --probe`: the id of the probe whose planted violation the report ran with (1 to 64 characters, letters, digits, `.`, `_`, `-`, starting with a letter or a digit). Absent for every other report. A reader that knows it treats the report as `planted` and never counts it as evidence; a value that is not such an id makes the manifest malformed. Older readers ignore it. |
 | `report.sha256` | the SHA-256 of the report's bytes as read, lower-case hex. |
 | `report.bytes` | the report's size in bytes. |
 | `report.startTime` | the report's own start time, ISO 8601 in UTC, or `null`: the top-level `startTime` (epoch milliseconds) of a Vitest/Jest JSON report; for JUnit XML the earliest `timestamp` of a `testsuite`, offsets applied. When any suite's `timestamp` has no time zone or cannot be read, `null`; suites without `timestamp` are ignored. |
@@ -312,7 +312,7 @@ Nothing else is recorded: no host name (JUnit writes one; the manifest does not 
 
 ## Record a probe: `probe record`
 
-> **Since the release that ships it.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes, and `check` shows advisory states from them ([below](#what-check-shows-probe-states)); the GitHub Action does not show them yet.
+> **Since 0.0.21.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes, and `check` shows advisory states from them ([below](#what-check-shows-probe-states)); the GitHub Action does not show them yet.
 
 ```bash
 invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
@@ -472,7 +472,7 @@ No `--json` in this release.
 
 ### What `check` shows: probe states
 
-> **Since the release that ships it.** Advisory only: the states never change the exit code of `check`, in any mode, also with `--require-execution` and `--require-provenance`. Without `invariants.probes.yaml` beside the registry, every output of `check` is byte for byte as before.
+> **Since 0.0.21.** Advisory only: the states never change the exit code of `check`, in any mode, also with `--require-execution` and `--require-provenance`. Without `invariants.probes.yaml` beside the registry, every output of `check` is byte for byte as before.
 
 Only when `invariants.probes.yaml` exists beside a valid registry, `check` gives, for each probe and each active linked test of its rule, one **state**, from the record file and the files in the work tree:
 
