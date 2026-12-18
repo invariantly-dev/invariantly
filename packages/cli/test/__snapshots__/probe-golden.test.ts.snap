@@ -1,0 +1,1304 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization before probe record (phase 1b) > [INV-04] --help without the probe record entry, and the help that usage errors print > --help 1`] = `
+"invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+    --report <path>                      Read a Vitest/Jest JSON or JUnit XML runner report.
+                                         Repeat up to 32 times. A linked rule that did not run
+                                         exits 1. A bad or unmapped report exits 2.
+    --report-root <dir>                  Declare a runner path prefix or relative project root.
+                                         Repeat as needed. Requires --report.
+    --require-provenance                 Refuse every report whose provenance manifest (written
+                                         by invariantly stamp) is missing, does not match HEAD, the
+                                         CI run and, for a registry below the repository's root,
+                                         its directory, or cannot be checked: exit 2, naming each
+                                         refused report, no --json document. Requires --report.
+    --require-execution                  Exit 1 for every linked rule none of whose tests ran
+                                         in the supplied reports (no report of its test family,
+                                         or no report entry matches its tests). For the CI job
+                                         that collects every report of the run. Requires --report.
+    --run-id <id>, --run-attempt <n>     The CI run to compare manifests with; overrides
+                                         GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT (read when
+                                         GITHUB_ACTIONS=true). Requires --report.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+    --runner local --endpoint <url> --model <name> [--timeout <min>] [--context <tokens>]
+                   [--final-answer <schema|plain>] [--passes <n> [--plan-only]]
+                                         Experimental: instead of \`claude\`, run invariantly's own
+                                         loop with its own read-only tools against an
+                                         OpenAI-compatible model server you name. Loopback
+                                         endpoints only (127.0.0.1, [::1], localhost); sends
+                                         INVARIANTLY_LOCAL_API_KEY as a bearer key when set;
+                                         --timeout 1-480 (default 60), --context 16384-1048576
+                                         (default 32768); --final-answer plain asks for the
+                                         final answer without a server-enforced schema
+                                         (default schema; invariantly validates it either way).
+                                         --passes 2-12 splits the work tree into at most n
+                                         scoped passes, run one after another, each a new
+                                         conversation; --plan-only prints that plan and
+                                         connects to nothing (no --endpoint or --model needed).
+                                         No model has passed invariantly's measurement yet
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly init [dir]                 Create invariants.yaml at the root of the git repository
+                                         that contains [dir] (default: .) when none exists: one
+                                         read-only \`claude\` run finds promises, a second finds the
+                                         tests that check them. Writes no rule as approved, keeps
+                                         only links to an existing, active test, and changes no
+                                         other file; does not run in CI
+  invariantly apply [draft]              Merge a draft you reviewed (from propose or link) into
+                                         invariants.yaml at the root of the git work tree that
+                                         contains the current directory. Without [draft]: the
+                                         drafts at that root, rules first. Takes everything still
+                                         in the draft, checks every item first and writes nothing
+                                         if any fails; then deletes the draft. No agent, no
+                                         network; does not run in CI
+    --scope <dir>                        For analyze, propose, link, init and apply: use this one
+                                         directory of the repository, relative to the current
+                                         directory, in place of the repository's root. Its
+                                         registry, drafts, tests and paths are then its own. The
+                                         installed agent CLI is only asked to stay inside it;
+                                         --runner local is held to it. A draft written with
+                                         --scope is merged only with apply --scope <dir>
+  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>] [--scope <dir>] [--probe <id>]
+                                         Write <report>.provenance.json next to each runner report:
+                                         its SHA-256 and size, its start time, the HEAD commit (read
+                                         from .git, no git process), the CI run (GITHUB_RUN_ID and
+                                         GITHUB_RUN_ATTEMPT when GITHUB_ACTIONS=true, or --run-id)
+                                         and the directory the tests belong to: the current one, or
+                                         --scope <dir> (check --report compares it when the registry
+                                         is below the repository's root). Refuses a report that
+                                         started before HEAD was committed, and one already stamped
+                                         for another commit, run, directory or probe. --probe <id>
+                                         marks a report of a run with a planted violation (the id's
+                                         syntax only is checked); check --report never counts such a
+                                         report as evidence. Writes nothing else; no agent, no
+                                         network; may run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle; with --require-provenance also
+            a report whose provenance is missing, does not match or cannot be checked).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows; with --runner local
+            1 also after 10 refused tool calls, and 2 also an invalid option, a server that
+            cannot be reached, redirects, refuses the key or answers an error, or a context
+            window too small. Failures print nothing to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+  init      0 invariants.yaml written (also with rules without a test, or rules only after a
+            failed link step, with a warning), 1 the first agent ran but its output is empty,
+            invalid or used a refused tool, or no rule was left, 2 usage error, invariants.yaml
+            or a leftover temporary file already there, [dir] missing or not in a readable git
+            work tree, the root not writable, test files unreadable, writing failed, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout and write nothing.
+  apply     0 invariants.yaml written, 1 not a draft or an item failed a check (nothing
+            written), 2 usage error, CI set, not in a git work tree, no draft found, a draft
+            unreadable or over 4 MiB, invariants.yaml missing for a links draft, unreadable,
+            invalid or changed while apply ran, test files unreadable, a leftover temporary
+            file, or writing failed. Failures print nothing to stdout and write nothing.
+  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a directory that cannot
+            be recorded, a report unreadable, malformed, over 64 MiB, started before HEAD was
+            committed or already stamped for another commit, run, directory or probe, an
+            invalid --probe id, or writing
+            failed (nothing written when any report fails before writing).
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+"
+`;
+
+exports[`characterization before probe record (phase 1b) > [INV-04] --help without the probe record entry, and the help that usage errors print > no arguments 1`] = `
+{
+  "status": 2,
+  "stderr": "",
+  "stdout": "invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+}
+`;
+
+exports[`characterization before probe record (phase 1b) > [INV-04] usage errors of the existing commands 1`] = `
+{
+  "apply a b": {
+    "status": 2,
+    "stderr": "apply takes at most one draft and no flags
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  "check --frobnicate": {
+    "status": 2,
+    "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  "check --report-root /w": {
+    "status": 2,
+    "stderr": "--report-root requires --report
+",
+    "stdout": "",
+  },
+  "check --require-execution": {
+    "status": 2,
+    "stderr": "--require-execution works only with --report
+",
+    "stdout": "",
+  },
+  "doctor x": {
+    "status": 2,
+    "stderr": "doctor takes no file, --json or --base
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  "frobnicate": {
+    "status": 2,
+    "stderr": "Unknown command or extra arguments: frobnicate
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  "record": {
+    "status": 2,
+    "stderr": "Unknown command or extra arguments: record
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  "stamp": {
+    "status": 2,
+    "stderr": "stamp needs at least one report path
+",
+    "stdout": "",
+  },
+  "stamp --frobnicate": {
+    "status": 2,
+    "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+  "stamp --help": {
+    "status": 2,
+    "stderr": "stamp takes report paths, --run-id, --run-attempt, --scope and --probe only
+",
+    "stdout": "",
+  },
+  "stamp r.json --probe a --probe b": {
+    "status": 2,
+    "stderr": "--probe may be given only once
+",
+    "stdout": "",
+  },
+  "stamp r.json --probe no spaces": {
+    "status": 2,
+    "stderr": "--probe: a probe id is 1 to 64 characters, letters, digits, '.', '_' and '-', starting with a letter or a digit
+",
+    "stdout": "",
+  },
+  "validate --report r.json": {
+    "status": 2,
+    "stderr": "--report and --report-root work only with check
+",
+    "stdout": "",
+  },
+  "validate a.yaml b.yaml": {
+    "status": 2,
+    "stderr": "Unknown command or extra arguments: validate a.yaml b.yaml
+
+invariantly 0.0.20
+
+Usage:
+  invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
+  invariantly check [file] [--json] [--base <ref>]
+                                         Validate the registry, then check that every rule has an
+                                         active test, linked by an [INV-NN] marker or by the rule's
+                                         tests list, every marker names a rule and every listed
+                                         test exists
+                                         (scans *.test.* / *.spec.* files and pytest's test_*.py /
+                                         *_test.py files under the registry's directory)
+    --base <ref>                         Also report whether the commits since the merge base of
+                                         <ref> and HEAD change a contract path, a rule, or remove
+                                         or skip a guarding test. Advisory: never changes the exit
+                                         code. Compares commits only; reads .git, runs no git.
+  invariantly doctor                     Report whether the Claude CLI on PATH starts (runs only
+                                         \`claude --version\`; reads no agent credentials, checks no
+                                         sign-in, installs nothing, does not run in CI)
+  invariantly analyze [dir] [--json]     Preview the candidate rules an agent finds in the git
+                                         repository that contains [dir] (default: .). Runs the
+                                         \`claude\` CLI you installed and signed in to, read-only,
+                                         once; repository content goes to the model provider
+                                         through that CLI. Writes nothing; does not run in CI
+  invariantly propose [dir] [--json]     Write a draft registry for you to complete and approve to
+                                         invariants.proposed.yaml at the root of the git repository
+                                         that contains [dir] (default: .), from the same read-only
+                                         \`claude\` run as analyze. Creates only that file, only when
+                                         nothing exists at that path, and never changes
+                                         invariants.yaml; does not run in CI
+  invariantly link [dir] [--json]        Write proposed test links for the rules that have no active
+                                         test to invariants.links.proposed.yaml at the root of the
+                                         git repository that contains [dir] (default: .), from one
+                                         read-only \`claude\` run. invariantly keeps only links to a
+                                         test its own scan finds, unique and active. Creates only
+                                         that file, only when nothing exists at that path, and never
+                                         changes invariants.yaml or a test; does not run in CI
+  invariantly --version
+  invariantly --help
+
+Exit codes:
+  validate  0 valid, 1 invalid registry, 2 usage or file error.
+  check     0 valid and every rule linked, 1 invalid registry, a rule without an active test,
+            a marker naming an unknown rule, or a tests entry naming no test or several tests,
+            2 usage or file error (with --base also an unknown ref, a missing merge base or
+            a repository the reader cannot handle).
+  doctor    0 the Claude CLI starts, 2 usage error, CLI missing or not usable, CI set, or Windows.
+  analyze   0 at least one candidate rule kept, 1 the agent ran but its output is empty,
+            invalid, used a refused tool or named only sources outside the repository, 2 usage
+            error, [dir] missing or not in a readable git work tree, nothing to analyse, CI set,
+            CLI missing, failing or not signed in, timeout, or Windows. Failures print nothing
+            to stdout.
+  propose   0 a draft with at least one rule written, 1 the agent ran but its output is empty,
+            invalid or used a refused tool, no candidate was left after filtering, or the draft
+            failed validation, 2 usage error, [dir] missing or not in a readable git work tree,
+            nothing to analyse, a draft already exists, the root is not writable, invariants.yaml
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed in,
+            timeout, or Windows. Failures print nothing to stdout and create no file.
+  link      0 a draft with at least one verified link written, a valid agent output left no
+            verified link (no file), or no rule needed a link (no agent started), 1 the agent
+            ran but its output is invalid or used a refused tool, or the draft failed its check,
+            2 usage error, [dir] missing or not in a readable git work tree, nothing to analyse,
+            a draft already exists, the root is not writable, invariants.yaml missing,
+            unreadable or invalid, writing failed, CI set, CLI missing, failing or not signed
+            in, timeout, or Windows. Failures print nothing to stdout and create no file.
+--json documents carry "schemaVersion": 1; unknown reason kinds and warning codes must be ignored.
+Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants.v0.schema.json
+",
+    "stdout": "",
+  },
+}
+`;
+
+exports[`characterization before probe record (phase 1b) > [INV-08] check on the minimal example with a probe file and a record file beside the registry: unchanged 1`] = `
+[
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (59f3ad2); run not compared
+",
+  },
+  {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "59f3ad2dc865f1259a29b9654ad6c86177574fa3",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "59f3ad2dc865f1259a29b9654ad6c86177574fa3",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+]
+`;
+
+exports[`characterization before probe record (phase 1b) > [INV-28] [INV-29] [INV-36] stamp and check --report on the minimal example: correct run, planted run 1`] = `
+{
+  "both": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    },
+    {
+      "path": "<tmp>/reports/planted.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 4,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<planted>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-planted",
+      "path": "<tmp>/reports/planted.json",
+      "message": "<tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    }
+  ]
+}
+",
+  },
+  "check": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+",
+  },
+  "checkJson": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+  },
+  "ok": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (<correct7>); run not compared
+",
+  },
+  "okJson": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+  },
+  "okRequired": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<correct7>); run not compared
+",
+  },
+  "okStrict": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (<correct7>); run not compared
+",
+  },
+  "planted": {
+    "status": 1,
+    "stderr": "⚠ <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+✖ invariants.yaml: 1 problem(s) (2 test file(s))
+✖ INV-01: linked but not covered by a report: no supplied report has javascript tests: test/cart.test.ts::[INV-01] cart total stays non-negative, test/price.test.ts::[INV-01] discount never goes below zero
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report (1 reports, 4 entries, 0 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: 0 of 1 reports match this commit (<correct7>); 1 report of a planted violation, not counted
+",
+    "stdout": "",
+  },
+  "plantedJson": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/planted.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 4,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<planted>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-planted",
+      "path": "<tmp>/reports/planted.json",
+      "message": "<tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    }
+  ]
+}
+",
+  },
+  "plantedStrict": {
+    "status": 2,
+    "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+    "stdout": "",
+  },
+  "stamp": [
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ <tmp>/reports/ok.json.provenance.json: commit <correct7>, no CI run
+",
+    },
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ <tmp>/reports/planted.json.provenance.json: commit <planted7>, no CI run, planted violation INV-01-no-clamp
+",
+    },
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ <tmp>/reports/unmarked.json.provenance.json: commit <planted7>, no CI run
+",
+    },
+  ],
+  "unmarked": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: test/cart.test.ts::[INV-01] cart total stays non-negative
+⚠ INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero
+⚠ <tmp>/reports/unmarked.json: provenance mismatch: commit <planted7> ≠ HEAD <correct7>; its evidence still counts (use --require-provenance to refuse it)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 0 of 1 reports match this commit (<correct7>); 1 mismatch; run not compared
+",
+  },
+}
+`;

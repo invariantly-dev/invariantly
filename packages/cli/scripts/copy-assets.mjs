@@ -5,7 +5,9 @@ const root = new URL("../../../", import.meta.url);
 const pkg = new URL("../", import.meta.url);
 
 mkdirSync(new URL("schema/", pkg), { recursive: true });
-copyFileSync(new URL("schema/invariants.v0.schema.json", root), new URL("schema/invariants.v0.schema.json", pkg));
+for (const file of ["invariants.v0.schema.json", "invariants-probes.v0.schema.json"]) {
+  copyFileSync(new URL(`schema/${file}`, root), new URL(`schema/${file}`, pkg));
+}
 for (const file of ["README.md", "LICENSE", "NOTICE"]) {
   copyFileSync(new URL(file, root), new URL(file, pkg));
 }

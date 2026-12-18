@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/invariantly-dev/invariantly/blob/main/schema/invariants-probes.v0.schema.json",
+  "title": "invariantly probe file (invariants.probes.yaml), version 0",
+  "description": "Hand-written planted violations of the rules of the registry beside it, one per probe. A CLI file read by `invariantly probe record`; not part of the registry format. invariantly never applies a probe, never opens its patch and never runs a test.",
+  "type": "object",
+  "required": ["version", "probes"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Probe file version.",
+      "const": 0
+    },
+    "probes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/probe" }
+    }
+  },
+  "$defs": {
+    "path": {
+      "description": "A path relative to the probe file's directory, with / separators: no leading /, no drive letter, no backslash, no empty or . segment. A .. segment is allowed while the path stays inside the work tree.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?![A-Za-z]:)(?:(?!\\.(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f]+)(?:/(?!\\.(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f]+)*$"
+    },
+    "probe": {
+      "type": "object",
+      "required": ["id", "rule", "violation", "revert"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Unique in the file. Never reuse an id for a different violation; retire it instead (the record keeps its entries).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "rule": {
+          "description": "The id of a rule of the registry beside this file.",
+          "type": "string",
+          "pattern": "^INV-[0-9]{2,}$"
+        },
+        "violation": {
+          "description": "How to plant the violation, for a person or an agent. Never interpreted.",
+          "type": "string",
+          "minLength": 1
+        },
+        "revert": {
+          "description": "How to take it back. Never interpreted.",
+          "type": "string",
+          "minLength": 1
+        },
+        "patch": {
+          "description": "Optional patch for `git apply` / `git apply -R`, for the person. invariantly never opens it.",
+          "$ref": "#/$defs/path"
+        },
+        "touches": {
+          "description": "Optional product files; at least one must differ between the correct and the planted commit, else the probe run is inconclusive (violation not applied).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "depends": {
+          "description": "Optional files fingerprinted together with every linked test of the rule: helpers, fixtures, conftest.py, runner configuration, snapshot files.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "expect": {
+          "description": "Optional, per linked test (its <file>::<name> identifier), a text that must occur in that test's failure message with the planted violation.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "minLength": 1, "maxLength": 2048 },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    }
+  }
+}

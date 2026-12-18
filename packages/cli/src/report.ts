@@ -13,11 +13,15 @@ export type ReportEntry =
     titles?: string[];
     /** The file record the entry came from: the index of its `testResults` item. */
     record?: number;
+    /** Only when asked for (`probe record`): `failureMessages` joined by newlines, at most 64 KiB. */
+    message?: string;
   }
   | {
     kind: "junit"; file?: string; classname: string; title: string; status: ReportStatus;
     /** The file record the entry came from: a number per `<testsuite>`, the nearest one enclosing the testcase. */
     record?: number;
+    /** Only when asked for (`probe record`): each `<failure>` / `<error>` `message` and text, by newlines, at most 64 KiB. */
+    message?: string;
   };
 
 export interface RunnerReport {
@@ -51,12 +55,25 @@ export async function readReport(path: string): Promise<RunnerReport> {
   return (await load(path)).report;
 }
 
-/** `readReport` with the same limits and format detection, plus the facts `stamp` records and `check --report` compares. */
-export async function readReportFacts(path: string): Promise<ReportFacts> {
-  return load(path);
+/** A failure message kept for `probe record` is cut to this many UTF-16 code units. Never printed in full. */
+export const MESSAGE_LIMIT = 64 * 1024;
+
+export interface ReadOptions {
+  /**
+   * Also keep each entry's failure message (`message`): Vitest/Jest `failureMessages`, JUnit `<failure>` / `<error>`
+   * `message` attribute and text. Only `probe record` asks for it; without it the entries are as they always were.
+   */
+  messages?: boolean;
 }
 
-async function load(path: string): Promise<ReportFacts> {
+/** `readReport` with the same limits and format detection, plus the facts `stamp` records and `check --report` compares. */
+export async function readReportFacts(path: string, options: ReadOptions = {}): Promise<ReportFacts> {
+  return load(path, options.messages === true);
+}
+
+const cut = (text: string): string => (text.length > MESSAGE_LIMIT ? text.slice(0, MESSAGE_LIMIT) : text);
+
+async function load(path: string, messages = false): Promise<ReportFacts> {
   const fail = (message: string): never => { throw new ReportError(path, message); };
   const checkFile = (info: Awaited<ReturnType<typeof stat>>): void => {
     if (!info.isFile()) fail("report is not a regular file");
@@ -90,8 +107,8 @@ async function load(path: string): Promise<ReportFacts> {
       return fail("report is not valid UTF-8");
     }
     const first = source.trimStart()[0];
-    const parsed = first === "{" ? { format: "vitest-json" as const, ...parseJson(source, fail) }
-      : first === "<" ? { format: "junit" as const, ...parseJunit(source, fail) }
+    const parsed = first === "{" ? { format: "vitest-json" as const, ...parseJson(source, fail, messages) }
+      : first === "<" ? { format: "junit" as const, ...parseJunit(source, fail, messages) }
       : fail("unrecognised report format");
     return {
       report: { path, format: parsed.format, entries: parsed.entries },
@@ -387,7 +404,7 @@ export function zonedTime(text: string): number | undefined {
   return Number.isFinite(ms) ? ms : undefined;
 }
 
-function parseJson(source: string, fail: Fail): Parsed {
+function parseJson(source: string, fail: Fail, messages = false): Parsed {
   let parsed: unknown;
   try {
     parsed = JSON.parse(source);
@@ -405,7 +422,7 @@ function parseJson(source: string, fail: Fail): Parsed {
     }
     entries.push({ kind: "json", file: name, record: fileIndex });
     for (const [assertionIndex, assertion] of assertionResults.entries()) {
-      const { ancestorTitles, title, status } = object(assertion);
+      const { ancestorTitles, title, status, failureMessages } = object(assertion);
       if (!Array.isArray(ancestorTitles) || !ancestorTitles.every((part) => typeof part === "string")
           || typeof title !== "string" || typeof status !== "string") {
         return fail(`${location}.assertionResults[${assertionIndex}]: expected ancestorTitles strings, title and status`);
@@ -413,6 +430,8 @@ function parseJson(source: string, fail: Fail): Parsed {
       entries.push({
         kind: "json", file: name, title: [...ancestorTitles, title].join(" > "), titles: [...ancestorTitles, title],
         status: status === "passed" || status === "failed" ? status : "skipped", record: fileIndex,
+        ...(messages && Array.isArray(failureMessages) && failureMessages.length
+          ? { message: cut(failureMessages.map((part) => (typeof part === "string" ? part : "")).join("\n")) } : {}),
       });
     }
   }
@@ -440,9 +459,15 @@ function decodeXml(text: string, fail: Fail): string {
   });
 }
 
-function parseJunit(source: string, fail: Fail): Parsed {
+function parseJunit(source: string, fail: Fail, messages = false): Parsed {
   if (XML_INVALID_CHAR.test(source)) return fail("invalid XML character");
-  type Frame = { name: string; suite: boolean; record?: number; testcase?: Extract<ReportEntry, { kind: "junit" }> };
+  type Junit = Extract<ReportEntry, { kind: "junit" }>;
+  /** `failure`: with `messages`, the `<failure>` / `<error>` element whose text is collected, for its testcase. */
+  type Frame = { name: string; suite: boolean; record?: number; testcase?: Junit; failure?: { of: Junit; parts: string[] } };
+  const addMessage = (to: Junit, text: string): void => {
+    if (!text) return;
+    to.message = cut(to.message === undefined ? text : `${to.message}\n${text}`);
+  };
   const stack: Frame[] = [];
   const entries: ReportEntry[] = [];
   let root = false;
@@ -471,7 +496,8 @@ function parseJunit(source: string, fail: Fail): Parsed {
       const end = source.indexOf("<", index);
       const text = source.slice(index, end < 0 ? undefined : end);
       if ((!stack.length && /[^\t\n\r ]/.test(text)) || text.includes("]]>")) malformed();
-      decodeXml(text, fail);
+      const decoded = decodeXml(text, fail);
+      stack.at(-1)?.failure?.parts.push(decoded);
       index += text.length;
       continue;
     }
@@ -486,7 +512,8 @@ function parseJunit(source: string, fail: Fail): Parsed {
     if (source.startsWith("![CDATA[", index)) {
       if (!stack.length) malformed();
       index += 8;
-      until("]]>");
+      const data = until("]]>");
+      stack.at(-1)?.failure?.parts.push(data);
       continue;
     }
     if (source[index] === "?") {
@@ -505,7 +532,9 @@ function parseJunit(source: string, fail: Fail): Parsed {
       index++;
       const name = take(XML_NAME);
       take(XML_WHITESPACE);
-      if (!name || source[index] !== ">" || stack.pop()?.name !== name) malformed();
+      const closed = stack.pop();
+      if (!name || source[index] !== ">" || closed?.name !== name) malformed();
+      if (closed?.failure) addMessage(closed.failure.of, closed.failure.parts.join("").trim());
       index++;
       continue;
     }
@@ -549,6 +578,10 @@ function parseJunit(source: string, fail: Fail): Parsed {
       stack.length === 0 || stack.at(-1)?.suite === true || (stack.length === 1 && stack[0]?.name === "testsuites")
     );
     const frame: Frame = { name, suite, ...(suite ? { record: suites++ } : {}) };
+    if (messages && parent && (name === "failure" || name === "error")) {
+      addMessage(parent, attributes.get("message") ?? "");
+      if (!selfClosing) frame.failure = { of: parent, parts: [] };
+    }
     const timestamp = suite ? attributes.get("timestamp") : undefined;
     if (timestamp !== undefined) {
       const time = zonedTime(timestamp);

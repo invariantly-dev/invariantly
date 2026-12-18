@@ -133,6 +133,27 @@ const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attem
                                          report as evidence. Writes nothing else; no agent, no
                                          network; may run in CI
   invariantly --version`;
+// `probe record` is listed in --help only, like stamp, and parsed on its own (`probeArgs`), so every other
+// command's usage errors keep their output byte for byte (probe-golden.test.ts).
+const HELP_PROBE = `  invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+                                         Judge, for each active linked test of the probe's rule,
+                                         whether it detected the planted violation that
+                                         invariants.probes.yaml (beside the registry) describes:
+                                         from the stamped reports of the correct commit and of the
+                                         planted commit (stamp --probe <probe-id>). Writes the
+                                         result to invariants.probes.record.json beside the
+                                         registry, with a fingerprint of each test file and the
+                                         probe's depends files; an inconclusive test gets no entry.
+                                         Applies, reverts and runs nothing; reads .git, runs no
+                                         git; no agent, no network; may run in CI
+  invariantly --version`;
+const HELP_PROBE_EXIT = `  probe     0 an entry written for every linked test and each detected the planted
+            violation, 1 the record written and at least one linked test not detected or
+            inconclusive, 2 usage error, registry, probe file, record file or report unreadable
+            or invalid, a report without a matching provenance manifest, the wrong probe or
+            commit, or every linked test inconclusive (nothing written). Failures print nothing
+            to stdout.
+--json documents carry`;
 const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a directory that cannot
             be recorded, a report unreadable, malformed, over 64 MiB, started before HEAD was
             committed or already stamped for another commit, run, directory or probe, an
@@ -200,6 +221,40 @@ function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttemp
   }
 }
 
+const PROBE_USAGE = "usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]";
+const PROBE_OPTIONS = {
+  correct: { type: "string", multiple: true },
+  violation: { type: "string", multiple: true },
+  "report-root": { type: "string", multiple: true },
+} as const;
+
+/** The arguments of `invariantly probe record`, a usage error, or undefined when argv is not a `probe` call. */
+function probeArgs(argv: string[], first: string | undefined):
+  { error: string } | { id: string; correct: string[]; violation: string[]; roots: string[]; file: string } | undefined {
+  if (first !== "probe") return undefined;
+  let parsed;
+  try {
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: PROBE_OPTIONS });
+  } catch (error) {
+    return { error: `${(error as Error).message}\n${PROBE_USAGE}` };
+  }
+  const { values, positionals } = parsed;
+  const [, sub, id, file = "invariants.yaml", ...extra] = positionals;
+  const correct = values.correct ?? [];
+  const violation = values.violation ?? [];
+  const roots = values["report-root"] ?? [];
+  const error = sub !== "record" ? `probe takes one subcommand, record` : id === undefined ? "probe record needs a probe id"
+    : !PROBE_ID_SYNTAX.test(id) ? "a probe id is 1 to 64 characters, letters, digits, '.', '_' and '-', starting with a letter or a digit"
+    : extra.length ? `probe record takes one probe id and at most one registry file: ${positionals.slice(2).join(" ")}`
+    : !correct.length || !violation.length ? "probe record needs --correct <report> and --violation <report>"
+    : correct.length > 32 || violation.length > 32 ? "--correct and --violation may each be given at most 32 times"
+    : [...correct, ...violation].some((path) => !path) ? "--correct and --violation require a non-empty path"
+    : roots.some((root) => !root || root.split(/[\\/]/).includes("..")) ? "--report-root requires a directory without '..' segments"
+    : file === "" ? "probe record needs a non-empty registry path" : undefined;
+  return error !== undefined ? { error: `${error}\n${PROBE_USAGE}` } : { id: id!, correct, violation, roots, file };
+}
+const PROBE_ID_SYNTAX = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
 const OPTIONS = {
   json: { type: "boolean", default: false },
   base: { type: "string" },
@@ -255,6 +310,23 @@ async function main(argv: string[]): Promise<number> {
     for (const line of stdout) console.log(line);
     return exitCode;
   }
+  // `probe record` (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1b): parsed on its own, like stamp.
+  const probeCall = probeArgs(argv, parseArgs({ args: argv, allowPositionals: true, strict: false, options: { ...OPTIONS, ...CHECK_OPTIONS, ...ANALYZE_OPTIONS, ...SCOPE_OPTION, ...PROBE_OPTIONS } }).positionals[0]);
+  if (probeCall) {
+    if ("error" in probeCall) {
+      console.error(probeCall.error);
+      return 2;
+    }
+    // Loaded only for `probe`: probe.ts, check.ts, report.ts, git.ts; no runner and no process module.
+    const { recordProbe } = await import("./probe.js");
+    const { exitCode, stdout, stderr } = await recordProbe({
+      probe: probeCall.id, correct: probeCall.correct, violation: probeCall.violation, roots: probeCall.roots, file: probeCall.file,
+      schema, probeSchema: readJson<object>("../schema/invariants-probes.v0.schema.json"), tool: `@invariantly/cli@${pkg.version}`,
+    });
+    for (const line of stderr) console.error(line);
+    for (const line of stdout) console.log(line);
+    return exitCode;
+  }
   let parsed;
   try {
     // The strict-provenance flags belong to `check` only: every other command (or none) is parsed exactly as
@@ -292,7 +364,8 @@ async function main(argv: string[]): Promise<number> {
 ${HELP_STRICT}
   invariantly doctor`).replace(CHECK_EXIT_2, HELP_STRICT_EXIT)
       .replace(ANALYZE_ENTRY_END, `${ANALYZE_ENTRY_END}${HELP_LOCAL}`).replace(ANALYZE_EXIT_2, HELP_LOCAL_EXIT).replace("  invariantly --version", HELP_APPLY).replace("  invariantly --version", `${HELP_SCOPE}  invariantly --version`).replace("--json documents carry", HELP_APPLY_EXIT)
-      .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT) : HELP);
+      .replace("  invariantly --version", HELP_STAMP).replace("--json documents carry", HELP_STAMP_EXIT)
+      .replace("  invariantly --version", HELP_PROBE).replace("--json documents carry", HELP_PROBE_EXIT) : HELP);
     return values.help ? 0 : 2;
   }
   const scopeProblem = scopeUsage(values.scope);
