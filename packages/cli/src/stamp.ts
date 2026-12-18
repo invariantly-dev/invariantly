@@ -2,7 +2,7 @@ import { constants, lstat as realLstat, open as realOpen, rename as realRename, 
 import { isAbsolute, resolve, sep } from "node:path";
 import { GitError, openRepo, readCommitTime, resolveRef, type Repo } from "./git.js";
 import {
-  MANIFEST_VERSION, readReportFacts, readSidecar, ReportError, runIdentity, shownDirectory, SIDECAR_SUFFIX, usableDirectory,
+  MANIFEST_VERSION, probeIdProblem, readReportFacts, readSidecar, ReportError, runIdentity, shownDirectory, SIDECAR_SUFFIX, usableDirectory,
   type Manifest, type ReportFacts, type RunIdentity,
 } from "./report.js";
 import { resolveScope, SCOPE_MESSAGES } from "./scope.js";
@@ -13,6 +13,8 @@ import { resolveScope, SCOPE_MESSAGES } from "./scope.js";
 // the HEAD commit, the CI run and one directory of the work tree (the current one, or `--scope`,
 // .ai/specs/2026-12-17-report-directory-binding.md); refuses a report that started before HEAD was committed; starts no
 // process, opens no network connection, reads no credential) and INV-29 (exit codes; all or nothing).
+// With `--probe <id>` (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1a) the manifest also records the
+// probe whose planted violation the report ran with; only the id's syntax is checked, no probe file is opened.
 // It may run in CI. It reads three environment variables and no other: GITHUB_ACTIONS, GITHUB_RUN_ID,
 // GITHUB_RUN_ATTEMPT. HEAD is read from `.git` through git.ts; no `git` process is started.
 
@@ -30,6 +32,8 @@ export interface StampOptions {
   runAttempt?: string;
   /** `--scope <dir>`: the directory the tests belong to, relative to `cwd`; without it, `cwd`. */
   scope?: string;
+  /** `--probe <id>`: the report ran with this probe's planted violation. Only its syntax is checked. */
+  probe?: string;
   /** Only GITHUB_ACTIONS, GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT are read. */
   env: Readonly<Record<string, string | undefined>>;
   /** The directory whose repository's HEAD is recorded (the current directory). */
@@ -71,6 +75,8 @@ const describeRun = (run: RunIdentity | null): string =>
 
 const runWords = (run: RunIdentity | null): string => (run === null ? "no CI run" : `run ${run.id} attempt ${run.attempt}`);
 
+const probeWords = (probe: string | undefined): string => (probe === undefined ? "no probe" : `planted violation ${probe}`);
+
 /**
  * The directory to record, relative to the work-tree root (`.` is the root), or why there is none. The root is
  * recognised without resolving anything when `cwd` is where `.git` was found.
@@ -89,18 +95,20 @@ async function stampedDirectory(repo: Repo, cwd: string, scope: string | undefin
 
 /**
  * Why a sidecar that already records the report being stamped may not be replaced, or undefined when it records
- * the same commit, run id, run attempt (the provider is not compared) and directory; a sidecar without a usable
- * directory may be stamped again at the work-tree root only. Names both identities; the new commit and the
- * directories only when they differ.
+ * the same commit, run id, run attempt (the provider is not compared), directory and probe (none, or the same id);
+ * a sidecar without a usable directory may be stamped again at the work-tree root only. Names both identities; the
+ * new commit, the directories and the probes only when they differ.
  */
-function relabelling(manifest: Manifest, commit: string, run: RunIdentity | null, directory: string): string | undefined {
+function relabelling(manifest: Manifest, commit: string, run: RunIdentity | null, directory: string, probe: string | undefined): string | undefined {
   const sameRun = manifest.run === null ? run === null : run !== null && manifest.run.id === run.id && manifest.run.attempt === run.attempt;
   const sameDirectory = (manifest.directory ?? ".").normalize("NFC") === directory.normalize("NFC");
-  if (manifest.commit === commit && sameRun && sameDirectory) return undefined;
+  const sameProbe = manifest.probe === probe;
+  if (manifest.commit === commit && sameRun && sameDirectory && sameProbe) return undefined;
   const now = manifest.commit === commit ? runWords(run) : `commit ${commit.slice(0, 7)}, ${runWords(run)}`;
   const [before, after] = sameDirectory ? ["", ""]
     : [manifest.directory == null ? ", no recorded directory" : `, directory ${shownDirectory(manifest.directory)}`, `, directory ${directory}`];
-  return `already stamped for commit ${manifest.commit.slice(0, 7)}, ${runWords(manifest.run)}${before}; refusing to re-label it as ${now}${after}`;
+  const [was, will] = sameProbe ? ["", ""] : [`, ${probeWords(manifest.probe)}`, `, ${probeWords(probe)}`];
+  return `already stamped for commit ${manifest.commit.slice(0, 7)}, ${runWords(manifest.run)}${before}${was}; refusing to re-label it as ${now}${after}${will}`;
 }
 
 /** Stamps every report, or none: any failure before the renames writes nothing that stays. */
@@ -113,6 +121,9 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
   if (paths.some((path) => !path)) return failed(["stamp needs non-empty report paths"]);
   const run = runIdentity(options);
   if (typeof run === "string") return failed([run]);
+  const { probe } = options;
+  const probeProblem = probe === undefined ? undefined : probeIdProblem(probe);
+  if (probeProblem !== undefined) return failed([probeProblem]);
 
   // HEAD and its committer time, from .git, and the directory, before any report is read.
   let repo: Repo;
@@ -165,7 +176,7 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
       // regenerated) or one that is not a usable version-1 manifest is replaced.
       const current = await readSidecar(sidecar);
       if (current.kind === "manifest" && current.manifest.report.sha256 === facts.sha256) {
-        const relabel = relabelling(current.manifest, commit, run, directory);
+        const relabel = relabelling(current.manifest, commit, run, directory, probe);
         if (relabel) {
           problems.push(`${path}: ${relabel} (stamp a report once, in the job that produced it; delete ${label} to stamp it again)`);
           continue;
@@ -203,6 +214,8 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
       commit,
       run,
       directory,
+      // Present only with --probe: without it the manifest is byte for byte as on 0.0.20.
+      ...(probe === undefined ? {} : { probe }),
       report: { sha256, bytes: size, startTime },
       stampedAt,
       tool: options.tool,
@@ -246,7 +259,7 @@ export async function stamp(paths: readonly string[], options: StampOptions, fs:
       ]);
     }
     created.splice(created.indexOf(temp), 1);
-    stdout.push(`✔ ${path}${SIDECAR_SUFFIX}: commit ${commit.slice(0, 7)}, ${describeRun(run)}${directory === "." ? "" : `, directory ${directory}`}`);
+    stdout.push(`✔ ${path}${SIDECAR_SUFFIX}: commit ${commit.slice(0, 7)}, ${describeRun(run)}${directory === "." ? "" : `, directory ${directory}`}${probe === undefined ? "" : `, ${probeWords(probe)}`}`);
   }
   return { exitCode: 0, stdout, stderr };
 }

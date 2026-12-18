@@ -118,7 +118,7 @@ const HELP_APPLY_EXIT = `  init      0 invariants.yaml written (also with rules 
 
 // `stamp` is listed in --help only, like init and apply, and parsed on its own (`stampArgs`), so every
 // other command's usage errors, including an unknown --run-id, keep their output byte for byte.
-const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>] [--scope <dir>]
+const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attempt <n>] [--scope <dir>] [--probe <id>]
                                          Write <report>.provenance.json next to each runner report:
                                          its SHA-256 and size, its start time, the HEAD commit (read
                                          from .git, no git process), the CI run (GITHUB_RUN_ID and
@@ -127,12 +127,16 @@ const HELP_STAMP = `  invariantly stamp <report>... [--run-id <id>] [--run-attem
                                          --scope <dir> (check --report compares it when the registry
                                          is below the repository's root). Refuses a report that
                                          started before HEAD was committed, and one already stamped
-                                         for another commit, run or directory. Writes nothing else;
-                                         no agent, no network; may run in CI
+                                         for another commit, run, directory or probe. --probe <id>
+                                         marks a report of a run with a planted violation (the id's
+                                         syntax only is checked); check --report never counts such a
+                                         report as evidence. Writes nothing else; no agent, no
+                                         network; may run in CI
   invariantly --version`;
 const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a directory that cannot
             be recorded, a report unreadable, malformed, over 64 MiB, started before HEAD was
-            committed or already stamped for another commit, run or directory, or writing
+            committed or already stamped for another commit, run, directory or probe, an
+            invalid --probe id, or writing
             failed (nothing written when any report fails before writing).
 --json documents carry`;
 
@@ -182,15 +186,15 @@ const HELP_STRICT_EXIT = `a repository the reader cannot handle; with --require-
             a report whose provenance is missing, does not match or cannot be checked).`;
 
 /** The arguments of `invariantly stamp`, or undefined when argv is not a well-formed stamp invocation. */
-function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string; scope?: string[] } | undefined {
+function stampArgs(argv: string[]): { paths: string[]; runId?: string; runAttempt?: string; scope?: string[]; probe?: string[] } | undefined {
   try {
     const { values, positionals } = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" }, ...SCOPE_OPTION },
+      options: { "run-id": { type: "string" }, "run-attempt": { type: "string" }, ...SCOPE_OPTION, probe: { type: "string", multiple: true } },
     });
     if (positionals[0] !== "stamp") return undefined;
-    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"], scope: values.scope };
+    return { paths: positionals.slice(1), runId: values["run-id"], runAttempt: values["run-attempt"], scope: values.scope, probe: values.probe };
   } catch {
     return undefined;
   }
@@ -238,10 +242,14 @@ async function main(argv: string[]): Promise<number> {
       console.error(scopeProblem);
       return 2;
     }
+    if (stampCall.probe !== undefined && stampCall.probe.length !== 1) {
+      console.error("--probe may be given only once");
+      return 2;
+    }
     // Loaded only for `stamp`: report.ts, git.ts and scope.ts, no runner and no process module (INV-28).
     const { stamp } = await import("./stamp.js");
     const { exitCode, stdout, stderr } = await stamp(stampCall.paths, {
-      runId: stampCall.runId, runAttempt: stampCall.runAttempt, scope: stampCall.scope?.[0], env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
+      runId: stampCall.runId, runAttempt: stampCall.runAttempt, scope: stampCall.scope?.[0], probe: stampCall.probe?.[0], env: process.env, cwd: process.cwd(), tool: `@invariantly/cli@${pkg.version}`,
     });
     for (const line of stderr) console.error(line);
     for (const line of stdout) console.log(line);
@@ -266,7 +274,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (positionals[0] === "stamp") {
     // A well-formed stamp call was handled before; here a flag stamp does not take was given (also --help, --version).
-    console.error("stamp takes report paths, --run-id, --run-attempt and --scope only");
+    console.error("stamp takes report paths, --run-id, --run-attempt, --scope and --probe only");
     return 2;
   }
   if (values.version) {
@@ -637,9 +645,11 @@ async function provenanceSummary(result: CheckResult): Promise<string | undefine
   const rest = [
     [earlier, "from an earlier attempt"],
     [tally("mismatch"), "mismatch"], [tally("unchecked"), "not checked"], [tally("missing"), "without manifest"],
+    // Reports stamped with --probe: never evidence; the `report-planted` warning names each.
+    [tally("planted"), tally("planted") === 1 ? "report of a planted violation, not counted" : "reports of a planted violation, not counted"],
   ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
   // No CI run identity: sidecars were compared with the commit only.
-  if (run === null && result.reports.some((report) => report.provenance?.commit != null)) rest.push("run not compared");
+  if (run === null && result.reports.some((report) => report.provenance?.commit != null && report.provenance.status !== "planted")) rest.push("run not compared");
   // Strict mode prints this line only when nothing was refused, so every report matched.
   const required = result.provenance.required ? "required; " : "";
   return `Provenance: ${required}${tally("match")} of ${total} reports match ${target}${rest.length ? `; ${rest.join("; ")}` : ""}`;
