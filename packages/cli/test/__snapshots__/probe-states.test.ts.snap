@@ -8,6 +8,8 @@ exports[`probe states in check (phase 1c acceptance probe) > [INV-39] [INV-23] t
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 2,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 2,
         "needsReconfirmation": 0,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -16,6 +18,7 @@ exports[`probe states in check (phase 1c acceptance probe) > [INV-39] [INV-23] t
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -25,6 +28,7 @@ exports[`probe states in check (phase 1c acceptance probe) > [INV-39] [INV-23] t
         },
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -37,7 +41,7 @@ exports[`probe states in check (phase 1c acceptance probe) > [INV-39] [INV-23] t
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [],
   },
@@ -47,6 +51,8 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 2,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 2,
         "needsReconfirmation": 0,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -55,6 +61,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -64,6 +71,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
         },
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -76,7 +84,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [],
   },
@@ -86,6 +94,8 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 1,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 1,
         "needsReconfirmation": 0,
         "notConfirmed": 1,
         "rulesProbed": 1,
@@ -94,6 +104,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -103,6 +114,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
         },
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "not detected by probe INV-01-no-clamp; no longer detects planted violation INV-01-no-clamp (detected it at <c7b7>)",
           "rule": "INV-01",
@@ -116,7 +128,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
     "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at <c127>; no longer detects planted violation INV-01-no-clamp (detected it at <c7b7>)
 ",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [
       {
@@ -132,6 +144,8 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 1,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 1,
         "needsReconfirmation": 0,
         "notConfirmed": 1,
         "rulesProbed": 1,
@@ -140,6 +154,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -149,6 +164,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
         },
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "not detected by probe INV-01-no-clamp; no longer detects planted violation INV-01-no-clamp (detected it at <c77>)",
           "rule": "INV-01",
@@ -162,7 +178,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
     "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at <c47>; no longer detects planted violation INV-01-no-clamp (detected it at <c77>)
 ",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [
       {
@@ -178,6 +194,8 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 2,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 2,
         "needsReconfirmation": 0,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -186,6 +204,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -195,6 +214,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
         },
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -207,7 +227,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [],
   },
@@ -217,6 +237,8 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 0,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 0,
         "needsReconfirmation": 0,
         "notConfirmed": 2,
         "rulesProbed": 1,
@@ -225,6 +247,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "never probed",
           "rule": "INV-01",
@@ -234,6 +257,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
         },
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "never probed",
           "rule": "INV-01",
@@ -246,7 +270,7 @@ Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
     "status": 0,
     "stderr": "",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [],
   },
@@ -256,6 +280,8 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 1,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 1,
         "needsReconfirmation": 1,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -264,6 +290,7 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -275,6 +302,7 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
           "changed": [
             "test/price.test.ts",
           ],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "changed",
           "rule": "INV-01",
@@ -288,7 +316,7 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirma
     "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)
 ",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [
       {
@@ -304,6 +332,8 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 1,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 1,
         "needsReconfirmation": 1,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -312,6 +342,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -323,6 +354,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
           "changed": [
             "test/price.test.ts",
           ],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "changed",
           "rule": "INV-01",
@@ -336,7 +368,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
     "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)
 ",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [
       {
@@ -352,6 +384,8 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 0,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 0,
         "needsReconfirmation": 2,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -362,6 +396,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
           "changed": [
             "test/helpers/assert.ts",
           ],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "changed",
           "rule": "INV-01",
@@ -373,6 +408,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
           "changed": [
             "test/helpers/assert.ts",
           ],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "changed",
           "rule": "INV-01",
@@ -387,7 +423,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirm
 ⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)
 ",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 2 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [
       {
@@ -408,6 +444,8 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirma
       "recordFile": "invariants.probes.record.json",
       "summary": {
         "confirmed": 1,
+        "confirmedAssertionCompared": 0,
+        "confirmedFailureNotCompared": 1,
         "needsReconfirmation": 1,
         "notConfirmed": 0,
         "rulesProbed": 1,
@@ -416,6 +454,7 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirma
       "tests": [
         {
           "changed": [],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "failure not compared",
           "rule": "INV-01",
@@ -427,6 +466,7 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirma
           "changed": [
             "test/price.test.ts",
           ],
+          "criteriaChanged": [],
           "probe": "INV-01-no-clamp",
           "reason": "changed",
           "rule": "INV-01",
@@ -440,7 +480,7 @@ Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirma
     "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)
 ",
     "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ",
     "warnings": [
       {

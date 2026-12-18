@@ -132,7 +132,42 @@ describe("the Action's Probes line", () => {
     expect(r.log).toContain(`  ⚠ probe-file-invalid  invariants.probes.yaml  ${warning.message}`);
   });
 
+  it("[INV-10] [INV-39] shows the two confirmed counts from probes.summary (D45), and a 0.0.21 document without them as before", () => {
+    const tests = [test(CART, "confirmed", "assertion compared"), test(PRICE, "confirmed", "failure not compared"), test("x::y", "not confirmed", "never probed")];
+    for (const [file, exit] of [["pass-no-change.json", 0], ["fail-untested.json", 1]] as const) {
+      const doc = fixture(file);
+      doc.probes = probes(tests, { confirmed: 2, notConfirmed: 1, confirmedAssertionCompared: 1, confirmedFailureNotCompared: 1 });
+      const r = draw(doc, exit);
+      expect(r.exit).toBe(exit);
+      const LINE = "Probes: 2 of 3 linked tests confirmed by a planted violation (1 assertion compared, 1 failure not compared); 0 need re-confirmation; 1 not confirmed (1 of 3 rules probed).";
+      expect(probeLines(r.summary)).toEqual([LINE]);
+      expect(probeLines(r.log)).toEqual([LINE]);
+      // The same document as 0.0.21 writes it (no split fields): the line without the counts, the same result.
+      doc.probes = probes(tests, { confirmed: 2, notConfirmed: 1 });
+      const old = draw(doc, exit);
+      expect(old.exit).toBe(exit);
+      expect(probeLines(old.summary)).toEqual([LINE.replace(" (1 assertion compared, 1 failure not compared)", "")]);
+      expect(old.summary.replace(probeLines(old.summary)[0]!, LINE)).toBe(r.summary);
+    }
+  });
+
+  it("[INV-10] [INV-39] lists at most five state names outside the three known states, then and N more", () => {
+    const doc = fixture("pass-no-change.json");
+    const names = ["s1", "s2", "s3", "s4", "s5", "s6", "s7"];
+    doc.probes = probes([...names.map((state, i) => test(`t${i}`, state, "r")), test("t9", "s1", "r"), test("t10", "confirmed", "assertion compared")]);
+    const r = draw(doc);
+    expect(r.exit).toBe(0);
+    expect(probeLines(r.log)).toEqual([
+      "Probes: 1 of 9 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed; 2 s1; 1 s2; 1 s3; 1 s4; 1 s5; and 2 more (1 of 3 rules probed).",
+    ]);
+    // Exactly five: no "and N more".
+    doc.probes = probes(names.slice(0, 5).map((state, i) => test(`t${i}`, state, "r")));
+    expect(probeLines(draw(doc).log)[0]).toBe("Probes: 0 of 5 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed; 1 s1; 1 s2; 1 s3; 1 s4; 1 s5 (1 of 3 rules probed).");
+  });
+
   const malformed: [string, unknown][] = [
+    ["only one confirmed count", { tests: [], summary: { rulesProbed: 1, confirmedAssertionCompared: 0 } }],
+    ["a confirmed count that is a string", { tests: [], summary: { rulesProbed: 1, confirmedAssertionCompared: "1", confirmedFailureNotCompared: 0 } }],
     ["null", null], ["an array", []], ["a string", "probes"], ["no tests", { summary: { rulesProbed: 1 } }],
     ["tests an object", { tests: {}, summary: { rulesProbed: 1 } }], ["a test without a state", { tests: [{ test: "a" }], summary: { rulesProbed: 1 } }],
     ["a state that is a number", { tests: [{ state: 1 }], summary: { rulesProbed: 1 } }], ["a null test", { tests: [null], summary: { rulesProbed: 1 } }],

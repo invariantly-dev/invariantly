@@ -224,18 +224,28 @@ const PROBE_STATES = ["confirmed", "needs re-confirmation", "not confirmed"];
 /** The warning of a probe file the CLI does not understand: it then shows no states and no Probes line. */
 const PROBE_FILE_INVALID = "probe-file-invalid";
 
+/** At most this many state names outside PROBE_STATES are listed in the Probes line; the rest are counted. */
+const MAX_OTHER_STATES = 5;
+
 /**
- * The Probes line, computed only from `probes` (tests[].state, summary.rulesProbed) and ruleCount: the CLI's own
- * summary line without the number of probes, which `--json` does not carry. Undefined without `probes`, and when the
- * probe file is not understood (as in the CLI). A malformed `probes` object never fails the job: it gets one line.
+ * The Probes line, computed only from `probes` (tests[].state, summary.rulesProbed, and summary.confirmedAssertionCompared
+ * with summary.confirmedFailureNotCompared when the CLI gives them) and ruleCount: the CLI's own summary line without
+ * the number of probes, which `--json` does not carry. Undefined without `probes`, and when the probe file is not
+ * understood (as in the CLI). A malformed `probes` object never fails the job: it gets one line.
+ *
+ * The two confirmed counts (owner decision D45) come only from the summary: a document of 0.0.21, which has neither,
+ * gets the line without them. State names outside the three known states (an open set) are listed, at most five,
+ * then "and N more" (N further state names).
  */
 function probesLine(report) {
   if (report.probes === undefined) return undefined;
   if (report.warnings.some((w) => w.code === PROBE_FILE_INVALID)) return undefined;
   const p = report.probes;
   const counted = (value) => Number.isInteger(value) && value >= 0;
+  const split = isObject(p?.summary) ? [p.summary.confirmedAssertionCompared, p.summary.confirmedFailureNotCompared] : [];
+  const hasSplit = split.length === 2 && split.every(counted);
   if (!isObject(p) || !Array.isArray(p.tests) || !p.tests.every((t) => isObject(t) && typeof t.state === "string")
-    || !isObject(p.summary) || !counted(p.summary.rulesProbed)) {
+    || !isObject(p.summary) || !counted(p.summary.rulesProbed) || (!hasSplit && split.some((v) => v !== undefined))) {
     const line = "Probes: not shown; the probes object in the CLI output is malformed.";
     return { md: esc(line), text: line };
   }
@@ -244,8 +254,11 @@ function probesLine(report) {
   const make = (fmt) => {
     const n = (state) => fmt(tally.get(state));
     const needs = tally.get("needs re-confirmation") === 1 ? "needs" : "need";
-    const other = [...tally].slice(PROBE_STATES.length).map(([state, k]) => `; ${fmt(k)} ${fmt(state)}`).join("");
-    return `Probes: ${n("confirmed")} of ${fmt(p.tests.length)} linked tests confirmed by a planted violation; `
+    const others = [...tally].slice(PROBE_STATES.length);
+    const other = others.slice(0, MAX_OTHER_STATES).map(([state, k]) => `; ${fmt(k)} ${fmt(state)}`).join("")
+      + (others.length > MAX_OTHER_STATES ? `; and ${fmt(others.length - MAX_OTHER_STATES)} more` : "");
+    const strength = hasSplit ? ` (${fmt(split[0])} assertion compared, ${fmt(split[1])} failure not compared)` : "";
+    return `Probes: ${n("confirmed")} of ${fmt(p.tests.length)} linked tests confirmed by a planted violation${strength}; `
       + `${n("needs re-confirmation")} ${needs} re-confirmation; ${n("not confirmed")} not confirmed${other} `
       + `(${fmt(p.summary.rulesProbed)} of ${fmt(report.ruleCount)} rules probed).`;
   };

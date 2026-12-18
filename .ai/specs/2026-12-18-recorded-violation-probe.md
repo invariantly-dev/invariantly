@@ -6,7 +6,7 @@ Extends: .ai/specs/2026-12-17-report-directory-binding.md
 
 Steps of the definition of success (D42): **-4**, "for a rule there is a positive and a negative probe: the test passes on correct code and fails on the right assertion after a deliberate violation", and **-3**, "a changed or weakened test does not silently inherit an earlier confirmation".
 
-**Status: phase 1 implemented and released in 0.0.21** (1a `stamp --probe` and the `planted` status: PR #214, with PR #215; 1b `probe record`: PR #216; 1c probe states in `check`: PR #217). Phase 2: steps 12, 13 and 15 (the Action's *Probes* line, the walkthrough in `docs/getting-started.md`, the archived Delta) are implemented in the phase-2 pull request, with the gating acceptance probe as tests on our own minimal example; step 14, the manual run on the pilot (the *Informative* part of the phase-2 acceptance probe), is **not done**, so probes have not yet been used on a real repository. *Status at design time:* design only. The owner answered Q1 to Q9 on 2026-12-18. This PR changes no code, no rule and no contract path. `stamp.ts`, `report.ts` and `check.ts` are contract paths, and the new `probe.ts` is proposed as one, so each implementation PR is a `contract-change` PR that the owner approves by hand. The new `probe` command is a CLI command (Ask First); the answers below approve its shape for implementation, not its final wording.
+**Status: phase 1 implemented and released in 0.0.21** (1a `stamp --probe` and the `planted` status: PR #214, with PR #215; 1b `probe record`: PR #216; 1c probe states in `check`: PR #217). Phase 2: steps 12, 13 and 15 (the Action's *Probes* line, the walkthrough in `docs/getting-started.md`, the archived Delta) are implemented in the phase-2 pull request, with the gating acceptance probe as tests on our own minimal example; step 14, the manual run on the pilot (the *Informative* part of the phase-2 acceptance probe), is **not done**, so probes have not yet been used on a real repository. **Amended 2026-12-18 by owner decision D45** (*Amendment D45* below): a JUnit `<error>` is not a detection without `expect`, the summary counts compared and not-compared confirmations apart, and a confirmation belongs to the criteria it was recorded under; implemented as phase 1d, not yet released. *Status at design time:* design only. The owner answered Q1 to Q9 on 2026-12-18. This PR changes no code, no rule and no contract path. `stamp.ts`, `report.ts` and `check.ts` are contract paths, and the new `probe.ts` is proposed as one, so each implementation PR is a `contract-change` PR that the owner approves by hand. The new `probe` command is a CLI command (Ask First); the answers below approve its shape for implementation, not its final wording.
 
 ## 📝 TLDR
 
@@ -27,6 +27,22 @@ All questions were answered on one decision card. Q1 to Q8 as recommended; Q9 no
 | Q7 | Planted versus real | **(a)** `stamp --probe <id>` marks the manifest; fixed vocabulary | A planted report is never counted as evidence by `check`; under `--require-provenance` it is refused. This amends D35 (Q5) for planted reports only; see *Decisions in play*. |
 | Q8 | First phase | **(a)** probe file + `probe record` + advisory states | Left out: automatic mutation, running tests, applying patches, AI-written probes, the gate. |
 | Q9 | One spec or two? | **(b)** two specs | This spec ends at the advisory states. The opt-in gate (`check --require-confirmation` was the working name) is designed in its own spec, after phase 1 has been used. |
+
+## 📝 Amendment D45 (owner decision, 2026-12-18)
+
+Two facts measured on the released 0.0.21 with our own minimal example:
+
+1. Without `expect`, any failed entry counts as *detected*, including a JUnit `<error>` (for example a fixture that fails on setup, so the test body never ran). `check` then shows it as *confirmed*, and the *Probes* line does not tell it apart from a compared assertion.
+2. After a probe is recorded, changing the probe's `expect` text or the statement of its rule leaves the state *confirmed*, because the fingerprint covers only the test file and the `depends` files.
+
+The owner decided (D45 in the product brief), amending this spec:
+
+| # | Decision | Where in this spec |
+|---|---|---|
+| A | **An error is not a detection.** In `probe record`, a linked test whose only non-passing entries in the violation run are JUnit `<error>` entries is *inconclusive: it ended with an error, not a failed assertion*, unless the probe has an `expect` for that test and the message contains it (then *detected*, `assertion: compared`; a message without it stays *failed for another reason*). A test with at least one `<failure>` entry is judged as before. Vitest/Jest JSON has no such distinction and is judged as before. The correct run is unchanged: an error there is still *not green*. | *Outcomes* table and the text below it |
+| B | **The summary says how strong the evidence is.** The *Probes* line and `probes.summary` in `check --json` count confirmed tests apart: with the assertion compared, and with the failure not compared. Fields are added; none is renamed or removed. | *What `check` shows* |
+| C | **A confirmation belongs to the criteria it was recorded under.** Each record entry keeps the criteria of its run: a SHA-256 of the rule's statement as it was in the registry, and the `expect` text used for that test (or that there was none). In `check`, an entry whose criteria differ from the registry and the probe file now is *needs re-confirmation*, and the warning names what changed (the rule's statement, or expect). An entry without recorded criteria (written by 0.0.21) is read without error and is *needs re-confirmation*, with a reason that says it was recorded before criteria were kept. `touches` and the `violation` text are not part of the criteria. The record version stays `1`: the new key is optional. | *Record file*, *What `check` shows*, *Remaining gaps* |
+| D | Docs: `docs/commands.md`, `docs/green-check.md`, `BACKWARD_COMPATIBILITY.md`, the CHANGELOG, and one sentence in the README where it explains what a green check means. Nothing promises that the tool finds a test that lost an assertion on its own. | *Phasing* (1d) |
 
 ## 📝 Problem Statement
 
@@ -171,12 +187,15 @@ invariantly probe record <probe-id> --correct <report>... --violation <report>..
 | the test is absent, skipped or not executed in the violation reports (case 9) | inconclusive: *not executed in the violation run (environment or build failure?)* | nothing |
 | it failed, `expect` is given and its text does not occur in the failure message (case 10) | inconclusive: *failed for another reason* | nothing |
 | it failed, and `expect` matched | **detected**, `assertion: compared` | an entry |
+| it failed with JUnit `<error>` entries only (no `<failure>` entry), no `expect` (D45 A) | inconclusive: *it ended with an error, not a failed assertion* | nothing |
 | it failed, no `expect` | **detected**, `assertion: not compared` | an entry |
 | it passed (cases 4, 5, 12) | **not detected** | an entry |
 
 The failure message is the Vitest/Jest JSON `failureMessages` joined by newlines, or the JUnit `<failure>`/`<error>` `message` attribute and text. Ambiguous or unmatchable entries count as *not executed* for this purpose: a planted run must not be judged on a guess.
 
-Without `expect`, a crash or a timeout (case 10) cannot be told from a failed assertion, so the entry says `assertion: not compared`, `probe record` prints `detected (failure not compared; add expect to tell an assertion from a crash)`, and `check` shows such a test as *confirmed (failure not compared)*. Owner answer Q4 accepted this as the cost of an optional `expect`.
+Without `expect`, a crash or a timeout (case 10) cannot be told from a failed assertion in Vitest/Jest JSON, so the entry says `assertion: not compared`, `probe record` prints `detected (failure not compared; add expect to tell an assertion from a crash)`, and `check` shows such a test as *confirmed (failure not compared)*. Owner answer Q4 accepted this as the cost of an optional `expect`.
+
+**JUnit `<error>` (D45 A).** JUnit XML does tell them apart: pytest writes `<error>` when a test could not run to its assertion (a fixture that fails on setup, an error in teardown, a collection error) and `<failure>` when an assertion failed. A linked test whose only non-passing entries in the violation run are `<error>` entries ended with an error, not a failed assertion: without `expect` it is *inconclusive* and gets no entry, so a setup error never becomes a confirmation. With `expect` its message is compared as for any failure: if it contains the text, *detected*, `assertion: compared` (the person named that message as the one they expect); if not, *failed for another reason*. One `<failure>` entry among them is enough to judge the test as before. A JUnit `<testcase>` with both a `<failure>` and an `<error>` child is one `failed` entry. Vitest and Jest JSON have only `failed`, so nothing changes for them. In the correct run an `<error>` is still *not green*.
 
 A test passes on a violation whose change never reached it (case 8) exactly as it passes when it cannot detect the violation. `touches` narrows this down; it cannot close it. So the *not detected* wording always names both possibilities (*Vocabulary* below).
 
@@ -219,6 +238,7 @@ Tool-written, committed, beside the probe file. Pretty-printed with two spaces, 
       },
       "correct": { "commit": "82b2eab…", "reports": ["3f1c…"] },
       "violation": { "commit": "ecdfde6…", "reports": ["a77e…"] },
+      "criteria": { "statement": "c0ff…", "expect": "expected -4 to be +0" },
       "previous": { "outcome": "detected", "violationCommit": "1bb6fe7…" },
       "recordedAt": "2026-12-18T10:00:00.000Z",
       "tool": "@invariantly/cli@x.y.z"
@@ -230,6 +250,7 @@ Tool-written, committed, beside the probe file. Pretty-printed with two spaces, 
 - **One entry per (probe, linked test).** A new run of the same probe replaces the entries of the tests it judged and keeps the others. Inconclusive tests keep their old entry, if any.
 - **One step of history.** A replaced entry's outcome and violation commit are kept in `previous` (`{ "outcome", "violationCommit" }`, or absent). When a `detected` entry is replaced by `not detected`, `probe record` prints `no longer detects planted violation <id> (detected it at <commit>)` for that test, and `check` adds the same clause to its *not confirmed* reason.
 - **Fingerprint:** SHA-256 of each file's bytes with CRLF turned into LF, keyed by its path from the registry's directory. A `depends` path that does not exist is recorded as `null`, so its later appearance also counts as a change.
+- **Criteria (D45 C):** `criteria` keeps what the run was judged against: `statement`, the SHA-256 (lower-case hex) of the UTF-8 bytes of the rule's `statement` as the registry gave it when `probe record` ran (the text as YAML parses it, so re-wrapping a folded scalar that yields the same text is no change, while any change to the text is one); and `expect`, the probe's `expect` text for this test, or `null` when the probe gave none. The key is optional: an entry written by 0.0.21 has none and is still read without error. `touches`, `violation`, `revert`, `patch`, the rule's other fields and the `expect` of other tests are not part of the criteria.
 - **Relation to the provenance manifest:** `reports` are the SHA-256 values from the sidecars. The record does not copy runs, directories, host data or failure messages; the reports themselves stay where the CI put them and are not committed. A record is a statement that these hashes were judged, not a copy of the evidence. It is not signed, and anyone who can commit can write one.
 - An entry whose test is no longer linked, or whose probe is gone from the probe file, is kept and ignored by `check` (counted, see below). Deleting entries is a hand edit.
 
@@ -239,23 +260,36 @@ Only when `invariants.probes.yaml` exists beside the registry. For each probe an
 
 | State | When |
 |---|---|
-| **confirmed** | an entry with outcome `detected` whose fingerprint equals the files now |
-| **needs re-confirmation** | an entry exists, but at least one fingerprinted file differs now (the message names which) |
-| **not confirmed** | no entry (reason `never probed`), or an entry with outcome `not detected` and an equal fingerprint (reason `not detected by probe <id>`) |
+| **confirmed** | an entry with outcome `detected` whose fingerprint equals the files now and whose criteria equal the registry and the probe file now |
+| **needs re-confirmation** | an entry exists, but at least one fingerprinted file differs now, or its criteria differ now (the rule's statement, or `expect` for this test: added, changed or removed), or it has no criteria (recorded before criteria were kept, by 0.0.21); the message names which (D45 C) |
+| **not confirmed** | no entry (reason `never probed`), or an entry with outcome `not detected`, an equal fingerprint and equal criteria (reason `not detected by probe <id>`) |
+
+The criteria apply to every entry, *not detected* ones too: a test judged against another statement of the rule was judged against another promise.
 
 Human output, after the existing lines and before `--base`'s contract-change line:
 
 ```text
 ⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at ecdfde6 (this says nothing about the product code)
 ⚠ INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at ecdfde6
-Probes: 0 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 1 not confirmed (1 probe, 1 of 3 rules probed)
+Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 1 needs re-confirmation; 1 not confirmed (1 probe, 1 of 3 rules probed)
 ```
+
+The criteria warnings (D45 C) name what changed, in the same sentence as a changed file:
+
+```text
+⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: the rule's statement changed since it detected the planted violation at ecdfde6 (this says nothing about the product code)
+⚠ INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative needs re-confirmation for probe INV-01-no-clamp: expect for this test changed since it detected the planted violation at ecdfde6 (this says nothing about the product code)
+⚠ INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative needs re-confirmation for probe INV-01-no-clamp: its entry was recorded before criteria were kept (the rule's statement and expect); record the probe again (this says nothing about the product code)
+```
+
+The parenthesis after *confirmed* (D45 B) splits the confirmed count: *assertion compared* (the failure message contained `expect`) and *failure not compared* (no `expect`; the test failed, for whatever reason). The two always add up to the confirmed count.
 
 - *confirmed* and *never probed* are counted only, not listed one by one.
 - The two warnings have the codes `probe-needs-reconfirmation` and `probe-not-detected`. They never change the exit code (Q6).
 - Cases 3 and 6 both give *needs re-confirmation*: statically a weakened test and a safe refactor look the same, and the message says only what is known, "changed". A new probe run separates them: case 7 becomes *confirmed*, case 4 *not detected*.
-- With `--json`, only when the probe file exists: a top-level `probes` object `{ "file", "recordFile", "summary": { "confirmed", "needsReconfirmation", "notConfirmed", "rulesProbed", "staleEntries" }, "tests": [ { "probe", "rule", "test", "state", "reason", "changed": [], "violationCommit" } ] }`. `state` and `reason` are open sets. Nothing else in the document changes. (Ask First: approved as Q5.)
-- `check` reads the probe file, the record file, and the `depends` files, as text, at most 64 KiB, 1 MiB and 64 MiB respectively, not following symbolic links. It never opens `patch`. It reads no report for this, runs nothing, writes nothing, and makes no network call. States come from the work tree and need no `--report`.
+- With `--json`, only when the probe file exists: a top-level `probes` object `{ "file", "recordFile", "summary": { "confirmed", "needsReconfirmation", "notConfirmed", "rulesProbed", "staleEntries", "confirmedAssertionCompared", "confirmedFailureNotCompared" }, "tests": [ { "probe", "rule", "test", "state", "reason", "changed": [], "criteriaChanged": [], "violationCommit" } ] }`. `state` and `reason` are open sets. Nothing else in the document changes. (Ask First: approved as Q5; the two summary counts and `criteriaChanged` are added by D45, nothing renamed or removed.)
+- `criteriaChanged` (D45 C) lists what of the criteria differs now: `statement`, `expect`, or both, in that order; empty otherwise. An entry without criteria has reason `recorded before criteria were kept` and an empty `criteriaChanged`; any other *needs re-confirmation* keeps reason `changed`. `changed` still lists only fingerprinted files.
+- `check` reads the probe file, the record file, and the `depends` files, as text, at most 64 KiB, 1 MiB and 64 MiB respectively, not following symbolic links. It never opens `patch`. It reads no report for this, runs nothing, writes nothing, and makes no network call. States come from the work tree and need no `--report`. The rule's statement for the criteria comes from the registry `check` has already read; no other file is opened for it.
 
 ### A planted report given to `check --report` (Q7)
 
@@ -271,8 +305,8 @@ These words are used only as listed, in the CLI, the docs, the Action and any ex
 
 | Situation | Words used | Words never used |
 |---|---|---|
-| a probe run | *planted violation*, *probe*, *detected*, *not detected*, *inconclusive* | regression, fault, bug, failure of the product, verified, attested, certified, proven |
-| a test edited since its confirmation | *changed since it detected the planted violation*, *needs re-confirmation* | weakened, protection lost, broken |
+| a probe run | *planted violation*, *probe*, *detected*, *not detected*, *inconclusive*, *ended with an error, not a failed assertion* (D45) | regression, fault, bug, failure of the product, verified, attested, certified, proven |
+| a test edited since its confirmation, or its criteria changed (D45) | *changed since it detected the planted violation*, *needs re-confirmation*, *recorded before criteria were kept* | weakened, protection lost, broken |
 | a later probe run that a previously detecting test no longer detects | *no longer detects planted violation <id> (detected it at <commit>)*, a reason to review | regression, violation reproduced, protection lost |
 | a real failing test in a real report | the existing *linked test failed in a report* | planted, probe |
 
@@ -303,14 +337,14 @@ The third row is what D42 calls proof that protection was lost; the tool never p
 
 ### Market comparison (from memory, not re-checked in this session: no web search was used)
 
-Mutation-testing tools (Stryker, PIT, mutmut, cargo-mutants) generate many violations automatically, run the tests, and classify each mutant roughly as *killed*, *survived*, *no coverage*, *timeout* or *runtime/compile error*. What they get right and this spec copies: the outcome is per mutant and test, and a compile error is its own outcome, never a "kill" (our *inconclusive*). Where we differ: they also separate runtime errors from kills; we can do so only when `expect` is given, and say so otherwise. Some keep results between runs and reuse them only while the source and test files are unchanged, which is our fingerprint rule. What we skip: generating mutants and running tests, which need a sandbox (D05) and are not wanted in the first version. What they do not do: tie a mutant to a stated promise, or keep the result as reviewable evidence in the repository.
+Mutation-testing tools (Stryker, PIT, mutmut, cargo-mutants) generate many violations automatically, run the tests, and classify each mutant roughly as *killed*, *survived*, *no coverage*, *timeout* or *runtime/compile error*. What they get right and this spec copies: the outcome is per mutant and test, and a compile error is its own outcome, never a "kill" (our *inconclusive*). Where we differ: they also separate runtime errors from kills; we can do so in Vitest/Jest JSON only when `expect` is given, and say so otherwise; in JUnit an `<error>` without `expect` is never a detection (D45 A). Some keep results between runs and reuse them only while the source and test files are unchanged, which is our fingerprint rule. What we skip: generating mutants and running tests, which need a sandbox (D05) and are not wanted in the first version. What they do not do: tie a mutant to a stated promise, or keep the result as reviewable evidence in the repository.
 
 ## 📝 Delta
 
 ### Capability: violation-probe (new)
 
 #### ADDED Requirement: Recording a probe
-The system SHALL, for `invariantly probe record <id> --correct … --violation …`, judge each active linked test of the probe's rule from the two sets of stamped reports, write an entry `detected` or `not detected` with the fingerprint of the test file and the probe's `depends` files, write nothing for an inconclusive test, write no file but `invariants.probes.record.json` through `.invariants.probes.record.json.tmp` and `rename`, and start no process, open no network connection and make no AI call.
+The system SHALL, for `invariantly probe record <id> --correct … --violation …`, judge each active linked test of the probe's rule from the two sets of stamped reports, write an entry `detected` or `not detected` with the fingerprint of the test file and the probe's `depends` files and the criteria of the run (D45), write nothing for an inconclusive test (also a test that ended with JUnit `<error>` entries only and has no `expect`), write no file but `invariants.probes.record.json` through `.invariants.probes.record.json.tmp` and `rename`, and start no process, open no network connection and make no AI call.
 
 ##### Scenario: Both layers detect
 - WHEN case 1 and case 2 reports are recorded for probe `INV-01-no-clamp`
@@ -337,12 +371,21 @@ The system SHALL, for `invariantly probe record <id> --correct … --violation �
 - WHEN case 9's report is the violation report
 - THEN every test is *inconclusive: not executed* and nothing is written (exit `2`)
 
+##### Scenario: Setup error is not a detection (D45 A)
+- WHEN a pytest JUnit violation report gives the linked test only an `<error>` (setup failed) and the probe has no `expect` for it
+- THEN that test is *inconclusive: it ended with an error, not a failed assertion* and no entry is written for it
+- AND with an `expect` the error message contains, it is *detected*, `assertion: compared`; with one it does not contain, *failed for another reason*
+
+##### Scenario: Criteria recorded (D45 C)
+- WHEN an entry is written
+- THEN it carries `criteria` with the SHA-256 of the rule's statement and the `expect` text for that test, or `null`
+
 ##### Scenario: Unstamped or unmarked report
 - WHEN a violation report has no sidecar, or its manifest has no `probe`, or a correct report has one
 - THEN exit `2`, nothing written
 
 #### ADDED Requirement: Probe states in check
-The system SHALL, when `invariants.probes.yaml` exists beside the registry, show for each probe and active linked test of its rule one of *confirmed*, *needs re-confirmation*, *not confirmed*, from the record file and the bytes of the fingerprinted files in the work tree, SHALL NOT change any exit code for it, and SHALL produce the output of 0.0.20 byte for byte when the probe file does not exist and no named report's manifest carries `probe`.
+The system SHALL, when `invariants.probes.yaml` exists beside the registry, show for each probe and active linked test of its rule one of *confirmed*, *needs re-confirmation*, *not confirmed*, from the record file, the bytes of the fingerprinted files in the work tree, the rule's statement in the registry and the probe's `expect` text (D45), SHALL NOT change any exit code for it, and SHALL produce the output of 0.0.20 byte for byte when the probe file does not exist and no named report's manifest carries `probe`.
 
 ##### Scenario: Confirmation kept
 - WHEN both tests were recorded `detected` and nothing changed
@@ -355,6 +398,22 @@ The system SHALL, when `invariants.probes.yaml` exists beside the registry, show
 ##### Scenario: Listed helper edited (case 12)
 - WHEN `test/helpers/assert.ts` is listed in `depends` and edited
 - THEN the state is *needs re-confirmation* naming the helper
+
+##### Scenario: Criteria changed (D45 C)
+- WHEN a test was recorded `detected`, and then `expect` for it is added, changed or removed, or the rule's statement changes under the same id
+- THEN its state is *needs re-confirmation*, the warning names the rule's statement or expect, `criteriaChanged` lists it, the exit code is unchanged, and recording the probe again makes it *confirmed*
+
+##### Scenario: Not part of the criteria (D45 C)
+- WHEN only the probe's `touches` or `violation` text changes
+- THEN the state stays as it was
+
+##### Scenario: Recorded before criteria were kept (D45 C)
+- WHEN the record was written by 0.0.21 (an entry without `criteria`)
+- THEN it is read without error and the state is *needs re-confirmation* with reason `recorded before criteria were kept`
+
+##### Scenario: How strong the evidence is (D45 B)
+- WHEN confirmed tests include some recorded with `assertion: compared` and some with `not compared`
+- THEN the *Probes* line says `(<n> assertion compared, <m> failure not compared)` after the confirmed count, and `probes.summary` has `confirmedAssertionCompared` and `confirmedFailureNotCompared`
 
 ##### Scenario: No probe file
 - WHEN `invariants.probes.yaml` does not exist and no report given to `--report` was stamped with `--probe`
@@ -448,6 +507,7 @@ Relies on D42 (steps -4 and -3; planted never counts as the summit; "proof of pr
 | 1a | `stamp --probe`, the `planted` status in `check --report` | Case 2's report stamped with `--probe` and passed to `check --report --require-execution`: exit `1`, `INV-01` not covered, one `report-planted` warning, no *linked test failed* warning; with `--require-provenance`: exit `2` naming the probe. Case 1's report unchanged byte for byte. |
 | 1b | the probe file, its schema, `probe record` | Replay cases 1–12 of the minimal example as fixtures through the built CLI: cases 1+2 → two `detected`, exit `0`; 3+4 → one `not detected`, exit `1`; 5′+5, where 5′ is correct code with case 5's weakened tests → *not detected by any linked test*, exit `1` (1+5 itself → *tests differ between the runs*, exit `2`: both test files differ between the two commits; corrected in the phase-1b implementation PR); 1+8 with `touches` → *not applied*, exit `2`; 1+9 → *not executed*, exit `2`; 1+10 with `expect` → *failed for another reason*; 1+10 without `expect` → `detected (failure not compared)`; 11+12 with the helper in `depends` → *tests differ between the runs* (the helper changed between them), exit `2`; 11′+12, where 11′ is case 11's tree with the emptied helper and correct code → unit `not detected`, exit `1`; a pytest JUnit pair of cases 1+2 → two `detected`. |
 | 1c | probe states in `check` | After 1+2 are recorded: case 3's tree → *needs re-confirmation* for the unit test, exit unchanged; case 6's tree → the same text; recording 6+7 → *confirmed*, recording 3+4 → *not confirmed (not detected)*; after 11+7′ (case 11's tree with the violation) is recorded as `detected`, emptying the listed helper → *needs re-confirmation* naming the helper; then recording 11′+12 → *not confirmed* with *no longer detects planted violation*; without a probe file every golden of 0.0.20 holds. **Noise measure:** a fixture that adds a neighbouring test to `test/price.test.ts` without touching the linked declaration; the replay reports two counts, *needs re-confirmation* for an unchanged declaration (expected: 1, this fixture) and for a real change (expected: 3, cases 3 and 6 and the helper). |
+| 1d (D45) | `<error>` is not a detection; compared and not-compared counts; criteria in the record | Through the built CLI: a pytest JUnit violation report where the linked test has only a setup `<error>`: without `expect` it is inconclusive and nothing is written for it; with a matching `expect` *detected, assertion compared*; with a non-matching `expect` inconclusive as before. A recorded, confirmed test, then each of `expect` added, changed, removed, and the rule's statement changed under the same id: *needs re-confirmation* naming the cause; recording again returns it to *confirmed*. Changing only `touches` or the `violation` text leaves the state unchanged (the documented limit). A record without `criteria` (as 0.0.21 writes it) is read without error and gives *needs re-confirmation*. The *Probes* line and `probes.summary` show both counts. No exit code of `check` changes; without a probe file every output of `check` is byte for byte the same. |
 | 2 | docs, the Action's *Probes* line, a manual walkthrough | *(Gating: implemented as `packages/cli/test/action-probe-replay.test.ts`, through the built CLI of 0.0.21's code; Informative: not done.)* **Gating:** the scripted replay of cases 1–12 through the released CLI and the Action's renderer: weakened (3) and refactored (6) both read *needs re-confirmation* before re-probing, and *not confirmed* / *confirmed* after; a test greps every output for the *never used* words and finds none. **Informative:** the owner repeats the 11-run pilot experiment by hand on the private pilot and records the result, including the noise measure: how many *needs re-confirmation* states came from an edit elsewhere in the same file while the linked test's own declaration did not change, next to the count of real changes. |
 
 ## 📋 Implementation Plan
@@ -487,4 +547,7 @@ Relies on D42 (steps -4 and -3; planted never counts as the summit; "proof of pr
 - **The record is a claim.** It is not signed; a hand edit or a fabricated report with a matching sidecar passes, like provenance today.
 - **No gate yet.** Until the follow-up spec ships, a *needs re-confirmation* warning can be ignored in CI.
 - **Older CLIs** count planted reports as evidence: both `stamp` and `check` must be 0.0.21 or later.
+- **Not part of the criteria (D45 C):** `touches` and the `violation` text are not kept with an entry, so editing them leaves a *confirmed* state as it was, though the probe may now describe another violation. Neither are `revert`, `patch`, the rule's other fields, or the code the probe's violation was planted in. Record the probe again after changing what it means.
+- **Older CLIs and criteria (D45 C):** 0.0.21 ignores `criteria`: its `check` shows *confirmed* where a later one says *needs re-confirmation*, and its `probe record` writes replaced entries without `criteria`, which a later `check` then shows as *recorded before criteria were kept*.
+- **An `expect` decides what counts (D45 A):** with `expect`, a JUnit `<error>` whose message contains the text is *detected, assertion compared*. The text is the person's claim about the message; the tool does not check that it names an assertion.
 - **Measured only on Vitest JSON** here; JUnit failure messages (pytest) are designed but not measured in this spec, because pytest was not available in the session that wrote it. Phase 1b's fixtures must include a pytest JUnit case.

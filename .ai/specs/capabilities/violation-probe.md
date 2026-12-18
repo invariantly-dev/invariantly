@@ -5,7 +5,7 @@ Records, per linked test, whether it detected one named, hand-planted violation 
 Reference: [`docs/commands.md`](../../../docs/commands.md#record-a-probe-probe-record) (*Record a probe*, *What `check` shows: probe states*); the loop by hand: [`docs/getting-started.md`](../../../docs/getting-started.md#would-a-test-catch-a-violation-probes); the Action: [`docs/github-action.md`](../../../docs/github-action.md#probe-states).
 
 ## Requirement: Recording a probe (INV-37, INV-38)
-The system SHALL, for `invariantly probe record <id> --correct … --violation …`, judge each active linked test of the probe's rule from the two sets of stamped reports, write an entry `detected` or `not detected` with the fingerprint of the test file and the probe's `depends` files, write nothing for an inconclusive test, write no file but `invariants.probes.record.json` through `.invariants.probes.record.json.tmp` and `rename`, and start no process, open no network connection and make no AI call.
+The system SHALL, for `invariantly probe record <id> --correct … --violation …`, judge each active linked test of the probe's rule from the two sets of stamped reports, write an entry `detected` or `not detected` with the fingerprint of the test file and the probe's `depends` files and the criteria of the run (owner decision D45: the SHA-256 of the rule's statement and the `expect` text for that test, or `null`), write nothing for an inconclusive test (also a test that ended with JUnit `<error>` entries only and has no `expect`), write no file but `invariants.probes.record.json` through `.invariants.probes.record.json.tmp` and `rename`, and start no process, open no network connection and make no AI call.
 
 ### Scenario: Both layers detect
 - WHEN case 1 and case 2 reports are recorded for probe `INV-01-no-clamp`
@@ -32,16 +32,25 @@ The system SHALL, for `invariantly probe record <id> --correct … --violation �
 - WHEN case 9's report is the violation report
 - THEN every test is *inconclusive: not executed* and nothing is written (exit `2`)
 
+### Scenario: Setup error is not a detection (D45)
+- WHEN a pytest JUnit violation report gives the linked test only an `<error>` (setup failed) and the probe has no `expect` for it
+- THEN that test is *inconclusive: it ended with an error, not a failed assertion* and no entry is written for it
+- AND with an `expect` the error message contains, it is *detected*, `assertion: compared`; with one it does not contain, *failed for another reason*
+
+### Scenario: Criteria recorded (D45)
+- WHEN an entry is written
+- THEN it carries `criteria` with the SHA-256 of the rule's statement and the `expect` text for that test, or `null`
+
 ### Scenario: Unstamped or unmarked report
 - WHEN a violation report has no sidecar, or its manifest has no `probe`, or a correct report has one
 - THEN exit `2`, nothing written
 
-Frozen by: `packages/cli/test/probe-record.test.ts`, `packages/cli/test/probe.test.ts`, `packages/cli/test/probe-golden.test.ts`, `packages/cli/test/action-probe-replay.test.ts` (cases 1 to 12 replayed)
+Frozen by: `packages/cli/test/probe-record.test.ts`, `packages/cli/test/probe.test.ts`, `packages/cli/test/probe-golden.test.ts`, `packages/cli/test/action-probe-replay.test.ts` (cases 1 to 12 replayed), `packages/cli/test/probe-criteria.test.ts` (D45)
 
-Source: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1b)
+Source: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1b; Amendment D45, phase 1d)
 
 ## Requirement: Probe states in check (INV-39, INV-23)
-The system SHALL, when `invariants.probes.yaml` exists beside the registry, show for each probe and active linked test of its rule one of *confirmed*, *needs re-confirmation*, *not confirmed*, from the record file and the bytes of the fingerprinted files in the work tree, SHALL NOT change any exit code for it, and SHALL produce the output of 0.0.20 byte for byte when the probe file does not exist and no named report's manifest carries `probe`.
+The system SHALL, when `invariants.probes.yaml` exists beside the registry, show for each probe and active linked test of its rule one of *confirmed*, *needs re-confirmation*, *not confirmed*, from the record file, the bytes of the fingerprinted files in the work tree, the rule's statement in the registry and the probe's `expect` text (D45: an entry whose criteria differ now, or that has none, needs re-confirmation), SHALL NOT change any exit code for it, and SHALL produce the output of 0.0.20 byte for byte when the probe file does not exist and no named report's manifest carries `probe`.
 
 ### Scenario: Confirmation kept
 - WHEN both tests were recorded `detected` and nothing changed
@@ -55,19 +64,35 @@ The system SHALL, when `invariants.probes.yaml` exists beside the registry, show
 - WHEN `test/helpers/assert.ts` is listed in `depends` and edited
 - THEN the state is *needs re-confirmation* naming the helper
 
+### Scenario: Criteria changed (D45)
+- WHEN a test was recorded `detected`, and then `expect` for it is added, changed or removed, or the rule's statement changes under the same id
+- THEN its state is *needs re-confirmation*, the warning names the rule's statement or expect, `criteriaChanged` lists it, the exit code is unchanged, and recording the probe again makes it *confirmed*
+
+### Scenario: Not part of the criteria (D45)
+- WHEN only the probe's `touches` or `violation` text changes
+- THEN the state stays as it was
+
+### Scenario: Recorded before criteria were kept (D45)
+- WHEN the record was written by 0.0.21 (an entry without `criteria`)
+- THEN it is read without error and the state is *needs re-confirmation* with reason `recorded before criteria were kept`
+
+### Scenario: How strong the evidence is (D45)
+- WHEN confirmed tests include some recorded with `assertion: compared` and some with `not compared`
+- THEN the *Probes* line says `(<n> assertion compared, <m> failure not compared)` after the confirmed count, and `probes.summary` has `confirmedAssertionCompared` and `confirmedFailureNotCompared`
+
 ### Scenario: No probe file
 - WHEN `invariants.probes.yaml` does not exist and no report given to `--report` was stamped with `--probe`
 - THEN stdout, stderr, `--json` and the exit code equal 0.0.20's
 
 ### Scenario: The GitHub Action's summary (phase 2)
 - WHEN the `check --json` document the Action renders has a `probes` object
-- THEN the job summary and the log gain one *Probes* line (the CLI's line without the number of probes), before the contract-change line; the probe warnings are listed with the other warnings; unknown `state` and `reason` values render without error; a malformed `probes` object is one line; the job result is the CLI's exit code in every case; without `probes` the summary and the log are byte-identical to those before the line existed
+- THEN the job summary and the log gain one *Probes* line (the CLI's line without the number of probes), before the contract-change line; the probe warnings are listed with the other warnings; the two confirmed counts from `probes.summary` are shown when present, and a document of 0.0.21 without them renders the line without them, with the same result (D45); unknown `state` and `reason` values render without error, at most five unknown state names listed, then `and N more`; a malformed `probes` object is one line; the job result is the CLI's exit code in every case; without `probes` the summary and the log are byte-identical to those before the line existed
 
-Frozen by: `packages/cli/test/probe-states.test.ts`, `packages/cli/test/probe-states-golden.test.ts`, `packages/cli/test/action-probes.test.ts`, `packages/cli/test/action-probes-golden.test.ts`, `packages/cli/test/action-probe-replay.test.ts`
+Frozen by: `packages/cli/test/probe-states.test.ts`, `packages/cli/test/probe-states-golden.test.ts`, `packages/cli/test/action-probes.test.ts`, `packages/cli/test/action-probes-golden.test.ts`, `packages/cli/test/action-probe-replay.test.ts`, `packages/cli/test/probe-criteria.test.ts` (D45)
 
-Source: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1c; the Action: phase 2)
+Source: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1c; the Action: phase 2; Amendment D45, phase 1d)
 
 ## Vocabulary
 The words of the spec's *Vocabulary* table are the only ones used for a probe run, an edited test and a later probe run, in the CLI, the docs and the Action; tests pin them (`NEVER` in `packages/cli/test/probe-fixture.ts`).
 
-Known limits: a violation in code the test never reaches looks like a test that misses it (`touches` narrows it); dependencies not listed in `depends` keep a stale *confirmed*; one probe is one violation; the record is not signed; no gate yet (a later spec).
+Known limits: a violation in code the test never reaches looks like a test that misses it (`touches` narrows it); dependencies not listed in `depends` keep a stale *confirmed*; `touches` and the `violation` text are not part of a confirmation's criteria, so editing them keeps *confirmed* (D45); a CLI of 0.0.21 ignores criteria; one probe is one violation; the record is not signed; no gate yet (a later spec).

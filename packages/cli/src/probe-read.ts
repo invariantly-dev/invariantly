@@ -122,10 +122,39 @@ export interface RecordEntry {
   fingerprint: Record<string, string | null>;
   correct: { commit: string; reports: string[] };
   violation: { commit: string; reports: string[] };
+  /**
+   * The criteria the run was judged against (owner decision D45): `statement`, the SHA-256 of the rule's statement as
+   * the registry gave it (`statementHash`); `expect`, the probe's `expect` text for this test, or null when it gave
+   * none. Absent in an entry written by 0.0.21; `check` then asks for re-confirmation.
+   */
+  criteria?: Criteria;
   /** The outcome and violation commit of the entry this one replaced; absent when it replaced none. */
   previous?: { outcome: RecordedOutcome; violationCommit: string };
   recordedAt: string;
   tool: string;
+}
+
+/** What a probe run was judged against (D45): not `touches`, not the `violation` text. */
+export interface Criteria {
+  statement: string;
+  expect: string | null;
+}
+
+/** SHA-256, lower-case hex, of the UTF-8 bytes of a rule's statement as the registry gives it (YAML-parsed). Pure. */
+export function statementHash(statement: string): string {
+  return createHash("sha256").update(Buffer.from(statement, "utf8")).digest("hex");
+}
+
+/**
+ * What of an entry's criteria differs from the criteria now, in the order `statement`, `expect`. Pure.
+ * `undefined` when the entry has no criteria (recorded before criteria were kept).
+ */
+export function criteriaChanges(recorded: Criteria | undefined, now: Criteria): ("statement" | "expect")[] | undefined {
+  if (recorded === undefined) return undefined;
+  const changed: ("statement" | "expect")[] = [];
+  if (recorded.statement !== now.statement) changed.push("statement");
+  if (recorded.expect !== now.expect) changed.push("expect");
+  return changed;
 }
 
 export interface ProbeRecord {
@@ -170,6 +199,12 @@ export function parseRecord(text: string): RecordFileResult {
     const fingerprint = obj(e.fingerprint);
     if (!fingerprint || !Object.values(fingerprint).every((h) => h === null || (typeof h === "string" && HEX64.test(h)))) return bad("fingerprint is not a map of SHA-256 values");
     if (!side(e.correct) || !side(e.violation)) return bad("correct or violation is not { commit, reports }");
+    if (e.criteria !== undefined) {
+      const c = obj(e.criteria);
+      if (!c || typeof c.statement !== "string" || !HEX64.test(c.statement) || (c.expect !== null && typeof c.expect !== "string")) {
+        return bad("criteria is not { statement, expect }");
+      }
+    }
     if (e.previous !== undefined) {
       const p = obj(e.previous);
       if (!p || (p.outcome !== "detected" && p.outcome !== "not detected") || typeof p.violationCommit !== "string" || !HEX40.test(p.violationCommit)) {

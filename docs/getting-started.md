@@ -145,10 +145,10 @@ From now on `check` shows one state per probe and linked test. Before the first 
 ```text
 $ npx @invariantly/cli check
 ✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
 ```
 
-Optional keys: `depends` lists files the tests rely on (a helper, a fixture, the runner configuration), so that an edit there is seen too; `expect` gives, per linked test, a text its failure message must contain, so that a crash is not taken for a failed assertion. See [the probe file](commands.md#the-probe-file-invariantsprobesyaml).
+Optional keys: `depends` lists files the tests rely on (a helper, a fixture, the runner configuration), so that an edit there is seen too; `expect` gives, per linked test, a text its failure message must contain, so that a crash is not taken for a failed assertion. (The parenthesis after *confirmed* in the *Probes* line, since the next release, counts the confirmations with the assertion compared and with the failure not compared, so you can see how many rest on an `expect`.) See [the probe file](commands.md#the-probe-file-invariantsprobesyaml).
 
 ### 2. Run the loop
 
@@ -178,14 +178,14 @@ probe INV-01-no-clamp (planted violation of INV-01), correct 5aff454, planted 93
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ```
 
-A test can also be *inconclusive* (the test files differ between the two runs, the correct run was not green for it, the violation was not applied, it was not executed in the violation run, or it failed for another reason than `expect` names). An inconclusive test gets no entry; fix what the reason names and run the loop again.
+A test can also be *inconclusive* (the test files differ between the two runs, the correct run was not green for it, the violation was not applied, it was not executed in the violation run, it failed for another reason than `expect` names, or, since the next release, it ended with a JUnit `<error>` only, such as a pytest fixture failing on setup, and the probe has no `expect` for it). An inconclusive test gets no entry; fix what the reason names and run the loop again.
 
 ### 3. Read the states in `check`
 
 ```text
 $ npx @invariantly/cli check
 ✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
-Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ```
 
 Now someone edits `test/price.test.ts` and deletes the line `expect(discounted(1, 5)).toBe(0);`. Every test still passes, and `check` still exits `0`, but the state changes:
@@ -194,7 +194,7 @@ Now someone edits `test/price.test.ts` and deletes the line `expect(discounted(1
 $ npx @invariantly/cli check
 ✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
 ⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at 93c2593 (this says nothing about the product code)
-Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
 ```
 
 **On *needs re-confirmation*:** a file the result depends on changed. A test whose assertion was removed and a safe refactor of the same test read exactly the same here: `check` only knows that the file changed. Look at the change, then run the loop again on the current commit. Here the unit test passes with the planted violation, so `probe record` exits `1`:
@@ -207,13 +207,15 @@ and `check` shows:
 
 ```text
 ⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at be94f65; no longer detects planted violation INV-01-no-clamp (detected it at 93c2593)
-Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
+Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
 ```
 
 Had the edit been a safe refactor, the same run would have given *detected*, and the state would be *confirmed* again.
+
+(Since the next release) a confirmation also belongs to what it was judged against: the rule's statement and the probe's `expect` for that test. Reword the rule's statement, or add, change or remove an `expect`, and the test *needs re-confirmation* with the cause named, for example `… the rule's statement changed since it detected the planted violation at 93c2593 …`; record the probe again with your existing reports or a new run. A record written by 0.0.21 has no criteria, so each of its entries reads *needs re-confirmation* (`its entry was recorded before criteria were kept`) until you record the probe again. Editing `touches` or the `violation` text does **not** change the state: record the probe again yourself when you change what it describes.
 
 **On *not confirmed*:** either the probe was never run for this test (`never probed`: run the loop), or the test passed with the planted violation. Then there are two possibilities, and they look the same: the test does not detect this violation, or the change did not reach the code the test runs. Check first that the violation was planted where the test reaches it (`touches` narrows this down, it cannot rule it out). If it was, restore or add the assertion the test needs, commit, and run the loop again. *No longer detects planted violation* means an earlier run of the same probe was detected by this test: review what changed in the test since that commit.
 
 ### What *confirmed* does not mean
 
-*Confirmed* means: this linked test failed with this one planted violation, and its file and the files the probe lists in `depends` are byte for byte the files it had then (line endings aside). It does **not** mean that the test is sufficient or that the rule is protected: it says nothing about any other way to break the rule. It does not mean that the code is correct now, that nothing the test relies on changed outside the listed files, that the test failed on the right assertion (unless the probe gives `expect`), or that the record is genuine: the record is not signed, and anyone who can commit can write one, so review changes to it like code. The states are advisory: they never change the exit code of `check` or the result of the GitHub Action, which shows them as one *Probes* line in its job summary ([how](github-action.md#probe-states)). More in [What a green check means](green-check.md#would-the-linked-test-catch-a-violation).
+*Confirmed* means: this linked test failed with this one planted violation, its file and the files the probe lists in `depends` are byte for byte the files it had then (line endings aside), and the rule's statement and the probe's `expect` for it are the ones it was judged against. It does **not** mean that the test is sufficient or that the rule is protected: it says nothing about any other way to break the rule. It does not mean that the code is correct now, that nothing the test relies on changed outside the listed files, that the test failed on the right assertion (unless the probe gives `expect`), or that the record is genuine: the record is not signed, and anyone who can commit can write one, so review changes to it like code. The states are advisory: they never change the exit code of `check` or the result of the GitHub Action, which shows them as one *Probes* line in its job summary ([how](github-action.md#probe-states)). More in [What a green check means](green-check.md#would-the-linked-test-catch-a-violation).

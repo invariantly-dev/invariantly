@@ -5,9 +5,9 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { fingerprint } from "../src/probe.js";
+import { fingerprint, statementHash } from "../src/probe.js";
 import {
-  bin, CART_TEST, CASE_1, cli, FAILED, HELPER, NEVER, PRICE, PRICE_TEST, PRICE_TESTS, PROBE, PROBES, put, REPORT_ROOT, repository,
+  bin, CART_TEST, CASE_1, cli, FAILED, HELPER, NEVER, PRICE, PRICE_TEST, PRICE_TESTS, PROBE, PROBES, put, REGISTRY, REPORT_ROOT, repository,
   SLOW, vitestReport, type Outcome, type Output, type Repository,
 } from "./probe-fixture.js";
 
@@ -24,8 +24,11 @@ const PROBE_FILE = PROBES(`    depends: [${HELPER_PATH}]\n`);
 interface Doc {
   probes?: {
     file: string; recordFile: string;
-    summary: { confirmed: number; needsReconfirmation: number; notConfirmed: number; rulesProbed: number; staleEntries: number };
-    tests: { probe: string; rule: string; test: string; state: string; reason: string; changed: string[]; violationCommit: string | null }[];
+    summary: {
+      confirmed: number; needsReconfirmation: number; notConfirmed: number; rulesProbed: number; staleEntries: number;
+      confirmedAssertionCompared: number; confirmedFailureNotCompared: number;
+    };
+    tests: { probe: string; rule: string; test: string; state: string; reason: string; changed: string[]; criteriaChanged: string[]; violationCommit: string | null }[];
   };
   warnings: { code: string; message: string; path: string }[];
 }
@@ -164,8 +167,10 @@ describe("probe states in check (phase 1c acceptance probe)", () => {
     commits.c2 = run12.violation;
     expect(run12.out.status, run12.out.stderr).toBe(0);
     result = observe("after 1+2");
-    expect(result.doc.probes!.summary).toEqual({ confirmed: 2, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 1, staleEntries: 0 });
-    expect(result.text.stdout).toContain("Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)\n");
+    expect(result.doc.probes!.summary).toEqual({
+      confirmed: 2, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 1, staleEntries: 0, confirmedAssertionCompared: 0, confirmedFailureNotCompared: 2,
+    });
+    expect(result.text.stdout).toContain("Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)\n");
     expect(probeWarnings(result.doc)).toEqual([]);
 
     // Noise fixture: a neighbouring test added to test/price.test.ts; the linked declaration is untouched.
@@ -268,13 +273,15 @@ function readRecord(r: Repository): { probe: string; test: string; correct: { co
 // ---------------------------------------------------------------------------------------------
 
 const sha = (text: string) => fingerprint(Buffer.from(text));
+/** The criteria of a run against REGISTRY's INV-01 with no `expect` (owner decision D45). */
+const CRITERIA = { statement: statementHash(REGISTRY.split("statement: ")[1]!.split("\n")[0]!), expect: null };
 
-/** A record entry written by hand for the current tree: `detected` with the given fingerprint. */
+/** A record entry written by hand for the current tree: `detected` with the given fingerprint and today's criteria. */
 function entry(test: string, print: Record<string, string | null>, extra: object = {}) {
   return {
     probe: PROBE, rule: "INV-01", test, outcome: "detected", assertion: "not compared", fingerprint: print,
     correct: { commit: "a".repeat(40), reports: ["b".repeat(64)] }, violation: { commit: "c".repeat(40), reports: ["d".repeat(64)] },
-    recordedAt: "2026-12-18T10:00:00.000Z", tool: "@invariantly/cli@0.0.0", ...extra,
+    criteria: CRITERIA, recordedAt: "2026-12-18T10:00:00.000Z", tool: "@invariantly/cli@0.0.0", ...extra,
   };
 }
 const recordText = (entries: object[]) => `${JSON.stringify({ invariantlyProbeRecord: 1, entries }, null, 2)}\n`;
@@ -289,10 +296,12 @@ describe("probe states in check: edge cases", () => {
     let { doc, text } = check(r);
     expect(doc.probes!.tests.map((t) => t.reason)).toEqual(["never probed", "never probed"]);
     expect(probeWarnings(doc)).toEqual([]);
-    expect(text.stdout).toContain("Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)\n");
+    expect(text.stdout).toContain("Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)\n");
     put(r.dir, { "invariants.probes.record.json": confirmedRecord() });
     ({ doc } = check(r));
-    expect(doc.probes!.summary).toEqual({ confirmed: 2, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 1, staleEntries: 0 });
+    expect(doc.probes!.summary).toEqual({
+      confirmed: 2, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 1, staleEntries: 0, confirmedAssertionCompared: 0, confirmedFailureNotCompared: 2,
+    });
     expect(doc.probes!.file).toBe("invariants.probes.yaml");
     expect(doc.probes!.recordFile).toBe("invariants.probes.record.json");
     // CRLF line endings only: no change (on purpose).
@@ -357,7 +366,7 @@ describe("probe states in check: edge cases", () => {
       }]);
       expect(doc.probes!.tests.map((t) => [t.state, t.reason]), label).toEqual([["not confirmed", "never probed"], ["not confirmed", "never probed"]]);
       expect(doc.probes!.summary.staleEntries, label).toBe(0);
-      expect(text.stdout, label).toContain("Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed");
+      expect(text.stdout, label).toContain("Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed");
       expectAdvisoryOnly(r);
     }
   }, REPLAY);
@@ -412,7 +421,9 @@ describe("probe states in check: edge cases", () => {
       ]),
     });
     const { doc } = check(r);
-    expect(doc.probes!.summary).toEqual({ confirmed: 1, needsReconfirmation: 0, notConfirmed: 1, rulesProbed: 1, staleEntries: 2 });
+    expect(doc.probes!.summary).toEqual({
+      confirmed: 1, needsReconfirmation: 0, notConfirmed: 1, rulesProbed: 1, staleEntries: 2, confirmedAssertionCompared: 0, confirmedFailureNotCompared: 1,
+    });
     expect(stateOf(doc, PRICE_TEST)).toMatchObject({ state: "not confirmed", reason: "never probed", violationCommit: null });
   }, SLOW);
 
@@ -431,7 +442,7 @@ describe("probe states in check: edge cases", () => {
       ["INV-01-throws", CART_TEST, "not confirmed"], ["INV-01-throws", PRICE_TEST, "not confirmed"],
     ]);
     expect(text.stderr).toContain(`⚠ INV-01: ${PRICE_TEST} needs re-confirmation for probe ${PROBE}: test/price.test.ts changed since it did not detect the planted violation at ccccccc (this says nothing about the product code)\n`);
-    expect(text.stdout).toContain("Probes: 0 of 4 linked tests confirmed by a planted violation; 1 needs re-confirmation; 3 not confirmed (2 probes, 1 of 1 rules probed)\n");
+    expect(text.stdout).toContain("Probes: 0 of 4 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 1 needs re-confirmation; 3 not confirmed (2 probes, 1 of 1 rules probed)\n");
   }, SLOW);
 
   it("[INV-39] no state for an invalid registry; the probe file does not change its output or exit code", () => {
