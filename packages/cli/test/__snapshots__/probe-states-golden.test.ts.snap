@@ -1,0 +1,2470 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization before probe states in check (phase 1c): no probe file > [INV-08] [INV-09] check after a test edit since the base, and with a rule without a test 1`] = `
+{
+  "after": {
+    "base": {
+      "json": {
+        "status": 1,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+      },
+      "text": {
+        "status": 1,
+        "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-02  no active test
+",
+        "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
+⚑ contract-change since base: 1 reason(s)
+  registry  invariants.yaml  INV-02
+",
+      },
+    },
+    "ok advisory": {
+      "json": {
+        "status": 1,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok2.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<untested>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": false,
+      "executed": null
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<untested>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+      },
+      "text": {
+        "status": 1,
+        "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-02  no active test
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (<untested7>); run not compared
+",
+        "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
+",
+      },
+    },
+    "ok both strict, base": {
+      "json": {
+        "status": 1,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok2.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<untested>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": false,
+      "executed": null
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<untested>",
+    "run": null
+  },
+  "contractChange": {
+    "changed": true,
+    "reasons": [
+      {
+        "kind": "registry",
+        "path": "invariants.yaml",
+        "ruleId": "INV-02"
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+      },
+      "text": {
+        "status": 1,
+        "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-02  no active test
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 1 of 1 reports match this commit (<untested7>); run not compared
+",
+        "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
+⚑ contract-change since base: 1 reason(s)
+  registry  invariants.yaml  INV-02
+",
+      },
+    },
+    "ok require-execution": {
+      "json": {
+        "status": 1,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok2.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<untested>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": false,
+      "executed": null
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<untested>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+      },
+      "text": {
+        "status": 1,
+        "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-02  no active test
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<untested7>); run not compared
+",
+        "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
+",
+      },
+    },
+    "ok require-provenance": {
+      "json": {
+        "status": 1,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok2.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<untested>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    },
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "linked": false,
+      "executed": null
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<untested>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+      },
+      "text": {
+        "status": 1,
+        "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-02  no active test
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (<untested7>); run not compared
+",
+        "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
+",
+      },
+    },
+    "plain": {
+      "json": {
+        "status": 1,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 2,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [
+    {
+      "id": "INV-02",
+      "path": "/rules/1",
+      "skipped": 0
+    }
+  ],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": [
+    {
+      "code": "rules-not-approved",
+      "message": "1 of 2 rules are not approved yet (proposed 1, to-confirm 0)",
+      "path": "invariants.yaml"
+    }
+  ]
+}
+",
+      },
+      "text": {
+        "status": 1,
+        "stderr": "✖ invariants.yaml: 1 problem(s) (2 test file(s))
+  INV-02  no active test
+",
+        "stdout": "ℹ 1 of 2 rules are not approved yet (proposed 1, to-confirm 0)
+",
+      },
+    },
+  },
+  "before": {
+    "base": {
+      "json": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+      },
+      "text": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+✔ no contract change since base
+",
+      },
+    },
+    "ok advisory": {
+      "json": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<weakened>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<weakened>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+      },
+      "text": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (<weakened7>); run not compared
+",
+      },
+    },
+    "ok both strict, base": {
+      "json": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<weakened>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<weakened>",
+    "run": null
+  },
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+      },
+      "text": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 1 of 1 reports match this commit (<weakened7>); run not compared
+✔ no contract change since base
+",
+      },
+    },
+    "ok require-execution": {
+      "json": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<weakened>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<weakened>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+      },
+      "text": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<weakened7>); run not compared
+",
+      },
+    },
+    "ok require-provenance": {
+      "json": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<weakened>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<weakened>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+      },
+      "text": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (<weakened7>); run not compared
+",
+      },
+    },
+    "plain": {
+      "json": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+      },
+      "text": {
+        "status": 0,
+        "stderr": "",
+        "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+",
+      },
+    },
+  },
+}
+`;
+
+exports[`characterization before probe states in check (phase 1c): no probe file > [INV-08] [INV-23] check on the minimal example, every mode, correct and planted reports 1`] = `
+{
+  "base": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+✔ no contract change since base
+",
+    },
+  },
+  "failing advisory": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/failing.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "path": "test/price.test.ts",
+      "line": 4
+    }
+  ]
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "⚠ INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero
+",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (<correct7>); run not compared
+",
+    },
+  },
+  "failing both strict, base": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/failing.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<correct>",
+    "run": null
+  },
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "path": "test/price.test.ts",
+      "line": 4
+    }
+  ]
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "⚠ INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero
+",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 1 of 1 reports match this commit (<correct7>); run not compared
+✔ no contract change since base
+",
+    },
+  },
+  "failing require-execution": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/failing.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "path": "test/price.test.ts",
+      "line": 4
+    }
+  ]
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "⚠ INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero
+",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<correct7>); run not compared
+",
+    },
+  },
+  "failing require-provenance": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/failing.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "path": "test/price.test.ts",
+      "line": 4
+    }
+  ]
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "⚠ INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero
+",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (<correct7>); run not compared
+",
+    },
+  },
+  "ok advisory": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (<correct7>); run not compared
+",
+    },
+  },
+  "ok both strict, base": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<correct>",
+    "run": null
+  },
+  "contractChange": {
+    "changed": false,
+    "reasons": []
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 1 of 1 reports match this commit (<correct7>); run not compared
+✔ no contract change since base
+",
+    },
+  },
+  "ok require-execution": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<correct7>); run not compared
+",
+    },
+  },
+  "ok require-provenance": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<correct>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (<correct7>); run not compared
+",
+    },
+  },
+  "plain": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+",
+    },
+  },
+  "planted advisory": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/planted.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 4,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<planted>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-planted",
+      "path": "<tmp>/reports/planted.json",
+      "message": "<tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    }
+  ]
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "⚠ <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report (1 reports, 4 entries, 0 matched)
+Provenance: 0 of 1 reports match this commit (<correct7>); 1 report of a planted violation, not counted
+",
+    },
+  },
+  "planted both strict, base": {
+    "json": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+    "text": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+  },
+  "planted require-execution": {
+    "json": {
+      "status": 1,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/planted.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 4,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<planted>",
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": [
+    {
+      "code": "report-planted",
+      "path": "<tmp>/reports/planted.json",
+      "message": "<tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    }
+  ]
+}
+",
+    },
+    "text": {
+      "status": 1,
+      "stderr": "⚠ <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+✖ invariants.yaml: 1 problem(s) (2 test file(s))
+✖ INV-01: linked but not covered by a report: no supplied report has javascript tests: test/cart.test.ts::[INV-01] cart total stays non-negative, test/price.test.ts::[INV-01] discount never goes below zero
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report (1 reports, 4 entries, 0 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: 0 of 1 reports match this commit (<correct7>); 1 report of a planted violation, not counted
+",
+      "stdout": "",
+    },
+  },
+  "planted require-provenance": {
+    "json": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+    "text": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+  },
+  "unstamped advisory": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/unstamped.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "missing",
+        "commit": null,
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: not checked for 1 reports (no manifest; see invariantly stamp)
+",
+    },
+  },
+  "unstamped both strict, base": {
+    "json": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/unstamped.json: provenance missing: no manifest at <tmp>/reports/unstamped.json.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+      "stdout": "",
+    },
+    "text": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/unstamped.json: provenance missing: no manifest at <tmp>/reports/unstamped.json.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+      "stdout": "",
+    },
+  },
+  "unstamped require-execution": {
+    "json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/unstamped.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "missing",
+        "commit": null,
+        "run": null,
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<correct>",
+    "run": null
+  },
+  "warnings": []
+}
+",
+    },
+    "text": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: not checked for 1 reports (no manifest; see invariantly stamp)
+",
+    },
+  },
+  "unstamped require-provenance": {
+    "json": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/unstamped.json: provenance missing: no manifest at <tmp>/reports/unstamped.json.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+      "stdout": "",
+    },
+    "text": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/unstamped.json: provenance missing: no manifest at <tmp>/reports/unstamped.json.provenance.json (run invariantly stamp on it in the job that ran the tests)
+",
+      "stdout": "",
+    },
+  },
+}
+`;
+
+exports[`characterization before probe states in check (phase 1c): no probe file > [INV-08] check on an invalid registry and on a registry below the work-tree root 1`] = `
+{
+  "below": [
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+",
+    },
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero"
+    }
+  ],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+    },
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+✔ no contract change since base
+",
+    },
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (e8ff01b) and directory (pkg); run not compared
+",
+    },
+    {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 2,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "test/cart.test.ts",
+      "line": 4,
+      "test": "[INV-01] cart total stays non-negative",
+      "active": true,
+      "via": "marker",
+      "ref": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test/price.test.ts",
+      "line": 4,
+      "test": "[INV-01] discount never goes below zero",
+      "active": true,
+      "via": "marker",
+      "ref": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "<tmp>/reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "e8ff01b00cd00619741ca4c1a55a72dd71d91921",
+        "run": null,
+        "directory": "pkg",
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "e8ff01b00cd00619741ca4c1a55a72dd71d91921",
+    "run": null,
+    "directory": "pkg"
+  },
+  "warnings": []
+}
+",
+    },
+  ],
+  "invalid": [
+    {
+      "status": 1,
+      "stderr": "✖ invariants.yaml: 3 problem(s)
+  /rules/0  missing required field "statement"
+  /rules/0  missing required field "source"
+  /rules/0  missing required field "rationale"
+",
+      "stdout": "",
+    },
+    {
+      "status": 1,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"statement\\""
+    },
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"source\\""
+    },
+    {
+      "path": "/rules/0",
+      "message": "missing required field \\"rationale\\""
+    }
+  ],
+  "testFileCount": 0,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [],
+  "linkProblems": [],
+  "warnings": []
+}
+",
+    },
+    {
+      "status": 1,
+      "stderr": "✖ invariants.yaml: 3 problem(s)
+  /rules/0  missing required field "statement"
+  /rules/0  missing required field "source"
+  /rules/0  missing required field "rationale"
+",
+      "stdout": "",
+    },
+  ],
+}
+`;
