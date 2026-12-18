@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Known issues
+
+- **Regression in 0.0.23: a test registered in a callback that a wrapper calls during collection loses its link** (#230). In `test("outer", factory(() => { test("[INV-01] inner", () => {}); }))`, where `factory` calls its argument at once, 0.0.22 gave one link and 0.0.23 gives none, so the rule is reported as without an active test and `check` exits `1`. Caused by the #224 fix (PR #226), which reads a function handed to a wrapper in a test's arguments as code that runs only when the test runs. Evidence is lost, never invented. **Workaround:** register the test at file level or in a plain `describe`. See *Known limits* in [the format](docs/format.md); related: #225, and the scanner comparison set of owner decision D47.
+
 ## 0.0.23 — 2026-12-18
 
 **A probe run belongs to the statement it ran under, and test calls inside a test's callback are no longer read as tests.** `probe record` now refuses reports made under another statement of the probe's rule, so old reports can no longer restore *confirmed* after the statement changed (#222, with tests in #223; owner decision D46, amending D45 C). `check` no longer reads a local helper named like a runner function as a nested test when it is called inside a test's callback (#224, fixed in #226); the same helper called outside any test's callback is still read as a test (#225, open). `check`, its `--json` shape, the record file format and the Action are unchanged. **Upgrade note:** after a change of a rule's statement, `probe record` with reports made before the change now exits `2` and writes nothing; run the probe again on commits that carry the current statement. Step 14 of the probe spec, the walkthrough on a real repository, is still not done: probes have still not been used on a real repository.
