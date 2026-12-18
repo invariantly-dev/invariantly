@@ -44,6 +44,12 @@ The owner decided (D45 in the product brief), amending this spec:
 | C | **A confirmation belongs to the criteria it was recorded under.** Each record entry keeps the criteria of its run: a SHA-256 of the rule's statement as it was in the registry, and the `expect` text used for that test (or that there was none). In `check`, an entry whose criteria differ from the registry and the probe file now is *needs re-confirmation*, and the warning names what changed (the rule's statement, or expect). An entry without recorded criteria (written by 0.0.21) is read without error and is *needs re-confirmation*, with a reason that says it was recorded before criteria were kept. `touches` and the `violation` text are not part of the criteria. The record version stays `1`: the new key is optional. | *Record file*, *What `check` shows*, *Remaining gaps* |
 | D | Docs: `docs/commands.md`, `docs/green-check.md`, `BACKWARD_COMPATIBILITY.md`, the CHANGELOG, and one sentence in the README where it explains what a green check means. Nothing promises that the tool finds a test that lost an assertion on its own. | *Phasing* (1d) |
 
+## 📝 Amendment D46 (owner decision, 2026-12-18)
+
+Measured on the released 0.0.22 with our own minimal example: after a rule's statement was changed, `check` showed *needs re-confirmation* (`criteriaChanged: statement`), as D45 C intends; but running `probe record` again with the same pair of reports exited `0`, wrote the hash of the **new** statement into each entry, and `check` showed *confirmed* again. The confirmation then claimed that tests had been judged against a statement no run had seen.
+
+The owner decided (D46 in the product brief), amending D45 C: **a run belongs to the statement it ran under.** `probe record` reads the registry at the correct and at the planted commit (through `git.ts`, as it already reads the test files there), parses it, and takes the statement of the probe's rule; it compares it with the statement in the registry now exactly as the criteria compare it (the parsed value `statementHash` hashes), so re-wrapping or re-quoting the YAML without changing the value, and changes to other rules, are not a difference. If the statement differs at either commit, or the rule is not in the registry there, or that registry does not exist or cannot be read or parsed, every linked test of the probe is *inconclusive: not judged against the rule's current statement*, with a reason that names what differed and at which commit; nothing is written, earlier entries are kept (so `check` keeps showing *needs re-confirmation*), and the exit code is `2`. There is no override flag; after a statement change, only a new run on commits that carry the current statement confirms again. After a change of `expect` alone the existing reports may still be recorded again, and a record written by 0.0.21 with an unchanged statement can still be recorded again from its reports. `check`, its `--json` output, the record file format and the Action are unchanged. Implemented for 0.0.23.
+
 ## 📝 Problem Statement
 
 **Who:** a person working alone with AI agents, who lets an agent write or edit tests and reads invariantly's green line as protection.
@@ -169,7 +175,7 @@ invariantly probe record <probe-id> --correct <report>... --violation <report>..
 
 `[file]` is the registry, default `./invariants.yaml`; the probe file and the record file are beside it. Up to 32 reports per side.
 
-**What it reads:** the registry, the probe file, the test files `check` scans (to find the linked tests of the rule), the named reports and their sidecars, the files listed in `depends`, and `.git` (through `git.ts`, no process) to read the blobs of the linked test files, the `depends` files and the `touches` files at the two recorded commits. Nothing else.
+**What it reads:** the registry, the probe file, the test files `check` scans (to find the linked tests of the rule), the named reports and their sidecars, the files listed in `depends`, and `.git` (through `git.ts`, no process) to read the blobs of the linked test files, the `depends` files and the `touches` files at the two recorded commits, and (D46) the registry at those two commits. Nothing else.
 
 **Preconditions** (each failure is exit `2`, nothing written):
 
@@ -181,6 +187,7 @@ invariantly probe record <probe-id> --correct <report>... --violation <report>..
 
 | Check, in this order | Outcome | Written to the record |
 |---|---|---|
+| (D46) the rule's statement in the registry at the correct or the planted commit differs from the statement now (the parsed value), or the rule is not there, or that registry does not exist or cannot be read or parsed | inconclusive: *not judged against the rule's current statement* (for every test; names what differed and at which commit) | nothing |
 | the test file or a `depends` file differs between the correct commit, the violation commit and the work tree (bytes after CRLF → LF) | inconclusive: *tests differ between the runs* | nothing for this test |
 | the test is absent, skipped or not executed in the correct reports, or failed there | inconclusive: *the correct run was not green for this test* | nothing |
 | no file outside the linked test files and `depends` differs between the two commits, or none of `touches` differs | inconclusive: *violation not applied* (for every test) | nothing |
@@ -401,7 +408,15 @@ The system SHALL, when `invariants.probes.yaml` exists beside the registry, show
 
 ##### Scenario: Criteria changed (D45 C)
 - WHEN a test was recorded `detected`, and then `expect` for it is added, changed or removed, or the rule's statement changes under the same id
-- THEN its state is *needs re-confirmation*, the warning names the rule's statement or expect, `criteriaChanged` lists it, the exit code is unchanged, and recording the probe again makes it *confirmed*
+- THEN its state is *needs re-confirmation*, the warning names the rule's statement or expect, `criteriaChanged` lists it, the exit code is unchanged, and recording the probe again makes it *confirmed*: after a change of `expect`, also from the existing reports; after a change of the rule's statement, only from a new run on commits that carry the current statement (D46)
+
+##### Scenario: Old reports after a statement change (D46)
+- WHEN the rule's statement changes after recording, and `probe record` is run again with the reports of the earlier run
+- THEN every linked test is *inconclusive: not judged against the rule's current statement*, naming the commits where it differs, nothing is written, the state stays *needs re-confirmation*, and the exit code is `2`
+
+##### Scenario: Same statement, other wording or other rules (D46)
+- WHEN the registry at the stamped commits gives the rule's statement the same parsed value (re-wrapped or re-quoted YAML), or only other rules differ
+- THEN the reports are judged as before
 
 ##### Scenario: Not part of the criteria (D45 C)
 - WHEN only the probe's `touches` or `violation` text changes

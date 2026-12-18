@@ -215,7 +215,10 @@ describe("C: a confirmation belongs to the criteria it was recorded under", () =
     ["the rule's statement changed", (r) => put(r.dir, { "invariants.yaml": REGISTRY.replace(STATEMENT, "A discount never makes a price fall below zero.") }), ["statement"]],
   ];
   for (const [label, change, what, only] of cases) {
-    it(`[INV-39] ${label}: needs re-confirmation naming the cause; recording again returns it to confirmed`, () => {
+    // D46: after a change of `expect` the same reports may be recorded again; after a change of the rule's statement
+    // they are refused (probe-statement.test.ts), and only a new run on commits that carry it confirms again.
+    const reuse = what[0] !== "statement";
+    it(`[INV-39] ${label}: needs re-confirmation naming the cause; ${reuse ? "recording the same reports again returns it to confirmed" : "the same reports are refused (D46) and the state is kept"}`, () => {
       const r = setup();
       const sides = reports(r);
       expect(record(r, sides).status).toBe(0);
@@ -236,6 +239,12 @@ describe("C: a confirmation belongs to the criteria it was recorded under", () =
       expect(after.text.stderr, label).toContain(`⚠ INV-01: ${affected[0]} needs re-confirmation for probe ${PROBE}: ${cause} changed since it detected`);
       exitCodesUnchanged(r, after);
       const again = record(r, sides);
+      if (!reuse) {
+        expect(again.status, label).toBe(2);
+        expect(again.stderr, label).toContain("not judged against the rule's current statement");
+        expect(check(r).doc.probes, label).toEqual(after.doc.probes);
+        return;
+      }
       expect(again.status, again.stderr).toBe(0);
       const confirmed = check(r);
       expect(confirmed.doc.probes!.tests.map((t) => t.state), label).toEqual(["confirmed", "confirmed"]);
