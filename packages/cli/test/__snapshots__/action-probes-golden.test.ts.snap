@@ -1,0 +1,1380 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization before the Action's Probes line (phase 2): documents without probes > [INV-10] every Action fixture, with and without a base and with every input combination 1`] = `
+{
+  "fail-invalid.json, base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 1 problem(s)
+  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1
+⚑ Contract change (advisory — does not fail this job): 3 reason(s)
+  contract-path  src/contract/api.ts
+  registry  invariants.yaml  INV-02
+  skip-added  test/a.test.ts  INV-03
+Execution not checked (no reports input).",
+    "summary": "## ❌ invariantly check: 1 problem(s)
+
+0 rule(s) in \`invariants.yaml\`
+
+### Invalid registry
+
+- \`(file)\` YAML: Flow sequence in block collection must be sufficiently indented and end with a \\] at line 2, column 1
+
+### Contract change (advisory — does not fail this job)
+
+- \`contract-path\` \`src/contract/api.ts\`
+- \`registry\` \`invariants.yaml\` \`INV-02\`
+- \`skip-added\` \`test/a.test.ts\` \`INV-03\`
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "fail-invalid.json, no base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 1 problem(s)
+  (file)  YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 2, column 1
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+    "summary": "## ❌ invariantly check: 1 problem(s)
+
+0 rule(s) in \`invariants.yaml\`
+
+### Invalid registry
+
+- \`(file)\` YAML: Flow sequence in block collection must be sufficiently indented and end with a \\] at line 2, column 1
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "fail-link-problems.json, base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+  INV-01  link-not-found  test/a.test.ts::gone  [/rules/0/tests/0]
+  INV-02  link-ambiguous  test/a.test.ts::twice  [/rules/1/tests/1]
+⚑ Contract change (advisory — does not fail this job): 2 reason(s)
+  link-removed  invariants.yaml  INV-01
+  linked-test-removed  test/a.test.ts  INV-02
+Execution not checked (no reports input).
+  ⚠ link-outside-test-set  e2e/flow.spec.ts  INV-02: linked test e2e/flow.spec.ts::login is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+2 rule(s) in \`invariants.yaml\`
+
+### Broken registry links
+
+- \`INV-01\` \`link-not-found\` \`test/a.test.ts::gone\` \`/rules/0/tests/0\`
+- \`INV-02\` \`link-ambiguous\` \`test/a.test.ts::twice\` \`/rules/1/tests/1\`
+
+### Contract change (advisory — does not fail this job)
+
+- \`link-removed\` \`invariants.yaml\` \`INV-01\`
+- \`linked-test-removed\` \`test/a.test.ts\` \`INV-02\`
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (1)</summary>
+
+- \`link-outside-test-set\` \`e2e/flow.spec.ts\` INV-02: linked test e2e/flow.spec.ts::login is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "fail-link-problems.json, no base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+  INV-01  link-not-found  test/a.test.ts::gone  [/rules/0/tests/0]
+  INV-02  link-ambiguous  test/a.test.ts::twice  [/rules/1/tests/1]
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).
+  ⚠ link-outside-test-set  e2e/flow.spec.ts  INV-02: linked test e2e/flow.spec.ts::login is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+2 rule(s) in \`invariants.yaml\`
+
+### Broken registry links
+
+- \`INV-01\` \`link-not-found\` \`test/a.test.ts::gone\` \`/rules/0/tests/0\`
+- \`INV-02\` \`link-ambiguous\` \`test/a.test.ts::twice\` \`/rules/1/tests/1\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (1)</summary>
+
+- \`link-outside-test-set\` \`e2e/flow.spec.ts\` INV-02: linked test e2e/flow.spec.ts::login is not in the test set (not a test file, or excluded by discovery or the pytest configuration); it supplies no coverage
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "fail-untested.json, base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+  INV-03  no active test (1 skipped or todo)
+  test/a.test.ts:4  [INV-99] names no rule
+⚑ Contract change (advisory — does not fail this job): 3 reason(s)
+  contract-path  src/contract/api.ts
+  registry  invariants.yaml  INV-02
+  skip-added  test/a.test.ts  INV-03
+Execution not checked (no reports input).
+  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+3 rule(s) in \`invariants.yaml\`
+
+### Rules without an active test
+
+- \`INV-03\` no active test (1 skipped or todo)
+
+### Markers naming no rule
+
+- \`test/a.test.ts:4\` \`[INV-99]\`
+
+### Contract change (advisory — does not fail this job)
+
+- \`contract-path\` \`src/contract/api.ts\`
+- \`registry\` \`invariants.yaml\` \`INV-02\`
+- \`skip-added\` \`test/a.test.ts\` \`INV-03\`
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (1)</summary>
+
+- \`lexical-fault\` \`test/test_bad.py:1\` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "fail-untested.json, no base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+  INV-03  no active test (1 skipped or todo)
+  test/a.test.ts:4  [INV-99] names no rule
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).
+  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+3 rule(s) in \`invariants.yaml\`
+
+### Rules without an active test
+
+- \`INV-03\` no active test (1 skipped or todo)
+
+### Markers naming no rule
+
+- \`test/a.test.ts:4\` \`[INV-99]\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (1)</summary>
+
+- \`lexical-fault\` \`test/test_bad.py:1\` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "nobase-fail.json, base, no reports": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+contractChange is missing",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+contractChange is missing
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "nobase-fail.json, no base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+  INV-03  no active test (1 skipped or todo)
+  test/a.test.ts:4  [INV-99] names no rule
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).
+  ⚠ lexical-fault  test/test_bad.py:1  test/test_bad.py:1:11: '(' was never closed; this file supplies no coverage",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+3 rule(s) in \`invariants.yaml\`
+
+### Rules without an active test
+
+- \`INV-03\` no active test (1 skipped or todo)
+
+### Markers naming no rule
+
+- \`test/a.test.ts:4\` \`[INV-99]\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (1)</summary>
+
+- \`lexical-fault\` \`test/test_bad.py:1\` test/test\\_bad.py:1:11: '(' was never closed; this file supplies no coverage
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-contract-change.json, base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)
+⚑ Contract change (advisory — does not fail this job): 2 reason(s)
+  contract-path  src/contract/api.ts
+  registry  invariants.yaml  INV-02
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+3 rule(s) in \`invariants.yaml\`
+
+### Contract change (advisory — does not fail this job)
+
+- \`contract-path\` \`src/contract/api.ts\`
+- \`registry\` \`invariants.yaml\` \`INV-02\`
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-contract-change.json, no base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+3 rule(s) in \`invariants.yaml\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-marker-removed.json, base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+⚑ Contract change (advisory — does not fail this job): 1 reason(s)
+  marker-removed  a.test.ts  INV-01
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Contract change (advisory — does not fail this job)
+
+- \`marker-removed\` \`a.test.ts\` \`INV-01\`
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-marker-removed.json, no base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-no-change.json, base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)
+No contract change since 1111111111111111111111111111111111111111.
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+3 rule(s) in \`invariants.yaml\`
+
+No contract change since \`1111111111111111111111111111111111111111\`.
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-no-change.json, no base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+3 rule(s) in \`invariants.yaml\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-not-approved.json, base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)
+ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)
+No contract change since 1111111111111111111111111111111111111111.
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+3 rule(s) in \`invariants.yaml\`
+
+ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)
+
+No contract change since \`1111111111111111111111111111111111111111\`.
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "pass-not-approved.json, no base, no reports": {
+    "exit": 0,
+    "log": "✅ every rule has an active test (3 rule(s) in invariants.yaml)
+ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+    "summary": "## ✅ invariantly check: every rule has an active test
+
+3 rule(s) in \`invariants.yaml\`
+
+ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, base, both required": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+provenance.required is not true although require-provenance was set",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+provenance.required is not true although require-provenance was set
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+No contract change since 1111111111111111111111111111111111111111.
+Execution not checked (no reports input).
+  ⚠ report-entries-unmatched  report.json  report.json: 1 unmatched report entries
+  ⚠ report-test-failed  test/a.test.ts:4  INV-03: linked test failed in a report: test/a.test.ts::suite > [INV-03] fails
+  ⚠ report-test-unmatchable  test/a.test.ts:5  INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite > [INV-04] case %i",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+5 rule(s) in \`invariants.yaml\`
+
+No contract change since \`1111111111111111111111111111111111111111\`.
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (3)</summary>
+
+- \`report-entries-unmatched\` \`report.json\` report.json: 1 unmatched report entries
+- \`report-test-failed\` \`test/a.test.ts:4\` INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails
+- \`report-test-unmatchable\` \`test/a.test.ts:5\` INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite &gt; \\[INV-04\\] case %i
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, base, reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+Execution (from 1 report)
+Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.
+1 linked test could not be matched to a report entry.
+Provenance: not reported by this CLI version.
+  ✖ INV-02: linked but not executed: test/a.test.ts::suite > [INV-02] never runs (absent from reports)
+  ✖ INV-05: linked but not executed: test/a.test.ts::suite > [INV-05] skipped at run time (skipped in reports)
+No contract change since 1111111111111111111111111111111111111111.
+  ⚠ report-entries-unmatched  report.json  report.json: 1 unmatched report entries
+  ⚠ report-test-failed  test/a.test.ts:4  INV-03: linked test failed in a report: test/a.test.ts::suite > [INV-03] fails
+  ⚠ report-test-unmatchable  test/a.test.ts:5  INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite > [INV-04] case %i",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+5 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`report.json\` vitest-json, 5 entries, 4 matched
+
+Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.
+1 linked test could not be matched to a report entry.
+Provenance: not reported by this CLI version.
+
+#### Rules linked but not executed
+
+- \`INV-02\` \`test/a.test.ts::suite > [INV-02] never runs\` (absent from reports)
+- \`INV-05\` \`test/a.test.ts::suite > [INV-05] skipped at run time\` (skipped in reports)
+
+#### Notes
+
+- INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails
+
+No contract change since \`1111111111111111111111111111111111111111\`.
+
+<details><summary>Warnings (3)</summary>
+
+- \`report-entries-unmatched\` \`report.json\` report.json: 1 unmatched report entries
+- \`report-test-failed\` \`test/a.test.ts:4\` INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails
+- \`report-test-unmatchable\` \`test/a.test.ts:5\` INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite &gt; \\[INV-04\\] case %i
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, base, require-execution": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+executionRequired is not true although require-execution was set",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+executionRequired is not true although require-execution was set
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, base, require-provenance": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+provenance.required is not true although require-provenance was set",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+provenance.required is not true although require-provenance was set
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, no base, both required": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+provenance.required is not true although require-provenance was set",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+provenance.required is not true although require-provenance was set
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, no base, no reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).
+  ⚠ report-entries-unmatched  report.json  report.json: 1 unmatched report entries
+  ⚠ report-test-failed  test/a.test.ts:4  INV-03: linked test failed in a report: test/a.test.ts::suite > [INV-03] fails
+  ⚠ report-test-unmatchable  test/a.test.ts:5  INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite > [INV-04] case %i",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+5 rule(s) in \`invariants.yaml\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+<details><summary>Warnings (3)</summary>
+
+- \`report-entries-unmatched\` \`report.json\` report.json: 1 unmatched report entries
+- \`report-test-failed\` \`test/a.test.ts:4\` INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails
+- \`report-test-unmatchable\` \`test/a.test.ts:5\` INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite &gt; \\[INV-04\\] case %i
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, no base, reports": {
+    "exit": 1,
+    "log": "❌ invariants.yaml: 2 problem(s)
+Execution (from 1 report)
+Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.
+1 linked test could not be matched to a report entry.
+Provenance: not reported by this CLI version.
+  ✖ INV-02: linked but not executed: test/a.test.ts::suite > [INV-02] never runs (absent from reports)
+  ✖ INV-05: linked but not executed: test/a.test.ts::suite > [INV-05] skipped at run time (skipped in reports)
+Contract change not evaluated (not a pull request event).
+  ⚠ report-entries-unmatched  report.json  report.json: 1 unmatched report entries
+  ⚠ report-test-failed  test/a.test.ts:4  INV-03: linked test failed in a report: test/a.test.ts::suite > [INV-03] fails
+  ⚠ report-test-unmatchable  test/a.test.ts:5  INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite > [INV-04] case %i",
+    "summary": "## ❌ invariantly check: 2 problem(s)
+
+5 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`report.json\` vitest-json, 5 entries, 4 matched
+
+Executed: 2 of 5 linked rules; 2 not executed; 1 not covered by a report.
+1 linked test could not be matched to a report entry.
+Provenance: not reported by this CLI version.
+
+#### Rules linked but not executed
+
+- \`INV-02\` \`test/a.test.ts::suite > [INV-02] never runs\` (absent from reports)
+- \`INV-05\` \`test/a.test.ts::suite > [INV-05] skipped at run time\` (skipped in reports)
+
+#### Notes
+
+- INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails
+
+Contract change not evaluated (not a pull request event).
+
+<details><summary>Warnings (3)</summary>
+
+- \`report-entries-unmatched\` \`report.json\` report.json: 1 unmatched report entries
+- \`report-test-failed\` \`test/a.test.ts:4\` INV-03: linked test failed in a report: test/a.test.ts::suite &gt; \\[INV-03\\] fails
+- \`report-test-unmatchable\` \`test/a.test.ts:5\` INV-04: linked test cannot be matched to report entries: test/a.test.ts::suite &gt; \\[INV-04\\] case %i
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, no base, require-execution": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+executionRequired is not true although require-execution was set",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+executionRequired is not true although require-execution was set
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+  "reports-not-executed.json, no base, require-provenance": {
+    "exit": 2,
+    "log": "⛔ invariantly check: unexpected CLI output
+provenance.required is not true although require-provenance was set",
+    "summary": "## ⛔ invariantly check: unexpected CLI output
+
+\`\`\`text
+provenance.required is not true although require-provenance was set
+\`\`\`
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+  },
+}
+`;
+
+exports[`characterization before the Action's Probes line (phase 2): documents without probes > [INV-10] the built CLI's check --json on the minimal example, every mode, rendered by the Action 1`] = `
+{
+  "after": {
+    "ok, advisory, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit 3205bb4 (no CI run identity).
+No contract change since base.",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok3.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`3205bb4\` (no CI run identity).
+
+No contract change since \`base\`.
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, advisory, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit 3205bb4 (no CI run identity).
+Contract change not evaluated (not a pull request event).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok3.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`3205bb4\` (no CI run identity).
+
+Contract change not evaluated (not a pull request event).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-execution, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit 3205bb4 (no CI run identity).
+No contract change since base.",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok3.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`3205bb4\` (no CI run identity).
+
+No contract change since \`base\`.
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-execution, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit 3205bb4 (no CI run identity).
+Contract change not evaluated (not a pull request event).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok3.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`3205bb4\` (no CI run identity).
+
+Contract change not evaluated (not a pull request event).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-provenance, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit 3205bb4 (no CI run identity).
+No contract change since base.",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok3.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit \`3205bb4\` (no CI run identity).
+
+No contract change since \`base\`.
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-provenance, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit 3205bb4 (no CI run identity).
+Contract change not evaluated (not a pull request event).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok3.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit \`3205bb4\` (no CI run identity).
+
+Contract change not evaluated (not a pull request event).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "plain, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+No contract change since base.
+Execution not checked (no reports input).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+No contract change since \`base\`.
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "plain, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+  },
+  "before": {
+    "failing, advisory, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+No contract change since base.
+  ⚠ report-test-failed  test/price.test.ts:4  INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/failing.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+#### Notes
+
+- INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+No contract change since \`base\`.
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-test-failed\` \`test/price.test.ts:4\` INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "failing, advisory, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+Contract change not evaluated (not a pull request event).
+  ⚠ report-test-failed  test/price.test.ts:4  INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/failing.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+#### Notes
+
+- INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+Contract change not evaluated (not a pull request event).
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-test-failed\` \`test/price.test.ts:4\` INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "failing, require-execution, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+No contract change since base.
+  ⚠ report-test-failed  test/price.test.ts:4  INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/failing.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+#### Notes
+
+- INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+No contract change since \`base\`.
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-test-failed\` \`test/price.test.ts:4\` INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "failing, require-execution, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+Contract change not evaluated (not a pull request event).
+  ⚠ report-test-failed  test/price.test.ts:4  INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/failing.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+#### Notes
+
+- INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+Contract change not evaluated (not a pull request event).
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-test-failed\` \`test/price.test.ts:4\` INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "failing, require-provenance, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit <correct7> (no CI run identity).
+No contract change since base.
+  ⚠ report-test-failed  test/price.test.ts:4  INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/failing.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+#### Notes
+
+- INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+No contract change since \`base\`.
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-test-failed\` \`test/price.test.ts:4\` INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "failing, require-provenance, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit <correct7> (no CI run identity).
+Contract change not evaluated (not a pull request event).
+  ⚠ report-test-failed  test/price.test.ts:4  INV-01: linked test failed in a report: test/price.test.ts::[INV-01] discount never goes below zero",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/failing.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+#### Notes
+
+- INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+Contract change not evaluated (not a pull request event).
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-test-failed\` \`test/price.test.ts:4\` INV-01: linked test failed in a report: test/price.test.ts::\\[INV-01\\] discount never goes below zero
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, advisory, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+No contract change since base.",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+No contract change since \`base\`.
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, advisory, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+Contract change not evaluated (not a pull request event).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+Contract change not evaluated (not a pull request event).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-execution, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+No contract change since base.",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+No contract change since \`base\`.
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-execution, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit <correct7> (no CI run identity).
+Contract change not evaluated (not a pull request event).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Execution: required; every linked rule covered by a report.
+Provenance: not required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+Contract change not evaluated (not a pull request event).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-provenance, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit <correct7> (no CI run identity).
+No contract change since base.",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+No contract change since \`base\`.
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "ok, require-provenance, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit <correct7> (no CI run identity).
+Contract change not evaluated (not a pull request event).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/ok.json\` vitest-json, 4 entries, 4 matched; provenance: match
+
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report.
+Provenance: required; 1 of 1 report matches commit \`<correct7>\` (no CI run identity).
+
+Contract change not evaluated (not a pull request event).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "plain, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+No contract change since base.
+Execution not checked (no reports input).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+No contract change since \`base\`.
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "plain, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Contract change not evaluated (not a pull request event).
+Execution not checked (no reports input).",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+Contract change not evaluated (not a pull request event).
+
+Execution not checked (no reports input).
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "planted, advisory, base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Provenance: not required; 0 of 1 report matches commit <correct7> (no CI run identity); 1 planted.
+No contract change since base.
+  ⚠ report-planted  <tmp>/reports/planted.json  <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/planted.json\` vitest-json, 4 entries, 0 matched; provenance: planted
+
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Provenance: not required; 0 of 1 report matches commit \`<correct7>\` (no CI run identity); 1 planted.
+
+#### Rules not covered by a report: notes (set require-execution: true to fail on them)
+
+- \`INV-01\` no supplied report has javascript tests: \`test/cart.test.ts::[INV-01] cart total stays non-negative\`, \`test/price.test.ts::[INV-01] discount never goes below zero\`
+
+No contract change since \`base\`.
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-planted\` \`<tmp>/reports/planted.json\` <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "planted, advisory, no base": {
+      "exit": 0,
+      "log": "✅ every rule has an active test (1 rule(s) in invariants.yaml)
+Execution (from 1 report)
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Provenance: not required; 0 of 1 report matches commit <correct7> (no CI run identity); 1 planted.
+Contract change not evaluated (not a pull request event).
+  ⚠ report-planted  <tmp>/reports/planted.json  <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected",
+      "summary": "## ✅ invariantly check: every rule has an active test
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/planted.json\` vitest-json, 4 entries, 0 matched; provenance: planted
+
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Provenance: not required; 0 of 1 report matches commit \`<correct7>\` (no CI run identity); 1 planted.
+
+#### Rules not covered by a report: notes (set require-execution: true to fail on them)
+
+- \`INV-01\` no supplied report has javascript tests: \`test/cart.test.ts::[INV-01] cart total stays non-negative\`, \`test/price.test.ts::[INV-01] discount never goes below zero\`
+
+Contract change not evaluated (not a pull request event).
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-planted\` \`<tmp>/reports/planted.json\` <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "planted, require-execution, base": {
+      "exit": 1,
+      "log": "❌ invariants.yaml: 1 problem(s)
+Execution (from 1 report)
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Execution: required; 1 linked rule not covered by a report.
+Provenance: not required; 0 of 1 report matches commit <correct7> (no CI run identity); 1 planted.
+  ✖ INV-01: linked but not covered by a report: no supplied report has javascript tests: test/cart.test.ts::[INV-01] cart total stays non-negative, test/price.test.ts::[INV-01] discount never goes below zero
+No contract change since base.
+  ⚠ report-planted  <tmp>/reports/planted.json  <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected",
+      "summary": "## ❌ invariantly check: 1 problem(s)
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/planted.json\` vitest-json, 4 entries, 0 matched; provenance: planted
+
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Execution: required; 1 linked rule not covered by a report.
+Provenance: not required; 0 of 1 report matches commit \`<correct7>\` (no CI run identity); 1 planted.
+
+#### Rules not covered by a report
+
+- \`INV-01\` no supplied report has javascript tests: \`test/cart.test.ts::[INV-01] cart total stays non-negative\`, \`test/price.test.ts::[INV-01] discount never goes below zero\`
+
+No contract change since \`base\`.
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-planted\` \`<tmp>/reports/planted.json\` <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "planted, require-execution, no base": {
+      "exit": 1,
+      "log": "❌ invariants.yaml: 1 problem(s)
+Execution (from 1 report)
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Execution: required; 1 linked rule not covered by a report.
+Provenance: not required; 0 of 1 report matches commit <correct7> (no CI run identity); 1 planted.
+  ✖ INV-01: linked but not covered by a report: no supplied report has javascript tests: test/cart.test.ts::[INV-01] cart total stays non-negative, test/price.test.ts::[INV-01] discount never goes below zero
+Contract change not evaluated (not a pull request event).
+  ⚠ report-planted  <tmp>/reports/planted.json  <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected",
+      "summary": "## ❌ invariantly check: 1 problem(s)
+
+1 rule(s) in \`invariants.yaml\`
+
+### Execution (from 1 report)
+
+- \`<tmp>/reports/planted.json\` vitest-json, 4 entries, 0 matched; provenance: planted
+
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report.
+Execution: required; 1 linked rule not covered by a report.
+Provenance: not required; 0 of 1 report matches commit \`<correct7>\` (no CI run identity); 1 planted.
+
+#### Rules not covered by a report
+
+- \`INV-01\` no supplied report has javascript tests: \`test/cart.test.ts::[INV-01] cart total stays non-negative\`, \`test/price.test.ts::[INV-01] discount never goes below zero\`
+
+Contract change not evaluated (not a pull request event).
+
+<details><summary>Warnings (1)</summary>
+
+- \`report-planted\` \`<tmp>/reports/planted.json\` <tmp>/reports/planted.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+
+</details>
+
+---
+<sub>@invariantly/cli@0.0.0-golden</sub>
+",
+    },
+    "planted, require-provenance, base": {
+      "exit": 2,
+      "log": "",
+      "summary": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+    },
+    "planted, require-provenance, no base": {
+      "exit": 2,
+      "log": "",
+      "summary": "✖ --require-provenance: 1 of 1 report refused; nothing was checked
+<tmp>/reports/planted.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+    },
+  },
+}
+`;
