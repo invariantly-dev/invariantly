@@ -9,6 +9,7 @@ New to invariantly? [getting-started.md](getting-started.md) shows how a rule an
 - [`check --report`](#check-execution-from-runner-reports-check---report)
 - [`check --base`](#report-a-contract-change-check---base)
 - [`stamp`](#stamp-a-runner-report-stamp)
+- [`probe record`](#record-a-probe-probe-record): record whether each linked test detected a planted violation of its rule (since the release that ships it)
 - [`doctor`](#check-that-the-claude-cli-starts-doctor)
 - [`analyze`](#preview-the-candidate-rules-an-agent-finds-analyze)
 - [`init`](#start-with-no-registry-init)
@@ -308,6 +309,166 @@ It is a CLI file, not part of the registry format. Any CI can write it without N
 Nothing else is recorded: no host name (JUnit writes one; the manifest does not copy it), no user name, no environment dump, no credential. Readers ignore keys they do not know. `stamp` writes the keys in this order, as JSON indented by two spaces, ending with a newline; readers must not depend on that.
 
 **What a sidecar is not.** It is a consistency check against mistakes (a wrong path, a cache, an old artifact, a crashed test step, a report from another commit or run), not a proof of origin. The manifest is not signed: anyone who can write a report can write a matching sidecar, or edit a report's start time and stamp it. Uncommitted local changes are not seen: a report produced from an edited work tree is stamped as HEAD's.
+
+## Record a probe: `probe record`
+
+> **Since the release that ships it.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes; `check` does not read the probe file or the record yet.
+
+```bash
+invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+```
+
+`check --report` says a rule's linked tests ran. It does not say whether a test would fail if the code violated the rule. A **probe** is one named, deliberate violation of one rule that you plant by hand, run your tests against, and take back. `probe record` reads the stamped reports of the correct run and of the run with the planted violation and records, **per linked test**, whether that test detected it, with a fingerprint of the files the result depends on. A probe shows that a test detected one named violation, never that the test is sufficient: it says nothing about other ways to break the rule.
+
+invariantly applies nothing, reverts nothing and runs nothing. You (or your agent) do the loop; `probe record` only reads and writes one file:
+
+```bash
+# 0. correct code, committed
+pnpm exec vitest run --reporter=json --outputFile="$TMP/ok.json"
+npx @invariantly/cli stamp "$TMP/ok.json"
+
+# 1. plant the violation the probe describes, commit it
+git commit -am "probe INV-01-no-clamp (planted, to be reverted)"
+pnpm exec vitest run --reporter=json --outputFile="$TMP/planted.json"   # expected to fail
+npx @invariantly/cli stamp "$TMP/planted.json" --probe INV-01-no-clamp
+
+# 2. take the violation back, record, commit the record
+git revert --no-edit HEAD        # or git reset; the probe commit need not reach the main branch
+npx @invariantly/cli probe record INV-01-no-clamp --correct "$TMP/ok.json" --violation "$TMP/planted.json"
+git add invariants.probes.record.json && git commit -m "record probe INV-01-no-clamp"
+```
+
+### The probe file: `invariants.probes.yaml`
+
+Written by hand and committed, beside the registry it belongs to (`invariants.yaml` → `invariants.probes.yaml` in the same directory; one per registry). Its machine-readable definition is [`schema/invariants-probes.v0.schema.json`](../schema/invariants-probes.v0.schema.json), shipped with the package. It is a CLI file, not part of the registry format.
+
+```yaml
+version: 0
+probes:
+  - id: INV-01-no-clamp
+    rule: INV-01
+    violation: |
+      In src/price.ts, make `discounted` return `price - off` instead of
+      `Math.max(0, price - off)`. Nothing else changes.
+    revert: Revert the probe commit.
+    patch: probes/INV-01-no-clamp.patch        # optional; for git apply / git apply -R, never opened by invariantly
+    touches: [src/price.ts]                     # optional; at least one must differ between the two commits
+    depends: [test/helpers/assert.ts, vitest.config.ts]   # optional; fingerprinted with every linked test
+    expect:                                     # optional; per linked test, text expected in its failure message
+      "test/price.test.ts::[INV-01] discount never goes below zero": "expected -4 to be +0"
+      "test/cart.test.ts::[INV-01] cart total stays non-negative": "expected 0 to be 1"
+```
+
+| Key | Rules |
+|---|---|
+| `version` | `0`. Another value: the file is not understood, and `probe record` exits `2`. |
+| `id` | 1 to 64 characters, letters, digits, `.`, `_` and `-`, starting with a letter or a digit; unique in the file. Never reuse an id for a different violation: remove the probe and take a new id instead (the record keeps the old entries). |
+| `rule` | the id of a rule in the registry beside it. |
+| `violation`, `revert` | required prose, for a person or an agent. Never interpreted. |
+| `patch` | optional path. For you (`git apply`, `git apply -R`); `probe record` never opens it. |
+| `touches` | optional, 1 to 32 paths of product files. At least one must differ between the correct and the planted commit, otherwise every test is *inconclusive: violation not applied*. |
+| `depends` | optional, 1 to 32 paths fingerprinted together with every linked test of the rule: helpers, fixtures, `conftest.py`, runner configuration, snapshot files. |
+| `expect` | optional map from a linked test (the `<file>::<name>` identifier `check` prints) to a text of 1 to 200 characters that must occur in that test's failure message. A key that names no active linked test of the rule exits `2`. |
+
+Paths are relative to the probe file's directory, with `/` separators: no leading `/`, drive letter, backslash, empty or `.` segment. A `..` segment is allowed (a registry in a package may list the repository's `vitest.config.ts` as `../../vitest.config.ts`) as long as the path stays inside the git work tree. Unknown keys, duplicate ids, a rule that is not in the registry and every other problem are reported together, and `probe record` exits `2`.
+
+### What it reads, and the preconditions
+
+`probe record` reads the registry (`[file]`, default `./invariants.yaml`), the probe file and the record file beside it, the test files `check` scans (to find the linked tests of the rule, exactly as `check` links them), the named reports and their sidecars, the files listed in `depends`, and `.git` (through the same reader as `check --base`, no `git` process) for the linked test files, the `depends` files and the paths that differ between the two recorded commits. It never opens `patch` or a path named inside a report. It starts no process, makes no network or AI call, and reads no environment variable and no credential. It is plain code like `stamp`, so it may run in CI, though the loop is meant to be run by hand.
+
+Each of these exits `2` and writes nothing:
+
+1. **Stamped reports.** Up to 32 reports per side, in the formats `check --report` reads (Vitest/Jest JSON, JUnit XML; `--report-root` as for `check --report`). Every report needs a sidecar from [`stamp`](#stamp-a-runner-report-stamp) whose hash and size match the report, and, for a registry below the repository's root, whose `directory` is the registry's directory or one below it. The commit is taken from the manifest, not compared with HEAD: the planted commit is usually taken back by then.
+2. **The two sides.** All `--correct` reports share one commit and name no probe; all `--violation` reports share one commit and were stamped with `--probe <probe-id>`. The two commits differ, and both are in the repository.
+3. **The probe.** The probe file exists and is valid, the probe is in it, and its rule has at least one active linked test in the work tree.
+
+### Outcomes, per linked test
+
+For each active linked test of the rule in the work tree, in this order:
+
+| Check | Outcome | Written to the record |
+|---|---|---|
+| the test file or a `depends` file cannot be read (a symbolic link, larger than 64 MiB, outside the work tree) | *inconclusive*: a fingerprinted file cannot be read | nothing for this test |
+| the test file or a `depends` file differs between the correct commit, the planted commit and the work tree (bytes after CRLF → LF) | *inconclusive*: tests differ between the runs | nothing |
+| the test is absent, skipped or not executed in the correct reports, or failed there | *inconclusive*: the correct run was not green for this test | nothing |
+| no file but the rule's linked test files and `depends` differs between the two commits, or none of `touches` does | *inconclusive*: violation not applied | nothing |
+| the test is absent, skipped or not executed in the violation reports (a build or collection failure) | *inconclusive*: not executed in the violation run | nothing |
+| it failed, `expect` is given, and its text does not occur in the failure message | *inconclusive*: failed for another reason | nothing |
+| it failed, and `expect` matched | **detected**, `assertion: compared` | an entry |
+| it failed, no `expect` | **detected**, `assertion: not compared` | an entry |
+| it passed | **not detected** | an entry |
+
+- **Failure message.** The Vitest/Jest JSON `failureMessages` joined by newlines, or the JUnit `<failure>` and `<error>` `message` attribute and text (a JUnit `<error>` counts as a failure). At most 64 KiB per entry is kept, only while `probe record` runs; it is never printed and never written.
+- **Several entries for one test** (a `.each` test, a retry, several reports): one failed entry makes the test failed in that run; in the correct run that means it was not green.
+- **Entries `check` cannot attribute with certainty** (an ambiguous entry, a title the scan cannot read, an identifier several tests share) count as not executed: a planted run is never judged on a guess.
+- **Without `expect`,** a crash or a timeout cannot be told from a failed assertion, so the test is *detected (failure not compared)*. Add `expect` to tell them apart.
+- **Not detected** names both possibilities, because they look the same: the test does not detect this violation, or the change did not reach the code it runs. `touches` narrows this down; it cannot close it.
+
+### The record file: `invariants.probes.record.json`
+
+Written by `probe record` and committed, beside the registry. Two-space JSON, entries sorted by `probe`, then `test`, so a pull request diff stays readable.
+
+```json
+{
+  "invariantlyProbeRecord": 1,
+  "entries": [
+    {
+      "probe": "INV-01-no-clamp",
+      "rule": "INV-01",
+      "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+      "outcome": "detected",
+      "assertion": "compared",
+      "fingerprint": {
+        "test/helpers/assert.ts": "91aa…",
+        "test/price.test.ts": "5b0c…"
+      },
+      "correct": { "commit": "82b2eab…", "reports": ["3f1c…"] },
+      "violation": { "commit": "ecdfde6…", "reports": ["a77e…"] },
+      "previous": { "outcome": "detected", "violationCommit": "1bb6fe7…" },
+      "recordedAt": "2026-12-18T10:00:00.000Z",
+      "tool": "@invariantly/cli@x.y.z"
+    }
+  ]
+}
+```
+
+| Key | Value |
+|---|---|
+| `invariantlyProbeRecord` | `1`, the format version. Another value: `probe record` exits `2` and leaves the file as it is. |
+| `probe`, `rule`, `test` | the probe, its rule, and the linked test's identifier as `check` prints it. One entry per probe and test. |
+| `outcome` | `detected` or `not detected`. Inconclusive tests get no entry. |
+| `assertion` | for `detected` only: `compared` (its failure message contained the `expect` text) or `not compared`. |
+| `fingerprint` | SHA-256 of the test file and of each `depends` file, bytes with CRLF turned into LF, keyed by the path from the registry's directory. A `depends` file that does not exist is `null`, so its later appearance is a change too. |
+| `correct`, `violation` | the commit each side's reports were stamped on, and the SHA-256 of each report (from its sidecar). Runs, directories, host data and failure messages are not copied; the reports themselves are not committed. |
+| `previous` | the outcome and planted commit of the entry this one replaced, or absent. One step of history. |
+| `recordedAt`, `tool` | when it was recorded, and `@invariantly/cli@<version>`. |
+
+- **A new run of the same probe** replaces the entries of the tests it judged and keeps every other entry. An inconclusive test keeps its earlier entry, if any. Entries of a test that is no longer linked, or of a probe no longer in the probe file, stay; deleting them is a hand edit.
+- **No longer detects.** When a `detected` entry is replaced by `not detected`, the line for that test ends with `no longer detects planted violation <id> (detected it at <commit>)`: a reason to review what changed in the test.
+- **What a fingerprint sees.** Any edit of the linked test's file (also of a neighbouring test in the same file), and any edit, creation or deletion of a listed `depends` file. Not seen: line endings only (on purpose), a helper, fixture, setup file or snapshot **not** listed in `depends`, modules the test imports, mocks, generated test data, runner or dependency versions unless their files are listed, flakiness, test order and time. Listing what a test relies on is up to you.
+- **The record is a claim.** It is not signed, and anyone who can commit can write one. It states that these report hashes were judged; it is reviewable in the pull request diff. Add `invariants.probes.record.json` to your registry's `contract_paths` so that `check --base` reports every change to it.
+
+### How it writes
+
+Only `invariants.probes.record.json`: one exclusive create of `.invariants.probes.record.json.tmp` beside it (never following a symbolic link), then one `rename` over the record, and only while the record is still the file it read, byte for byte (or still absent). A record that changed while `probe record` ran, a leftover `.invariants.probes.record.json.tmp`, a record that is a symbolic link, malformed or of another version, or a failed write or rename exits `2`; the record stays as it was and the temporary file is removed. Nothing else is written. When every linked test is inconclusive, nothing is written at all.
+
+### Output and exit codes
+
+```text
+probe INV-01-no-clamp (planted violation of INV-01), correct 82b2eab, planted ecdfde6:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
+  not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
+```
+
+An inconclusive test reads `inconclusive  <test>: <reason>`, followed by `; its earlier entry is kept` when the record has one. When every linked test passed with the planted violation, the last line is `Planted violation <id>: not detected by any linked test of <rule>`.
+
+- `0`: an entry was written for every linked test, and each one detected the planted violation.
+- `1`: the record was written, and at least one linked test did not detect it or is inconclusive.
+- `2`: usage error; the registry, the probe file, the record file or a report missing, unreadable or invalid; a report without a matching sidecar, on the wrong side or of another probe; the two sides on one commit; an `expect` key naming no linked test; the rule without an active linked test; or every linked test inconclusive (nothing written, each reason printed). On exit `2` nothing is printed on stdout.
+
+No `--json` in this release.
 
 ## Check that the Claude CLI starts: `doctor`
 

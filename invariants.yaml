@@ -329,6 +329,24 @@ rules:
     check: integration
     components: [packages/cli/src/check.ts, packages/cli/src/report.ts, packages/cli/src/stamp.ts, packages/cli/src/index.ts]
 
+  # INV-37 and INV-38 guard `invariantly probe record` (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1b;
+  # owner decision D44). Added with their [INV-NN] tests in the phase-1b implementation PR, with probe.ts in
+  # contract_paths; a maintainer approves their text there.
+  - id: INV-37
+    statement: "`invariantly probe record` writes no file but `invariants.probes.record.json` beside the registry, through one exclusive create of `.invariants.probes.record.json.tmp` beside it renamed over it, and only while the record is still the file it read, byte for byte (or still absent); an inconclusive linked test gets no entry, and when every linked test is inconclusive nothing is written. It reads only the registry, the probe file and the record file beside it, the test files `check` scans, the reports named on its command line and their sidecars, the files the probe lists in `depends`, and `.git` without a `git` process; it never opens a probe's `patch` or a path named inside a report, starts no process, opens no network connection, reads no environment variable and no credential, and makes no AI call."
+    source: ".ai/specs/2026-12-18-recorded-violation-probe.md (Q2, Q3, Q4, invariantly probe record, Rules to propose; phase 1b); product brief D44, D05, R01, R03, D13"
+    rationale: "The record is committed evidence that a linked test detected a planted violation; a write that mixed in a guess, overwrote a concurrent edit or touched another file would turn a reviewable claim into an unreviewable one, and a command that ran or changed code would break the promise that invariantly never executes a repository's code."
+    status: approved
+    check: integration
+    components: [packages/cli/src/probe.ts, packages/cli/src/report.ts, packages/cli/src/check.ts, packages/cli/src/index.ts]
+  - id: INV-38
+    statement: "`invariantly probe record` exits 0 only after writing an entry for every active linked test of the probe's rule, each `detected`; 1 after writing the record when at least one linked test is `not detected` or inconclusive; and 2 for a usage, file, registry, probe file, record file, report or provenance error, or when every linked test is inconclusive (nothing written). On failure it prints nothing to stdout."
+    source: ".ai/specs/2026-12-18-recorded-violation-probe.md (invariantly probe record: output and exit codes; Rules to propose; phase 1b); product brief D44"
+    rationale: "People and scripts branch on these codes; a zero while a linked test did not detect the planted violation, or a non-zero without saying whether the record was written, would misreport what a probe showed."
+    status: approved
+    check: integration
+    components: [packages/cli/src/probe.ts, packages/cli/src/index.ts]
+
 contract_paths:
   - invariants.yaml
   - schema/**
@@ -347,6 +365,7 @@ contract_paths:
   - packages/cli/src/init.ts
   - packages/cli/src/scope.ts
   - packages/cli/src/stamp.ts
+  - packages/cli/src/probe.ts
   - packages/cli/src/local-http.ts
   - packages/cli/src/local-tools.ts
   - packages/cli/src/local-runner.ts
