@@ -2757,12 +2757,31 @@ function closingBracket(tokens: Token[], open: number): number {
 
 /**
  * Whether the `{` at `k` opens a function body: it follows `=>` or the `)` of a parameter list (`function () {`,
- * `async function name(a) {`, a method). A function with a return type annotation before `{` (`function (): void {`)
- * is not recognised, so a call in its body is read as before.
+ * `async function name(a) {`, a method), or it is in `returnTyped`.
  */
-function functionBlock(tokens: Token[], k: number): boolean {
+function functionBlock(tokens: Token[], k: number, returnTyped: ReadonlySet<number>): boolean {
   const prev = tokens[k - 1];
-  return isPunct(prev, ")") || (isPunct(prev, ">") && isPunct(tokens[k - 2], "="));
+  return isPunct(prev, ")") || (isPunct(prev, ">") && isPunct(tokens[k - 2], "=")) || returnTyped.has(k);
+}
+
+/**
+ * The `{` that opens the body of a `function` with a return type annotation (`function (): void {`,
+ * `async function name(a): Promise<void> {`, `function* (): G {`), issue #228. The type is read by `typeEnd`; a return
+ * type it does not read (a type predicate `x is T`, `asserts x`, a conditional or template literal type, a number) gives
+ * no entry, so a call in that body is read as before. A method with a return type is not looked at.
+ */
+function returnTypedBodies(syntax: Syntax): Set<number> {
+  const { tokens, partner } = syntax;
+  const bodies = new Set<number>();
+  tokens.forEach((tok, p) => {
+    if (!isPunct(tok, ")") || !isPunct(tokens[p + 1], ":") || partner.get(p) === undefined) return;
+    let head = partner.get(p)! - 1;
+    if (tokens[head]?.type === "id" && !isKeyword(tokens, head, FUNCTION)) head--; // the function's name
+    if (isPunct(tokens[head], "*")) head--;
+    const end = isKeyword(tokens, head, FUNCTION) ? typeEnd(syntax, p + 2) : -1;
+    if (end > 0 && isPunct(tokens[end], "{")) bodies.add(end);
+  });
+  return bodies;
 }
 
 /**
@@ -2778,6 +2797,7 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
   const found: FoundTest[] = [];
   // Type arguments read in a test or suite call's chain: the index of `<` → the index of the `>` that closes them.
   const typeLists = new Map<number, number>();
+  const returnTyped = typed ? returnTypedBodies(syntaxOf(tokens, typed)) : new Set<number>();
   type Frame = {
     close: string; active: boolean; markers: string[]; titles: string[] | undefined; parameterized?: true; levels: TitleLevel[];
     /** Opened by a test or suite call (its argument list). */
@@ -2851,7 +2871,7 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
         // A function called at once (an immediately invoked function, issue #224 review) runs during collection: its
         // body is not `body`, and nor is a block whose `}` is directly followed by `(` (`function () {…}()`).
         const body = top.body || (top.inTest && !top.invoked &&
-          (top.arrow || (tok.value === "{" && functionBlock(tokens, k) && !isPunct(tokens[closingBracket(tokens, k) + 1], "("))))
+          (top.arrow || (tok.value === "{" && functionBlock(tokens, k, returnTyped) && !isPunct(tokens[closingBracket(tokens, k) + 1], "("))))
           ? { body: true as const } : {};
         const invoked = top.inTest && !body.body && tok.value === "(" && isPunct(tokens[closingBracket(tokens, k) + 1], "(") ? { invoked: true as const } : {};
         stack.push(own

@@ -213,3 +213,63 @@ test("outer", (() => {
     expect(names(`test("outer", (() => test("inner", () => {}))());\n`)).toEqual(["outer", "inner"]);
   });
 });
+
+describe("a helper named like a runner function, in a test callback written as a function with a return type (issue #228)", () => {
+  // `function (): T {…}` was not recognised as a function body: the helper call inside was read as a nested test and
+  // gave a link to a test that does not exist. The return type is read with the scan's type reader (`typeEnd`).
+  const covered = [
+    "void", "Promise<void>", "string | undefined", "A & B", "{ a: number }", "Array<{ a: 1 }>", "[number, string]",
+    "ns.Type<T>", "string[]", "'lit'", "keyof T", "typeof x", "() => void",
+  ];
+  const callback = (head: string, type: string | undefined) => `import { it, expect } from "vitest";
+const test = (t: string, state: string) => ({ t, state });
+it("unrelated", ${head}${type === undefined ? "" : `: ${type}`} {
+  test("[INV-01] fake", "ok");
+});
+it("[INV-01] real", ${head}${type === undefined ? "" : `: ${type}`} {
+  expect(test("x", "y").t).toBe("x");
+});
+`;
+
+  for (const head of ["function ()", "async function ()", "function named(ctx)", "async function named(ctx)", "function* ()"]) {
+    it(`[INV-07] gives the same links with and without a return type on \`${head}\``, async () => {
+      const without = await checked(callback(head, undefined));
+      expect(without).toEqual({ ok: true, links: ["[INV-01] real"] });
+      for (const type of covered) expect({ type, ...(await checked(callback(head, type))) }).toEqual({ type, ...without });
+    });
+  }
+
+  it("[INV-07] reproduction of issue #228: no link, INV-01 without an active test", async () => {
+    const source = `import { it } from "vitest";
+const test = (x: string, y: string) => ({ x, y });
+it("unrelated", function (): void {
+  test("[INV-01] fake", "ok");
+});
+`;
+    expect(await checked(source)).toEqual({ ok: false, links: [] });
+    expect(await checked(source.replace(": void", ""))).toEqual({ ok: false, links: [] });
+  });
+
+  it("[INV-07] arrow functions with a return type give the same links as without one (control)", async () => {
+    for (const type of covered) {
+      const source = (t: string) => `import { it } from "vitest";
+const test = (x: string, y: string) => ({ x, y });
+it("unrelated", async (ctx)${t} => {
+  test("[INV-01] fake", "ok");
+});
+it("[INV-01] real", ()${t} => test("[INV-01] fake too", "ok"));
+`;
+      expect({ type, ...(await checked(source(`: ${type}`))) }).toEqual({ type, ...(await checked(source(""))) });
+      expect(await links(source(`: ${type}`))).toEqual(["[INV-01] real"]);
+    }
+  });
+
+  it("[INV-07] still reads a test registered by a returned-typed function called at once in a test's arguments", () => {
+    expect(names(`test("outer", function (): Fn { test("inner", () => {}); return () => {}; }());\n`)).toEqual(["outer", "inner"]);
+    expect(names(`test("outer", (function (): Fn { test("inner", () => {}); return () => {}; })());\n`)).toEqual(["outer", "inner"]);
+  });
+
+  it("[INV-07] still reads tests in a suite's callback written as a function with a return type", () => {
+    expect(names(`describe("s", function (): void { it("a", function (): void {}); });\n`)).toEqual(["s", "a"]);
+  });
+});
