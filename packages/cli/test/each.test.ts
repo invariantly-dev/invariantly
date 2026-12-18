@@ -665,14 +665,15 @@ describe("execution of a linked .each test", () => {
   });
 
   it.each([
-    ["one report", { "a.json": [[["[INV-01] ships order 1"]], [["[INV-01] ships order 2"], "failed"]] as Entry[] }, "a.json", "a.json"],
-    ["two reports", { "a.json": [[["[INV-01] ships order 1"], "failed"]] as Entry[], "b.json": [[["[INV-01] ships order 3"]]] as Entry[] }, "b.json", "a.json"],
-  ])("[INV-07] [INV-08] counts the pass of a passed and a failed parameter and warns report-test-conflict (%s)", async (_label, reports, passed, failed) => {
+    // One report holding both: never the same path on both sides of "but" (owner decision D42).
+    ["one report", { "a.json": [[["[INV-01] ships order 1"]], [["[INV-01] ships order 2"], "failed"]] as Entry[] }, "failed in 1 of 2 cases in a.json"],
+    ["two reports", { "a.json": [[["[INV-01] ships order 1"], "failed"]] as Entry[], "b.json": [[["[INV-01] ships order 3"]]] as Entry[] }, "passed in b.json but failed in a.json"],
+  ])("[INV-07] [INV-08] counts the pass of a passed and a failed parameter and warns report-test-conflict (%s)", async (_label, reports, wording) => {
     const result = await check(source, reports);
     expect(result.links).toMatchObject([{ execution: "passed" }]);
     expect(result.ok).toBe(true);
     expect(result.warnings.filter(({ code }) => code === "report-test-conflict")).toEqual([
-      expect.objectContaining({ message: `INV-01: linked test passed in ${passed} but failed in ${failed}: ${FILE}::[INV-01] ships order %i` }),
+      expect.objectContaining({ message: `INV-01: linked test ${wording}: ${FILE}::[INV-01] ships order %i` }),
     ]);
   });
 });

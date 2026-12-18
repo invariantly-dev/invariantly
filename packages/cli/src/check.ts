@@ -1484,11 +1484,18 @@ export function matchRunnerReports(
       if (test && entry.status !== undefined) {
         const previous = states.get(test);
         if (previous === undefined || strength[entry.status] > strength[previous]) states.set(test, entry.status);
-        // Which reports say passed and which say failed (or error), for `report-test-conflict` (amendment A1).
+        // Per report, how many entries say passed and how many failed (or error), and under how many titles, for
+        // `report-test-conflict` (amendment A1; its wording, owner decision D42).
         if (entry.status !== "skipped") {
           let seen = outcomes.get(test);
-          if (!seen) outcomes.set(test, seen = { passed: new Set(), failed: new Set() });
-          seen[entry.status === "passed" ? "passed" : "failed"].add(report.path);
+          if (!seen) outcomes.set(test, seen = new Map());
+          let counts = seen.get(report.path);
+          if (!counts) seen.set(report.path, counts = { passed: 0, failed: 0, titles: new Set() });
+          counts[entry.status === "passed" ? "passed" : "failed"]++;
+          counts.titles.add(JSON.stringify([
+            entry.file ?? null, entry.kind === "junit" ? entry.classname : null,
+            entry.kind === "json" && entry.titles ? entry.titles : [entry.title ?? null],
+          ]));
         }
       }
     }
@@ -1509,8 +1516,32 @@ export function matchRunnerReports(
   return { summaries, families, states, ambiguous, outcomes, droppedTemplates };
 }
 
-/** The reports in which a matched test passed, and those in which it failed or had a JUnit `<error>`. */
-interface ReportOutcomes { passed: Set<string>; failed: Set<string> }
+/**
+ * Per report path, in the order the reports were read: how many of a matched test's entries passed, how many failed
+ * or had a JUnit `<error>`, and the distinct titles of those entries (several titles: the entries are separate cases
+ * of a parameterised test; one title: the same test ran more than once). Skipped entries are not counted.
+ */
+type ReportOutcomes = Map<string, { passed: number; failed: number; titles: Set<string> }>;
+
+/**
+ * The text of a `report-test-conflict` warning (owner decision D42). When no report holds both a pass and a failure,
+ * it is the sentence of 0.0.9: `passed in <reports> but failed in <reports>`. A report that holds both is never put
+ * on both sides of "but": it is named once, with how many of its entries failed (`failed in 1 of 2 cases in r.xml`),
+ * followed by the reports that only passed and only failed, each named once.
+ */
+function conflictMessage(seen: ReportOutcomes): string {
+  const paths = (keep: (counts: { passed: number; failed: number }) => boolean): string[] =>
+    [...seen].filter(([, counts]) => keep(counts)).map(([path]) => path);
+  const passed = paths(({ passed, failed }) => passed > 0 && failed === 0).join(", ");
+  const failed = paths(({ passed, failed }) => failed > 0 && passed === 0).join(", ");
+  const both = [...seen].filter(([, counts]) => counts.passed > 0 && counts.failed > 0);
+  if (both.length === 0) return `linked test passed in ${passed} but failed in ${failed}`;
+  const within = both.map(([path, { passed, failed, titles }]) =>
+    `${failed} of ${passed + failed} ${titles.size > 1 ? "cases" : "runs"} in ${path}`).join(", ");
+  const rest = passed && failed ? `passed in ${passed} but failed in ${failed}`
+    : passed ? `passed in ${passed}` : failed ? `failed in ${failed}` : "";
+  return `linked test failed in ${within}${rest ? `; ${rest}` : ""}`;
+}
 
 function applyRunnerEvidence(
   evidence: ReturnType<typeof matchRunnerReports>, rules: readonly { id: string }[], index: TestIndex,
@@ -1543,10 +1574,9 @@ function applyRunnerEvidence(
       execution = status;
       if (status === "failed") note("report-test-failed", "linked test failed in a report");
       const seen = evidence.outcomes.get(test!);
-      if (seen?.passed.size && seen.failed.size) {
+      if (seen && [...seen.values()].some(({ passed }) => passed > 0) && [...seen.values()].some(({ failed }) => failed > 0)) {
         // The pass still counts (execution stays `passed`); the disagreement is shown, never resolved.
-        const list = (paths: Set<string>): string => [...paths].join(", ");
-        note("report-test-conflict", `linked test passed in ${list(seen.passed)} but failed in ${list(seen.failed)}`);
+        note("report-test-conflict", conflictMessage(seen));
       }
     } else if (status !== undefined && !evidence.droppedTemplates.has(test!)) {
       execution = "skipped";
