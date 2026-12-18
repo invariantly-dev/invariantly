@@ -1912,7 +1912,8 @@ export function scanTests(source: string, options: ScanOptions = {}): JsScan {
  *   The runner bindings are the local names the file imports from the runner's modules; a file with no such import
  *   (globals mode) uses the fixed names `it`, `test`, `describe`, `suite` and their aliases. No scope is tracked:
  *   a local that shadows an imported runner name still blocks, and an un-imported global used as a value in a file
- *   that imports other runner names is not seen (a documented limit);
+ *   that imports other runner names is not seen (a documented limit). `testsIn` likewise reads a local helper named
+ *   like a runner function as a test, except inside a test's callback (issues #224, #225);
  *   In a TypeScript file `jest` and `vi` may also name a type (`as jest.Mock`, issue #201): see `typePositions`;
  * - B. a dynamic import or a CommonJS require whose argument is not a string literal naming another module, `import.meta.vitest`,
  *   and `globalThis` / `global` / `window` access to a runner name (or the global object used as a value) block the file;
@@ -2740,7 +2741,25 @@ function typeAnchor(syntax: Syntax, k: number): number {
   return isPunct(tokens[i], "{") ? i : -1;
 }
 
-/** `typed`: the file is TypeScript, so a test or suite call may have type arguments (`testTypeArguments`). */
+/**
+ * Whether the `{` at `k` opens a function body: it follows `=>` or the `)` of a parameter list (`function () {`,
+ * `async function name(a) {`, a method). A function with a return type annotation before `{` (`function (): void {`)
+ * is not recognised, so a call in its body is read as before.
+ */
+function functionBlock(tokens: Token[], k: number): boolean {
+  const prev = tokens[k - 1];
+  return isPunct(prev, ")") || (isPunct(prev, ">") && isPunct(tokens[k - 2], "="));
+}
+
+/**
+ * `typed`: the file is TypeScript, so a test or suite call may have type arguments (`testTypeArguments`).
+ *
+ * A call that looks like a test or suite registration inside the body of a function written in a test call's argument
+ * list (the `body` frame) is not read (issue #224): such code runs when the test runs, after collection, and cannot
+ * register a test, so it is a local helper named like a runner function. No scope is tracked (see `runnerUse`): a local
+ * helper named `test`, `it` or `describe` called outside any test's callback (at the top level, in a suite's callback,
+ * in another helper) is still read as a test or suite (issue #225).
+ */
 function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): FoundTest[] {
   const found: FoundTest[] = [];
   // Type arguments read in a test or suite call's chain: the index of `<` → the index of the `>` that closes them.
@@ -2750,8 +2769,16 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
     /** Opened by a test or suite call (its argument list). */
     call?: true;
     suite?: true;
-    /** Inside a test's own callback: calls there run after collection and register no test. */
+    /** Inside a test call's argument list (at any depth), where its callback is written. */
     inTest?: true;
+    /**
+     * Inside the body of a function written in a test call's argument list: the test's callback (`it("x", () => {…})`,
+     * `it("x", () => expr)`, `function () {…}`) or a function handed to a wrapper there. Such code runs when the test
+     * runs, after collection, so a call there that looks like a test or suite registration (a local helper named
+     * `test`, `it`, `describe`…) registers nothing: it gives no test, no link and no callee. Other expressions in the
+     * argument list (the title, an options object, a call that is not inside a function) are read as before.
+     */
+    body?: true;
     floating?: true;
     /**
      * An arrow function's expression body has started at this level and not ended yet (issue #186). A block body
@@ -2796,9 +2823,12 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
         // other block or bracket (a helper function, a loop, an IIFE, an array) may run under unseen suites.
         const floating = top.floating || !(tok.value === "{" && top.call) ? { floating: true as const } : {};
         const inTest = top.inTest ? { inTest: true as const } : {};
+        // A function body in a test's argument list: a block after `=>` or after a parameter list `)`, or any bracket
+        // inside an arrow function's expression body there.
+        const body = top.body || (top.inTest && (top.arrow || (tok.value === "{" && functionBlock(tokens, k)))) ? { body: true as const } : {};
         stack.push(own
           ? { close, ...own, call: true, ...(top.floating ? { floating: true as const } : {}) }
-          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating, ...inTest });
+          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating, ...inTest, ...body });
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
       } else if (tok.value === ">" && tokens[k - 1]?.value === "=") {
@@ -2854,6 +2884,9 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
     // like a test declaration: a whole string literal title, then a comma, and a function among its arguments
     // (external review of 0.0.9).
     if (!modifiers.every((m) => TEST_API.has(m)) && !declaresTest(tokens, call)) continue;
+    // Inside a test's callback (a block body, or an arrow function's expression body in its argument list) a call runs
+    // when the test runs, after collection, and registers no test: it is a local helper named like a runner function.
+    if (top.body || (top.inTest && top.arrow)) continue;
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
