@@ -144,6 +144,43 @@ describe("check --report with a report of a planted violation", () => {
     expect(codes).toEqual(["report-planted", "report-planted"]);
   }, SLOW);
 
+  it("[INV-36] an empty planted report with an invalid registry: no report-empty (an empty unplanted report keeps it)", () => {
+    const EMPTY = '<?xml version="1.0" encoding="utf-8"?>\n<testsuites><testsuite name="pytest" tests="0" timestamp="2026-12-17T11:00:00.000000+00:00"/></testsuites>\n';
+    // A rule without its required statement, source and rationale: the registry is invalid.
+    const invalid = { ...FILES, "invariants.yaml": "version: 0\nrules:\n  - id: INV-01\n" };
+    const codes = (probe: string[]) => {
+      const r = repository(invalid);
+      put(r.dir, { "reports/empty.xml": EMPTY });
+      const stamp = cli(r.dir, "stamp", "reports/empty.xml", ...probe);
+      expect(stamp.status, stamp.stderr).toBe(0);
+      const check = cli(r.dir, "check", "--report", "reports/empty.xml", "--json");
+      expect(check.status, check.stderr).toBe(1);
+      const doc = json(check);
+      expect(doc.ok).toBe(false);
+      return doc.warnings.filter((w) => w.path === "reports/empty.xml").map((w) => w.code);
+    };
+    expect(codes(["--probe", PROBE])).not.toContain("report-empty");
+    // Control: the same empty report stamped without --probe.
+    expect(codes([])).toContain("report-empty");
+  }, SLOW);
+
+  it("[INV-36] a planted-only report with no run identity: the Provenance line has no `run not compared` (an unplanted one has)", () => {
+    const provenance = (probe: string[]) => {
+      const r = repository(FILES);
+      put(r.dir, REPORTS("violation"));
+      const stamp = cli(r.dir, "stamp", "reports/violation.xml", ...probe);
+      expect(stamp.status, stamp.stderr).toBe(0);
+      const line = lines(cli(r.dir, "check", "--report", "reports/violation.xml").stdout, /^Provenance: /);
+      expect(line).toHaveLength(1);
+      return line[0]!;
+    };
+    const plantedLine = provenance(["--probe", PROBE]);
+    expect(plantedLine).toContain("1 report of a planted violation, not counted");
+    expect(plantedLine).not.toContain("run not compared");
+    // Control: the same report stamped without --probe and without a run identity.
+    expect(provenance([])).toMatch(/; run not compared$/);
+  }, SLOW);
+
   it("[INV-36] a manifest whose probe is not a probe id is malformed: a mismatch, as for any unusable manifest", () => {
     const r = repository(FILES);
     put(r.dir, REPORTS("violation"));
