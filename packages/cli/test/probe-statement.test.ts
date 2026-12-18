@@ -200,3 +200,73 @@ describe("D46: probe record judges a run only against the statement it ran under
     }
   }, MANY);
 });
+
+describe("D46: gaps found by mutation at the approved head", () => {
+  it("[INV-37] [INV-38] a registry in a subdirectory: the registry is read at its path from the work-tree root, and a changed statement refuses the old reports, naming that path", () => {
+    const sub = "packages/a";
+    const r = repository({
+      ...Object.fromEntries(Object.entries(CASE_1).map(([k, v]) => [`${sub}/${k}`, v])),
+      [`${sub}/invariants.probes.yaml`]: PROBES(EXPECT_PRICE),
+    });
+    mkdirSync(join(r.dir, ".git", "info"), { recursive: true });
+    appendFileSync(join(r.dir, ".git", "info", "exclude"), `${sub}/${RECORD}\n`);
+    const cwd = join(r.dir, sub);
+    const stamp = (file: string, planted: boolean) => {
+      const path = r.report(file, planted ? vitestReport(FAILED.price, FAILED.cart) : vitestReport("passed", "passed"));
+      const out = cli(cwd, "stamp", path, ...(planted ? ["--probe", PROBE] : []));
+      expect(out.status, out.stderr).toBe(0);
+      return path;
+    };
+    const correct = r.git("rev-parse", "HEAD");
+    const ok = stamp("ok.json", false);
+    const planted = r.commit({ [`${sub}/src/price.ts`]: PRICE.violation }, "probe (planted)");
+    const bad = stamp("planted.json", true);
+    r.commit({ [`${sub}/src/price.ts`]: PRICE.correct }, "revert");
+    const rec = () => cli(cwd, "probe", "record", PROBE, "--correct", ok, "--violation", bad, ...REPORT_ROOT);
+    const bytes = () => readFileSync(join(cwd, RECORD));
+
+    // Unchanged statement: the registry at both commits is found below the root, so the reports are accepted.
+    const first = rec();
+    expect(first.status, first.stderr).toBe(0);
+    const before = bytes();
+
+    // Changed statement: refused, and the reason names the registry by its path from the work-tree root.
+    r.commit({ [`${sub}/invariants.yaml`]: REGISTRY.replace(STATEMENT, NEW_STATEMENT) }, "reword INV-01");
+    const out = rec();
+    expect(out.status, out.stderr).toBe(2);
+    expect(out.stdout).toBe("");
+    expect(bytes().equals(before)).toBe(true);
+    const lines = out.stderr.split("\n");
+    for (const test of [CART_TEST, PRICE_TEST]) {
+      expect(lines).toContain(reasonLine(test, [
+        `at the correct commit ${short(correct)} the statement of INV-01 in ${sub}/invariants.yaml differs from the one in the registry now`,
+        `at the planted commit ${short(planted)} the statement of INV-01 in ${sub}/invariants.yaml differs from the one in the registry now`,
+      ], true));
+    }
+  }, MANY);
+
+  it("[INV-37] [INV-38] a statement that is not a text at the planted commit: inconclusive, cannot be read or parsed, nothing written", () => {
+    // A one-item list whose item is the current statement converts to the same text; a number does not.
+    const cases: [string, string][] = [
+      ["a list holding the current statement", `statement:\n      - ${STATEMENT}`],
+      ["a number", "statement: 42"],
+    ];
+    for (const [label, replacement] of cases) {
+      const r = setup();
+      expect(record(r, run(r, "first")).status, label).toBe(0);
+      const before = recordBytes(r)!;
+      const sides = run(r, "second", { "invariants.yaml": REGISTRY.replace(`statement: ${STATEMENT}`, replacement) });
+      const out = record(r, sides);
+      expect(out.status, `${label}: ${out.stderr}`).toBe(2);
+      expect(out.stdout, label).toBe("");
+      expect(recordBytes(r)!.equals(before), label).toBe(true);
+      const lines = out.stderr.split("\n");
+      for (const test of [CART_TEST, PRICE_TEST]) {
+        expect(lines, label).toContain(reasonLine(test, [
+          `at the planted commit ${short(sides.planted)} invariants.yaml cannot be read or parsed (the statement of INV-01 is not a text)`,
+        ], true));
+      }
+      expect(probeTests(r).map((t) => t.state), label).toEqual(["confirmed", "confirmed"]);
+    }
+  }, MANY);
+});
