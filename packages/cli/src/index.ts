@@ -645,9 +645,11 @@ async function provenanceSummary(result: CheckResult): Promise<string | undefine
   const rest = [
     [earlier, "from an earlier attempt"],
     [tally("mismatch"), "mismatch"], [tally("unchecked"), "not checked"], [tally("missing"), "without manifest"],
+    // Reports stamped with --probe: never evidence; the `report-planted` warning names each.
+    [tally("planted"), tally("planted") === 1 ? "report of a planted violation, not counted" : "reports of a planted violation, not counted"],
   ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`);
   // No CI run identity: sidecars were compared with the commit only.
-  if (run === null && result.reports.some((report) => report.provenance?.commit != null)) rest.push("run not compared");
+  if (run === null && result.reports.some((report) => report.provenance?.commit != null && report.provenance.status !== "planted")) rest.push("run not compared");
   // Strict mode prints this line only when nothing was refused, so every report matched.
   const required = result.provenance.required ? "required; " : "";
   return `Provenance: ${required}${tally("match")} of ${total} reports match ${target}${rest.length ? `; ${rest.join("; ")}` : ""}`;

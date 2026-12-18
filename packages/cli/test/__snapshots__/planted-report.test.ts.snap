@@ -1,0 +1,365 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`check --report with a report of a planted violation > [INV-36] the full output of a planted run (pytest JUnit and Vitest JSON; advisory and strict, text and --json) 1`] = `
+{
+  "checks": {
+    "advisory": {
+      "status": 0,
+      "stderr": "⚠ reports/violation.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+⚠ reports/violation.xml: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+",
+      "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report (2 reports, 6 entries, 0 matched)
+Provenance: 0 of 2 reports match this commit (<commit7>) and run (123 attempt 1); 2 reports of a planted violation, not counted
+",
+    },
+    "advisory, --json": {
+      "status": 0,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 4,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    },
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [],
+      "entries": 2,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-planted",
+      "path": "reports/violation.json",
+      "message": "reports/violation.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    },
+    {
+      "code": "report-planted",
+      "path": "reports/violation.xml",
+      "message": "reports/violation.xml: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    }
+  ]
+}
+",
+    },
+    "advisory, --require-execution": {
+      "status": 1,
+      "stderr": "⚠ reports/violation.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+⚠ reports/violation.xml: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected
+✖ invariants.yaml: 1 problem(s) (4 test file(s))
+✖ INV-01: linked but not covered by a report: no supplied report has javascript tests: price.test.ts::discount never goes below zero, cart.test.ts::cart total stays non-negative; no supplied report has python tests: test_price.py::test_discount_never_below_zero, test_cart.py::test_cart_total_non_negative
+Executed: 0 of 1 linked rules; 0 not executed; 1 not covered by a report (2 reports, 6 entries, 0 matched)
+Execution: required; 1 linked rule not covered by a report
+Provenance: 0 of 2 reports match this commit (<commit7>) and run (123 attempt 1); 2 reports of a planted violation, not counted
+",
+      "stdout": "",
+    },
+    "advisory, --require-execution, --json": {
+      "status": 1,
+      "stderr": "",
+      "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": false,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [],
+      "entries": 4,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    },
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [],
+      "entries": 2,
+      "matched": 0,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "planted",
+        "probe": "INV-01-no-clamp",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": null
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "unknown"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "reasons": [
+        "no-report-for-family"
+      ]
+    }
+  ],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-planted",
+      "path": "reports/violation.json",
+      "message": "reports/violation.json: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    },
+    {
+      "code": "report-planted",
+      "path": "reports/violation.xml",
+      "message": "reports/violation.xml: report of planted violation INV-01-no-clamp (stamped with --probe); not counted as evidence; its failing tests are expected"
+    }
+  ]
+}
+",
+    },
+    "strict": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 2 of 2 reports refused; nothing was checked
+reports/violation.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+reports/violation.xml: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+    "strict, --json": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 2 of 2 reports refused; nothing was checked
+reports/violation.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+reports/violation.xml: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+    "strict, --require-execution": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 2 of 2 reports refused; nothing was checked
+reports/violation.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+reports/violation.xml: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+    "strict, --require-execution, --json": {
+      "status": 2,
+      "stderr": "✖ --require-provenance: 2 of 2 reports refused; nothing was checked
+reports/violation.json: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+reports/violation.xml: planted violation INV-01-no-clamp: a probe report is not evidence for this commit
+",
+      "stdout": "",
+    },
+  },
+  "manifest": "{
+  "invariantlyProvenance": 1,
+  "commit": "<commit>",
+  "run": {
+    "provider": "cli",
+    "id": "123",
+    "attempt": "1"
+  },
+  "directory": ".",
+  "probe": "INV-01-no-clamp",
+  "report": {
+    "sha256": "3975adbdaaffd3f8d2a4ebeb6192950724e96a8eef87951e652c0e2034a7f488",
+    "bytes": 557,
+    "startTime": "2026-12-17T11:00:00.000Z"
+  },
+  "stampedAt": "<time>",
+  "tool": "<tool>"
+}
+",
+}
+`;

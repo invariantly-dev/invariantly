@@ -238,10 +238,12 @@ export async function checkRegistryText(
     options.warn?.(warning.message);
   };
   const registry = validateText(text, schema, file);
+  // Reports of a planted violation: their entries are dropped before matching (never evidence, never `report-empty`).
+  const planted = plantedReports(options.runnerReports?.provenance);
   const empty = { testFileCount: 0, untested: [], unknownMarkers: [], links: [], linkProblems: [], warnings, linkNotes: new Map<string, string>() };
   if (!registry.ok) {
-    const reports = options.runnerReports?.reports.map((report) => {
-      if (!report.entries.length) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
+    const reports = options.runnerReports?.reports.map((report, at) => {
+      if (!report.entries.length && !planted.has(at)) warn({ code: "report-empty", message: `${report.path}: report has no entries`, path: report.path });
       return { path: report.path, format: report.format, entries: report.entries.length, families: [], matched: 0, ambiguous: 0 };
     });
     const provenance = reports && options.runnerReports?.provenance ? compareProvenance(reports, options.runnerReports.provenance, warn) : undefined;
@@ -391,7 +393,7 @@ export async function checkRegistryText(
 
   const knownLinks = [...links.filter((l) => ids.has(l.id)), ...registryLinks];
   const evidence = options.runnerReports
-    ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn)
+    ? matchRunnerReports(options.runnerReports.reports, root, options.runnerReports.roots, index, found.js, pyFiles, warn, planted)
     : undefined;
   const reportFacts = evidence ? applyRunnerEvidence(evidence, rules, index, knownLinks, warn) : undefined;
   // `--require-execution` only reads the facts above: a linked rule none of whose tests ran in a supplied report.
@@ -996,7 +998,10 @@ export interface ExpectedProvenance {
 
 /** `reports[].provenance`. `status` and `reasons` are open enums. */
 export interface ReportProvenance {
-  status: "match" | "mismatch" | "missing" | "unchecked";
+  /** `planted`: the manifest names a probe (`stamp --probe`); the report is never counted as evidence. */
+  status: "match" | "mismatch" | "missing" | "unchecked" | "planted";
+  /** For `planted` only: the probe id the manifest names. */
+  probe?: string;
   /** Copied from the sidecar; null without a usable one. */
   commit: string | null;
   run: RunIdentity | null;
@@ -1018,6 +1023,22 @@ const short = (id: string): string => id.slice(0, 7);
 /** Ends the advisory warnings for a report that strict mode would refuse (spec, *Human output*). */
 const STRICT_HINT = " (use --require-provenance to refuse it)";
 
+/** The `report-planted` warning: a report whose manifest names a probe is no evidence (spec of the probe, Q7). */
+const plantedMessage = (path: string, probe: string): string =>
+  `${path}: report of planted violation ${probe} (stamped with --probe); not counted as evidence; its failing tests are expected`;
+
+/**
+ * The indexes (in `reports` order) of the reports whose sidecar is a usable manifest naming a probe: reports of a
+ * planted violation. Their entries are dropped before matching, so they are never counted as evidence.
+ */
+export function plantedReports(input: ProvenanceInput | undefined): Set<number> {
+  const planted = new Set<number>();
+  input?.reports.forEach(({ sidecar }, index) => {
+    if (sidecar.kind === "manifest" && sidecar.manifest.probe !== undefined) planted.add(index);
+  });
+  return planted;
+}
+
 /**
  * One report's provenance, and for people the details behind its reasons (for `mismatch`) and why it was not
  * checked (for `unchecked`).
@@ -1026,6 +1047,20 @@ function assessProvenance(
   facts: ProvenanceInput["reports"][number], expected: ExpectedIdentity, path: string,
 ): { provenance: ReportProvenance; details: string[]; unchecked: string } {
   const { sidecar } = facts;
+  // A report of a planted violation (.ai/specs/2026-12-18-recorded-violation-probe.md, Q7): decided first, before
+  // anything is compared. After the revert its commit is no longer HEAD, so nothing else is looked at.
+  if (sidecar.kind === "manifest" && sidecar.manifest.probe !== undefined) {
+    const { manifest } = sidecar;
+    return {
+      provenance: {
+        status: "planted", probe: manifest.probe, commit: manifest.commit, run: manifest.run,
+        ...(expected.directory === undefined ? {} : { directory: manifest.directory ?? null }),
+        reasons: [], startTime: facts.startTime, olderThanCommit: null,
+      },
+      details: [],
+      unchecked: "",
+    };
+  }
   // Q8 as answered (D35): only with an expected commit and a CI run identity.
   const olderThanCommit = facts.startTime !== null && expected.committedAt !== null && expected.run !== null
     ? Date.parse(facts.startTime) < Date.parse(expected.committedAt)
@@ -1111,7 +1146,9 @@ export function compareProvenance(
     const path = summary.path;
     const { provenance, details, unchecked } = assessProvenance(facts, expected, path);
     summary.provenance = provenance;
-    if (provenance.status === "mismatch") {
+    if (provenance.status === "planted") {
+      warn({ code: "report-planted", path, message: plantedMessage(path, provenance.probe!) });
+    } else if (provenance.status === "mismatch") {
       warn({ code: "report-provenance-mismatch", path, message: `${path}: provenance mismatch: ${details.join("; ")}; its evidence still counts${STRICT_HINT}` });
     } else if (provenance.status === "unchecked") {
       warn({
@@ -1132,7 +1169,8 @@ export function compareProvenance(
     const runs = new Map<string, string[]>();
     summaries.forEach((summary, index) => {
       const sidecar = input.reports[index]?.sidecar;
-      const run = sidecar?.kind === "manifest" ? sidecar.manifest.run : null;
+      // A report of a planted violation is no evidence, so its run is not named.
+      const run = sidecar?.kind === "manifest" && sidecar.manifest.probe === undefined ? sidecar.manifest.run : null;
       if (run !== null) runs.set(run.id, [...(runs.get(run.id) ?? []), summary.path]);
     });
     if (runs.size > 1) {
@@ -1174,7 +1212,8 @@ export function provenanceRefusals(paths: readonly string[], input: ProvenanceIn
     const facts = input.reports[index];
     if (!facts) return;
     const { provenance, details, unchecked } = assessProvenance(facts, expected, path);
-    if (provenance.status === "mismatch") refused.push(`${path}: provenance mismatch: ${details.join("; ")}`);
+    if (provenance.status === "planted") refused.push(`${path}: planted violation ${provenance.probe!}: a probe report is not evidence for this commit`);
+    else if (provenance.status === "mismatch") refused.push(`${path}: provenance mismatch: ${details.join("; ")}`);
     else if (provenance.status === "missing") refused.push(`${path}: provenance missing: no manifest at ${path}.provenance.json (run invariantly stamp on it in the job that ran the tests)`);
     else if (provenance.status === "unchecked") refused.push(`${path}: provenance not checked: ${unchecked}`);
   });
@@ -1411,6 +1450,8 @@ function matchReportEntry(
 export function matchRunnerReports(
   reports: readonly RunnerReport[], root: string, reportRoots: readonly string[], index: TestIndex,
   scannedJs: readonly string[], scannedPy: readonly string[], warn: (warning: Warning) => void,
+  /** Indexes of reports of a planted violation: summarised with no family and nothing matched, their entries unread. */
+  planted: ReadonlySet<number> = new Set(),
 ): {
   summaries: ReportSummary[]; families: Set<ReportFamily>; states: Map<IndexedTest, ReportStatus>; ambiguous: Set<IndexedTest>;
   outcomes: Map<IndexedTest, ReportOutcomes>;
@@ -1427,7 +1468,8 @@ export function matchRunnerReports(
   const droppedTemplates = new Set<IndexedTest>();
   const families = new Set<ReportFamily>();
   const strength: Record<ReportStatus, number> = { error: 0, skipped: 0, failed: 1, passed: 2 };
-  const summaries = reports.map((report) => {
+  const summaries = reports.map((report, at): ReportSummary => {
+    if (planted.has(at)) return { path: report.path, format: report.format, families: [], entries: report.entries.length, matched: 0, ambiguous: 0 };
     const covered = new Set<ReportFamily>();
     let matched = 0;
     let ambiguousCount = 0;
