@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Fixed
+
+- **`check --report`: the `report-test-conflict` warning no longer contradicts itself when one report holds both a pass and a failure of a linked test** (owner decision D42, step -2 of the definition of success: the result lets the user tell a product fault from other causes). When one case of a parameterised test failed and another passed in the same report, the warning read `linked test passed in r.xml but failed in r.xml`; it now reads `linked test failed in 1 of 2 cases in r.xml` (`runs` instead of `cases` when the entries share one title; skipped entries are not counted). With several reports, a report that holds both is named once with its counts, and the reports that only passed or only failed follow after `;`, each named once (`linked test failed in 1 of 2 cases in a.xml; passed in b.xml but failed in c.xml`). Unchanged: the sentence and the code when the passing and the failing entries come from different reports; the warning code `report-test-conflict` in `--json`; the exit codes; what counts as executed; the `Executed`, `Execution` and `Provenance` lines; the GitHub Action, which shows the new text as it shows the old, in its *Notes* and *Warnings*. Covered for pytest JUnit and Vitest/Jest JSON (`.each`), in text, `--json` and the Action's rendering.
+
 ## 0.0.20 — 2026-12-18
 
 **A runner report belongs to a directory: with one registry per package, `check` no longer counts another package's report as evidence in strict mode.** `stamp` records the directory the tests belong to, `check` compares it for a registry below the repository's root, and the GitHub Action names that directory in its *Provenance* line (#209 and #210, owner decision D43). For a registry at the root, the output and exit codes of `check` are unchanged byte for byte. Use 0.0.20 or later for both `stamp` and `check`. This can make a strict check fail; read the upgrade note in the first entry below.
