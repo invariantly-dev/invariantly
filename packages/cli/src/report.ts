@@ -131,6 +131,12 @@ export interface Manifest {
    * absent when the manifest has none (0.0.13 to 0.0.19), null when its value is not such a path.
    */
   directory?: string | null;
+  /**
+   * The probe whose planted violation the report ran with (`stamp --probe <id>`,
+   * .ai/specs/2026-12-18-recorded-violation-probe.md). Absent for every other report; then the manifest is byte
+   * for byte as on 0.0.20.
+   */
+  probe?: string;
   report: { sha256: string; bytes: number; startTime: string | null };
   stampedAt: string;
   tool: string;
@@ -162,6 +168,12 @@ export function shownDirectory(directory: string): string {
 }
 
 const RUN_ID = /^[\x21-\x7e]{1,128}$/;
+
+/** The syntax of a probe id (`stamp --probe <id>`): 1 to 64 characters, letters, digits, `.`, `_` and `-`. */
+export const PROBE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** Why `value` is not a probe id, for `stamp --probe`; undefined for a usable one. Only the syntax is checked. */
+export const probeIdProblem = (value: string): string | undefined => PROBE_ID.test(value) ? undefined
+  : "--probe: a probe id is 1 to 64 characters, letters, digits, '.', '_' and '-', starting with a letter or a digit";
 const RUN_ATTEMPT = /^[1-9][0-9]{0,8}$/;
 
 /**
@@ -207,7 +219,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 export function parseManifest(value: unknown): Sidecar {
   const malformed = (detail: string): Sidecar => ({ kind: "invalid", reason: "malformed manifest", detail });
   if (typeof value !== "object" || value === null || Array.isArray(value)) return malformed("not a JSON object");
-  const { invariantlyProvenance: version, commit, run, directory, report, stampedAt, tool } = value as Record<string, unknown>;
+  const { invariantlyProvenance: version, commit, run, directory, probe, report, stampedAt, tool } = value as Record<string, unknown>;
   if (version === undefined) return malformed("no invariantlyProvenance");
   if (version !== MANIFEST_VERSION) {
     return { kind: "invalid", reason: "unsupported manifest version", detail: `version ${JSON.stringify(version)?.slice(0, 40)}` };
@@ -226,11 +238,14 @@ export function parseManifest(value: unknown): Sidecar {
   if (typeof sha256 !== "string" || !HEX64.test(sha256)) return malformed("report.sha256 is not a lower-case SHA-256");
   if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return malformed("report.bytes is not a size");
   if (startTime !== null && typeof startTime !== "string") return malformed("report.startTime is neither a string nor null");
+  // A `probe` key marks a report of a planted violation; one that is not a probe id makes the manifest unusable.
+  if (probe !== undefined && (typeof probe !== "string" || !PROBE_ID.test(probe))) return malformed("probe is not a probe id");
   return {
     kind: "manifest",
     manifest: {
       invariantlyProvenance: MANIFEST_VERSION, commit, run: identity,
       ...(directory === undefined ? {} : { directory: usableDirectory(directory) ? directory : null }),
+      ...(probe === undefined ? {} : { probe }),
       report: { sha256, bytes, startTime },
       stampedAt: typeof stampedAt === "string" ? stampedAt : "", tool: typeof tool === "string" ? tool : "",
     },

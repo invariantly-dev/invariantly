@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -531,15 +531,23 @@ describe("invariantly stamp", () => {
       [["stamp", "r.json", "--run-id", "a b"], {}, /run id must be/],
       [["stamp", "r.json", "--run-id", "7", "--run-attempt", "0"], {}, /run attempt must be a positive whole number/],
       [["stamp", "r.json"], { GITHUB_ACTIONS: "true" }, /GITHUB_RUN_ID is not set; pass --run-id/],
-      [["stamp", "r.json", "--json"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
-      [["stamp", "r.json", "--help"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
-      [["stamp", "r.json", "--version"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
-      [["stamp", "r.json", "--report", "x"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
-      [["stamp", "r.json", "--scope", ".", "--json"], {}, /^stamp takes report paths, --run-id, --run-attempt and --scope only$/],
+      [["stamp", "r.json", "--json"], {}, /^stamp takes report paths, --run-id, --run-attempt, --scope and --probe only$/],
+      [["stamp", "r.json", "--help"], {}, /^stamp takes report paths, --run-id, --run-attempt, --scope and --probe only$/],
+      [["stamp", "r.json", "--version"], {}, /^stamp takes report paths, --run-id, --run-attempt, --scope and --probe only$/],
+      [["stamp", "r.json", "--report", "x"], {}, /^stamp takes report paths, --run-id, --run-attempt, --scope and --probe only$/],
+      [["stamp", "r.json", "--scope", ".", "--json"], {}, /^stamp takes report paths, --run-id, --run-attempt, --scope and --probe only$/],
       [["stamp", "r.json", "--scope", ".", "--scope", "."], {}, /^--scope may be given only once$/],
       [["stamp", "r.json", "--scope="], {}, /^--scope requires a directory$/],
       [["stamp", "r.json", "--scope"], {}, /^Option '--scope <value>' argument missing/],
       [["stamp", ...Array.from({ length: 33 }, () => "r.json")], {}, /^stamp takes at most 32 reports$/],
+      [["stamp", "r.json", "--probe", "p1", "--probe", "p2"], {}, /^--probe may be given only once$/],
+      [["stamp", "r.json", "--probe="], {}, /^--probe: a probe id is 1 to 64 characters/],
+      [["stamp", "r.json", "--probe", "-x"], {}, /^Unknown option '--probe'/],
+      [["stamp", "r.json", "--probe", ".hidden"], {}, /^--probe: a probe id is 1 to 64 characters/],
+      [["stamp", "r.json", "--probe", "a/b"], {}, /^--probe: a probe id is 1 to 64 characters/],
+      [["stamp", "r.json", "--probe", "a".repeat(65)], {}, /^--probe: a probe id is 1 to 64 characters/],
+      [["stamp", "r.json", "--probe", "INV-01 no clamp"], {}, /^--probe: a probe id is 1 to 64 characters/],
+      [["stamp", "r.json", "--probe", "INV-01-no-clamp\u001b[31m"], {}, /^--probe: a probe id is 1 to 64 characters/],
     ];
     for (const [args, env, message] of cases) {
       const run = cli(r, args, { env });
@@ -578,5 +586,73 @@ describe("invariantly stamp", () => {
       + help.stdout.slice(help.stdout.indexOf("  stamp     0"), help.stdout.indexOf("--json documents carry"));
     expect(stampLines).toContain("provenance.json");
     expect(stampLines).not.toMatch(/verif|attest|tamper/i);
+  });
+
+  // --probe (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1a; owner decision D44).
+  it("[INV-28] with --probe records the probe id in the manifest, opens no probe file and writes nothing else", { timeout: SLOW }, () => {
+    const json = vitestJson(COMMITTED_MS + 5_000);
+    const xml = junit(["2026-12-14T10:00:09.500Z"]);
+    const r = repo({ "reports/planted.json": json, "reports/planted.xml": xml, "invariants.probes.yaml": "version: 0\n", "probes/x.patch": "" });
+    const before = listing(r.dir);
+    const run = cli(r, ["stamp", "reports/planted.json", "reports/planted.xml", "--probe", "INV-01-no-clamp"], { trace: true });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stderr).toBe("");
+    expect(run.stdout.trim().split("\n")).toEqual([
+      `✔ reports/planted.json.provenance.json: commit ${r.head.slice(0, 7)}, no CI run, planted violation INV-01-no-clamp`,
+      `✔ reports/planted.xml.provenance.json: commit ${r.head.slice(0, 7)}, no CI run, planted violation INV-01-no-clamp`,
+    ]);
+    const temps = [join(r.dir, "reports", "planted.json.provenance.json.tmp"), join(r.dir, "reports", "planted.xml.provenance.json.tmp")];
+    expect(run.fs.filter((e) => e.kind === "open" && writeFlag(e.flags)).map((e) => e.path)).toEqual(temps);
+    expect(run.fs.filter((e) => e.kind === "write").map((e) => [e.call, e.path])).toEqual(temps.map((t) => ["rename", t]));
+    expect(run.fs.filter((e) => e.kind === "copy" || e.kind === "spawn")).toEqual([]);
+    // The id's syntax only: neither a probe file nor a patch is looked at.
+    expect(run.fs.filter((e) => /invariants\.probes|probes[\\/]/.test(e.path))).toEqual([]);
+    expect(listing(r.dir)).toEqual([...before, "reports/planted.json.provenance.json", "reports/planted.xml.provenance.json"].sort());
+
+    // One key more, after `directory`; everything else as without --probe.
+    const sidecar = JSON.parse(readFileSync(join(r.dir, "reports", "planted.json.provenance.json"), "utf8"));
+    expect(Object.keys(sidecar)).toEqual(["invariantlyProvenance", "commit", "run", "directory", "probe", "report", "stampedAt", "tool"]);
+    expect(sidecar).toEqual({
+      invariantlyProvenance: 1, commit: r.head, run: null, directory: ".", probe: "INV-01-no-clamp",
+      report: { sha256: createHash("sha256").update(json).digest("hex"), bytes: Buffer.byteLength(json), startTime: new Date(COMMITTED_MS + 5_000).toISOString() },
+      stampedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+      tool: `@invariantly/cli@${version}`,
+    });
+    expect(JSON.parse(readFileSync(join(r.dir, "reports", "planted.xml.provenance.json"), "utf8")).probe).toBe("INV-01-no-clamp");
+  });
+
+  it("[INV-29] refuses to re-label the same report bytes across a probe: with and without --probe, or for two probes", { timeout: SLOW }, () => {
+    const r = repo({ "r.json": vitestJson(COMMITTED_MS + 1_000), "s.json": vitestJson(COMMITTED_MS + 2_000) });
+    const short = r.head.slice(0, 7);
+    const manifest = () => readFileSync(join(r.dir, "r.json.provenance.json"), "utf8");
+    expect(cli(r, ["stamp", "r.json", "--probe", "p-1"]).status).toBe(0);
+    // Again with the same probe: allowed (it writes the same identity again).
+    expect(cli(r, ["stamp", "r.json", "--probe", "p-1"]).status).toBe(0);
+    const stamped = manifest();
+    expect(JSON.parse(stamped).probe).toBe("p-1");
+    const cases: [string[], string][] = [
+      [["stamp", "r.json"], `r.json: already stamped for commit ${short}, no CI run, planted violation p-1; refusing to re-label it as no CI run, no probe (stamp a report once, in the job that produced it; delete r.json.provenance.json to stamp it again)`],
+      [["stamp", "r.json", "--probe", "p-2"], `r.json: already stamped for commit ${short}, no CI run, planted violation p-1; refusing to re-label it as no CI run, planted violation p-2 (stamp a report once, in the job that produced it; delete r.json.provenance.json to stamp it again)`],
+      [["stamp", "r.json", "--probe", "p-1", "--run-id", "9"], `r.json: already stamped for commit ${short}, no CI run; refusing to re-label it as run 9 attempt 1 (stamp a report once, in the job that produced it; delete r.json.provenance.json to stamp it again)`],
+    ];
+    for (const [args, message] of cases) {
+      const run = cli(r, args);
+      expect(run.status, args.join(" ")).toBe(2);
+      expect(run.stdout).toBe("");
+      expect(run.stderr.trim().split("\n")).toEqual([message, "nothing written: 1 of 1 report(s) could not be stamped"]);
+      expect(manifest()).toBe(stamped);
+    }
+    // The other way round: stamped without a probe, then with one. All or nothing: s.json gets no sidecar either.
+    expect(cli(r, ["stamp", "s.json"]).status).toBe(0);
+    const plain = readFileSync(join(r.dir, "s.json.provenance.json"), "utf8");
+    rmSync(join(r.dir, "r.json.provenance.json"));
+    const run = cli(r, ["stamp", "r.json", "s.json", "--probe", "p-1"]);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain(`s.json: already stamped for commit ${short}, no CI run, no probe; refusing to re-label it as no CI run, planted violation p-1`);
+    expect(existsSync(join(r.dir, "r.json.provenance.json"))).toBe(false);
+    expect(readFileSync(join(r.dir, "s.json.provenance.json"), "utf8")).toBe(plain);
+    // Other report bytes are stamped afresh, with or without a probe.
+    writeFileSync(join(r.dir, "s.json"), vitestJson(COMMITTED_MS + 3_000));
+    expect(cli(r, ["stamp", "s.json", "--probe", "p-1"]).status).toBe(0);
   });
 });
