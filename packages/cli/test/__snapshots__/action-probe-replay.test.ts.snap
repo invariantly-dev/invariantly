@@ -3,7 +3,7 @@
 exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI and the Action's renderer > [INV-10] [INV-39] weakened (3) and refactored (6) read needs re-confirmation before re-probing, not confirmed and confirmed after; every case replayed 1`] = `
 {
   "after 1+2": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01",
       "status": 0,
@@ -11,15 +11,17 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 1 after 1+10 (expect)": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01; 1 inconclusive",
       "status": 1,
     },
-    "warnings": [],
+    "warnings": [
+      "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: expect for this test changed since it detected the planted violation at <c27> (this says nothing about the product code)",
+    ],
   },
   "case 1 after 1+10 (no expect)": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01",
       "status": 0,
@@ -27,7 +29,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 1 after 1+2 again": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01",
       "status": 0,
@@ -35,7 +37,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 1 after 1+8 (touches)": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp",
       "status": 2,
@@ -43,7 +45,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 1 after 1+9": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp",
       "status": 2,
@@ -51,11 +53,11 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 1, before any probe run": {
-    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed (1 of 1 rules probed).",
     "warnings": [],
   },
   "case 11 after 11+7′": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01",
       "status": 0,
@@ -63,14 +65,14 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 11, before re-probing": {
-    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 2 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "warnings": [
       "INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at d5aa5f3 (this says nothing about the product code)",
       "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts, test/helpers/assert.ts changed since it detected the planted violation at d5aa5f3 (this says nothing about the product code)",
     ],
   },
   "case 11′ after 11′+12": {
-    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 0 need re-confirmation; 1 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01",
       "status": 1,
@@ -80,14 +82,14 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     ],
   },
   "case 11′, before re-probing": {
-    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 2 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "warnings": [
       "INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)",
       "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)",
     ],
   },
   "case 3 after 3+4": {
-    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 0 need re-confirmation; 1 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01",
       "status": 1,
@@ -97,13 +99,13 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     ],
   },
   "case 3, before re-probing": {
-    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "warnings": [
       "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)",
     ],
   },
   "case 5′ after 5′+5": {
-    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: not detected by any linked test of INV-01",
       "status": 1,
@@ -114,7 +116,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     ],
   },
   "case 6 after 6+7": {
-    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
       "last": "Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01",
       "status": 0,
@@ -122,7 +124,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
     "warnings": [],
   },
   "case 6, before re-probing": {
-    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 of 1 rules probed).",
+    "line": "Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compared, 1 failure not compared); 1 needs re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "warnings": [
       "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)",
     ],

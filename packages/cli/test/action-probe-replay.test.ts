@@ -114,8 +114,9 @@ function action(r: Repository, commits: Record<string, string>) {
   return { line: lines[0]!.summary[0]!, warnings, exit: views.map((v) => v.rendered.exit), state: (test: string) => views[0]!.doc.probes?.tests.find((t) => t.test === test)?.state };
 }
 
-const line = (confirmed: number, needs: number, not: number) =>
-  `Probes: ${confirmed} of 2 linked tests confirmed by a planted violation; ${needs} ${needs === 1 ? "needs" : "need"} re-confirmation; ${not} not confirmed (1 of 1 rules probed).`;
+/** The Action's Probes line; `compared`: confirmed with the assertion compared (D45 B), the rest not compared. */
+const line = (confirmed: number, needs: number, not: number, compared = 0) =>
+  `Probes: ${confirmed} of 2 linked tests confirmed by a planted violation (${compared} assertion compared, ${confirmed - compared} failure not compared); ${needs} ${needs === 1 ? "needs" : "need"} re-confirmation; ${not} not confirmed (1 of 1 rules probed).`;
 
 describe("phase 2 gating acceptance probe: cases 1 to 12 through the built CLI and the Action's renderer", () => {
   it("[INV-10] [INV-39] weakened (3) and refactored (6) read needs re-confirmation before re-probing, not confirmed and confirmed after; every case replayed", () => {
@@ -223,7 +224,9 @@ describe("phase 2 gating acceptance probe: cases 1 to 12 through the built CLI a
     const run110 = record(r, c1, { "src/price.ts": PRICE.throws }, ["passed", "passed"], [FAILED.boom, FAILED.boom]);
     expect(run110.out.status).toBe(1);
     expect(run110.out.stdout).toContain("failed for another reason");
-    expect(observe("case 1 after 1+10 (expect)", run110.out).line).toBe(line(2, 0, 0));
+    // D45 C: the unit test's kept entry was recorded without expect; with expect added it needs re-confirmation.
+    expect(observe("case 1 after 1+10 (expect)", run110.out).line).toBe(line(1, 1, 0));
+    expect(steps["case 1 after 1+10 (expect)"]!.warnings.some((w) => w.includes("expect for this test changed since it detected"))).toBe(true);
     probeFile();
     // Without expect: detected (failure not compared); still confirmed.
     const run110b = record(r, c1, { "src/price.ts": PRICE.throws }, ["passed", "passed"], [FAILED.boom, FAILED.boom]);
