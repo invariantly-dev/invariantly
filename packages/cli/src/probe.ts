@@ -1,7 +1,7 @@
 import {
   constants, open as realOpen, readFile as realReadFile, realpath, rename as realRename, unlink as realUnlink,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseDocument } from "yaml";
 import { checkRegistryText, UnmappedReportError, type TestLink, type TestScan } from "./check.js";
 import { diffTrees, GitError, openRepo, readBlob, readCommit, type Repo } from "./git.js";
@@ -11,7 +11,7 @@ import {
 } from "./report.js";
 import { validateText } from "./validate.js";
 import {
-  entryKey, fingerprintFiles, linkedTests, PROBE_FILE, RECORD_FILE, readProbeFile, readRecordFile, readSmall, RECORD_LIMIT, RECORD_VERSION,
+  entryKey, FINGERPRINT_LIMIT, fingerprintFiles, linkedTests, PROBE_FILE, RECORD_FILE, readProbeFile, readRecordFile, readSmall, RECORD_LIMIT, RECORD_VERSION,
   sameState, statementHash, stateOf, workTreePath, workTreeState, type FileState, type Linked, type RecordEntry, type RecordedOutcome,
 } from "./probe-read.js";
 
@@ -115,7 +115,21 @@ export function runOf(entries: readonly ReportEntry[], ambiguous: boolean): Test
   };
 }
 
+/**
+ * Why the registry at one of the two stamped commits does not carry the rule's current statement (owner decision
+ * D46): its statement differs from the one in the registry now, the rule is not in it, or the registry cannot be
+ * read or parsed there. `side`: which commit; `path`: the registry's path from the work-tree root.
+ */
+export interface StatementAt {
+  side: "correct" | "planted";
+  commit: string;
+  path: string;
+  rule: string;
+  why: { kind: "differs" } | { kind: "no rule" } | { kind: "absent" } | { kind: "unreadable"; detail: string };
+}
+
 export type Inconclusive =
+  | { reason: "statement differs"; at: StatementAt[] }
   | { reason: "unreadable"; files: { path: string; why: string }[] }
   | { reason: "tests differ"; files: string[] }
   | { reason: "correct not green"; failed: boolean }
@@ -130,6 +144,11 @@ export type Judgement =
   | { outcome: "inconclusive"; why: Inconclusive };
 
 export interface JudgeInput {
+  /**
+   * The stamped commits whose registry does not carry the rule's current statement (D46); empty or absent when both
+   * do. Applies to every linked test of the probe alike.
+   */
+  statement?: StatementAt[];
   /** Fingerprinted files (the test file and `depends`) that cannot be read in one of the three places. */
   unreadable: { path: string; why: string }[];
   /** Fingerprinted files that differ between the correct commit, the planted commit and the work tree. */
@@ -145,6 +164,7 @@ export interface JudgeInput {
 /** The outcome of one linked test, by the outcome table of the spec, in its order. Pure. */
 export function judge(input: JudgeInput): Judgement {
   const inconclusive = (why: Inconclusive): Judgement => ({ outcome: "inconclusive", why });
+  if (input.statement?.length) return inconclusive({ reason: "statement differs", at: input.statement });
   if (input.unreadable.length) return inconclusive({ reason: "unreadable", files: input.unreadable });
   if (input.changed.length) return inconclusive({ reason: "tests differ", files: input.changed });
   if (input.correct.status !== "passed") return inconclusive({ reason: "correct not green", failed: input.correct.status === "failed" });
@@ -177,8 +197,19 @@ export function notApplied(paths: readonly string[], excluded: ReadonlySet<strin
 
 const short = (id: string): string => id.slice(0, 7);
 
+function statementAtText(at: StatementAt): string {
+  const where = `at the ${at.side} commit ${short(at.commit)}`;
+  switch (at.why.kind) {
+    case "differs": return `${where} the statement of ${at.rule} in ${at.path} differs from the one in the registry now`;
+    case "no rule": return `${where} ${at.path} has no rule ${at.rule}`;
+    case "absent": return `${where} ${at.path} does not exist`;
+    case "unreadable": return `${where} ${at.path} cannot be read or parsed (${at.why.detail})`;
+  }
+}
+
 export function inconclusiveText(why: Inconclusive): string {
   switch (why.reason) {
+    case "statement differs": return `not judged against the rule's current statement: ${why.at.map(statementAtText).join("; ")}; run the probe again on commits that carry the current statement`;
     case "unreadable": return `a fingerprinted file cannot be read: ${why.files.map((f) => `${f.path} (${f.why})`).join(", ")}`;
     case "tests differ": return `tests differ between the runs: ${why.files.join(", ")} differs between the correct commit, the planted commit and the work tree`;
     case "correct not green": return `the correct run was not green for this test (${why.failed ? "it failed there" : "it did not run there"})`;
@@ -263,6 +294,27 @@ export const REAL_RECORD_FS: RecordFs = {
   },
 };
 const realFs = REAL_RECORD_FS;
+
+/**
+ * The statement of `rule` in the registry text `text`, as `statementHash` takes it (the YAML-parsed value), or why
+ * there is none. Pure. Only the probe's rule is looked at: other rules, and the rest of the file, may differ.
+ */
+export function statementIn(text: string, rule: string): { statement: string } | { kind: "no rule" } | { kind: "unreadable"; detail: string } {
+  const doc = parseDocument(text);
+  if (doc.errors.length) return { kind: "unreadable", detail: `not valid YAML: ${doc.errors[0]!.message.split("\n")[0]}` };
+  let value: unknown;
+  try {
+    value = doc.toJS();
+  } catch (error) {
+    return { kind: "unreadable", detail: `not valid YAML: ${(error as Error).message.split("\n")[0]}` };
+  }
+  const rules = (value as { rules?: unknown } | null)?.rules;
+  if (!Array.isArray(rules)) return { kind: "unreadable", detail: "no list of rules" };
+  const found = rules.find((r) => (r as { id?: unknown } | null)?.id === rule) as { statement?: unknown } | undefined;
+  if (!found) return { kind: "no rule" };
+  if (typeof found.statement !== "string") return { kind: "unreadable", detail: `the statement of ${rule} is not a text` };
+  return { statement: found.statement };
+}
 
 /** A fingerprinted file at a commit (its tree). A blob over 64 MiB is unreadable. */
 async function commitState(repo: Repo, tree: string, path: string): Promise<FileState> {
@@ -420,6 +472,31 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     throw error;
   }
 
+  // D46: the rule's statement in the registry at both stamped commits, compared with the statement now, as the
+  // criteria compare it (the parsed value `statementHash` takes). A run judged under another statement is not
+  // recorded under this one: every linked test is inconclusive, and nothing is written for this probe.
+  const statement = rules.find((rule) => rule.id === probe.rule)!.statement;
+  const registryPath = workTreePath(prefix, basename(file))!;
+  const statementAt: StatementAt[] = [];
+  for (const [side, commit, tree] of [["correct", correct.commit, trees.correct], ["planted", violation.commit, trees.violation]] as const) {
+    let bytes: Buffer | undefined;
+    let why: StatementAt["why"] | undefined;
+    try {
+      bytes = await readBlob(repo, tree, registryPath);
+    } catch (error) {
+      if (!(error instanceof GitError)) throw error;
+      why = { kind: "unreadable", detail: error.message };
+    }
+    if (!why && bytes === undefined) why = { kind: "absent" };
+    else if (!why && bytes!.length > FINGERPRINT_LIMIT) why = { kind: "unreadable", detail: "larger than 64 MiB" };
+    else if (!why) {
+      const found = statementIn(bytes!.toString("utf8"), probe.rule);
+      if (!("statement" in found)) why = found;
+      else if (statementHash(found.statement) !== statementHash(statement)) why = { kind: "differs" };
+    }
+    if (why) statementAt.push({ side, commit, path: registryPath, rule: probe.rule, why });
+  }
+
   // The linked tests in the work tree, and their runs: `check`'s own scan and matching, once per side.
   let scans: { correct?: TestScan; violation?: TestScan };
   let links: TestLink[];
@@ -434,7 +511,6 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     return failed([`Cannot read ${err.path ?? file}: ${err.message}`, "nothing written"]);
   }
   const linked = linkedTests(links, probe.rule);
-  const statement = rules.find((rule) => rule.id === probe.rule)!.statement;
   if (!linked.length) return failed([`${probe.rule} has no active linked test in the work tree; nothing to record`]);
   const expected = new Map(Object.entries(probe.expect ?? {}).map(([test, value]) => [test.normalize("NFC"), value]));
   const unknown = [...expected.keys()].filter((test) => !linked.some((l) => l.name.normalize("NFC") === test));
@@ -485,7 +561,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
       else print[path] = s.work.kind === "hash" ? s.work.sha256 : null;
     }
     const judgement = judge({
-      unreadable, changed,
+      statement: statementAt, unreadable, changed,
       correct: testRun(test, scans.correct, correct.reports),
       ...(applied ? { notApplied: applied.touches ? { touches: probe.touches! } : {} } : {}),
       violation: testRun(test, scans.violation, violation.reports),
