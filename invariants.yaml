@@ -351,8 +351,8 @@ rules:
   # decision D44, Q5, Q6). Added with its [INV-39] tests in the phase-1c implementation PR, with probe-read.ts in
   # contract_paths; a maintainer approves its text there.
   - id: INV-39
-    statement: "When `invariants.probes.yaml` exists beside a valid registry, `invariantly check` shows for each probe and each active linked test of its rule one state, `confirmed`, `needs re-confirmation` or `not confirmed`, from the record file and the bytes of the fingerprinted files in the work tree, and never changes `ok` or the exit code because of a state, a probe warning, or a probe file or record file that is invalid or cannot be read, in any mode, including `--require-execution` and `--require-provenance`; without that file every output and exit code of `check` is the same as before probe states existed."
-    source: ".ai/specs/2026-12-18-recorded-violation-probe.md (What check shows, Q5; Q6; Rules to propose: advisory states; phase 1c); product brief D44"
+    statement: "When `invariants.probes.yaml` exists beside a valid registry, `invariantly check` shows for each probe and each active linked test of its rule one state, `confirmed`, `needs re-confirmation` or `not confirmed`, from the record file, the bytes of the fingerprinted files in the work tree, the rule's statement in the registry and the probe's `expect` text, and never changes `ok` or the exit code because of a state, a probe warning, or a probe file or record file that is invalid or cannot be read, in any mode, including `--require-execution` and `--require-provenance`; without that file every output and exit code of `check` is the same as before probe states existed."
+    source: ".ai/specs/2026-12-18-recorded-violation-probe.md (What check shows, Q5; Q6; Rules to propose: advisory states; phase 1c; Amendment D45, phase 1d); product brief D44, D45"
     rationale: "A confirmation is evidence about one named violation and byte-identical files, not a gate the owner has approved; failing a job on it, or changing what existing users see without a probe file, would turn an advisory signal into an unannounced policy."
     status: approved
     check: integration
