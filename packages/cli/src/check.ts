@@ -7,8 +7,8 @@ import {
 } from "./report.js";
 import { validateText, type Problem } from "./validate.js";
 import {
-  entryKey, fingerprintChanges, fingerprintFiles, linkedTests, PROBE_FILE, readProbeFile, readRecordFile, RECORD_FILE,
-  workTreeFileState, workTreeOf, type FileState, type RecordEntry,
+  criteriaChanges, entryKey, fingerprintChanges, fingerprintFiles, linkedTests, PROBE_FILE, readProbeFile, readRecordFile, RECORD_FILE,
+  statementHash, workTreeFileState, workTreeOf, type FileState, type RecordEntry,
 } from "./probe-read.js";
 
 // `invariantly check` links tests to rules by the `[INV-NN]` marker in vitest test
@@ -448,13 +448,20 @@ export interface ProbeTestState {
   /** `confirmed`, `needs re-confirmation` or `not confirmed`; an open set. */
   state: string;
   /**
-   * An open set: `assertion compared` or `failure not compared` (confirmed); `changed` (needs re-confirmation);
+   * An open set: `assertion compared` or `failure not compared` (confirmed); `changed` or `recorded before criteria
+   * were kept` (needs re-confirmation);
    * `never probed` or `not detected by probe <id>`, with `; no longer detects planted violation <id> (detected it at
    * <commit>)` when it replaced a detected entry (not confirmed).
    */
   reason: string;
   /** For `needs re-confirmation`: the fingerprinted files that differ now, by path from the registry's directory. */
   changed: string[];
+  /**
+   * For `needs re-confirmation` (owner decision D45): what of the entry's criteria differs now, `statement` (the rule's
+   * statement) and/or `expect` (the probe's `expect` for this test), in that order; empty otherwise and for an entry
+   * recorded before criteria were kept.
+   */
+  criteriaChanged: string[];
   /** The planted commit of the record entry; null without one. */
   violationCommit: string | null;
 }
@@ -463,13 +470,21 @@ export interface ProbeTestState {
 export interface ProbeStates {
   file: string;
   recordFile: string;
-  summary: { confirmed: number; needsReconfirmation: number; notConfirmed: number; rulesProbed: number; staleEntries: number };
+  /**
+   * `confirmedAssertionCompared` and `confirmedFailureNotCompared` (owner decision D45) split `confirmed`: recorded with
+   * the failure message compared with `expect`, and without; they always add up to `confirmed`.
+   */
+  summary: {
+    confirmed: number; needsReconfirmation: number; notConfirmed: number; rulesProbed: number; staleEntries: number;
+    confirmedAssertionCompared: number; confirmedFailureNotCompared: number;
+  };
   tests: ProbeTestState[];
 }
 
 /**
  * The probe states of a checked registry, from the probe file and the record file beside it and the bytes of the
- * fingerprinted files in the work tree. Undefined when `invariants.probes.yaml` does not exist (nothing is shown and
+ * fingerprinted files in the work tree, and the criteria now (D45: the rule's statement in the registry, the probe's
+ * `expect` for the test). Undefined when `invariants.probes.yaml` does not exist (nothing is shown and
  * nothing else is opened) or the registry is invalid. Advisory only: it never changes `result` or the exit code.
  *
  * It opens the probe file (at most 64 KiB), the record file (at most 1 MiB) and each fingerprinted file (a linked test
@@ -487,14 +502,19 @@ export async function probeStates(
   const directory = dirname(result.file);
   const probePath = join(directory, PROBE_FILE);
   const recordPath = join(directory, RECORD_FILE);
-  const ruleIds = new Set((parse(text) as { rules: { id: string }[] }).rules.map((rule) => rule.id));
+  const rules = (parse(text) as { rules: { id: string; statement: string }[] }).rules;
+  const ruleIds = new Set(rules.map((rule) => rule.id));
+  const statements = new Map(rules.map((rule) => [rule.id, statementHash(rule.statement)]));
   const probeRead = await readProbeFile(probePath, probeSchema, ruleIds);
   if (probeRead.kind === "absent") return undefined;
   const warnings: Warning[] = [];
   const probes: ProbeStates = {
     file: probePath,
     recordFile: recordPath,
-    summary: { confirmed: 0, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 0, staleEntries: 0 },
+    summary: {
+      confirmed: 0, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 0, staleEntries: 0,
+      confirmedAssertionCompared: 0, confirmedFailureNotCompared: 0,
+    },
     tests: [],
   };
   if (probeRead.kind !== "probes") {
@@ -526,36 +546,53 @@ export async function probeStates(
   };
 
   const short = (commit: string) => commit.slice(0, 7);
+  const registryName = basename(result.file);
   for (const p of probeRead.file.probes) {
+    const expected = new Map(Object.entries(p.expect ?? {}).map(([test, value]) => [test.normalize("NFC"), value]));
     for (const linked of linkedTests(result.links, p.rule)) {
       const key = entryKey(p.id, linked.name);
       const entry = byKey.get(key);
       const base = { probe: p.id, rule: p.rule, test: linked.name };
       if (!entry) {
-        probes.tests.push({ ...base, state: "not confirmed", reason: "never probed", changed: [], violationCommit: null });
+        probes.tests.push({ ...base, state: "not confirmed", reason: "never probed", changed: [], criteriaChanged: [], violationCommit: null });
         continue;
       }
       used.add(key);
       const now = new Map<string, FileState>();
       for (const path of fingerprintFiles(linked.link.file, p.depends ?? [])) now.set(path, await stateOf(path));
       const changed = fingerprintChanges(entry.fingerprint, now);
+      // D45 C: the criteria the entry was recorded under, against the registry and the probe file now.
+      const criteria = criteriaChanges(entry.criteria, {
+        statement: statements.get(p.rule)!, expect: expected.get(linked.name.normalize("NFC")) ?? null,
+      });
       const at = short(entry.violation.commit);
-      if (changed.length) {
-        const files = changed.map((c) => (c.why ? `${c.path} (${c.why})` : c.path)).join(", ");
+      if (changed.length || criteria === undefined || criteria.length) {
+        const causes = [
+          ...changed.map((c) => (c.why ? `${c.path} (${c.why})` : c.path)),
+          ...(criteria ?? []).map((c) => (c === "statement" ? "the rule's statement" : "expect for this test")),
+        ];
         const since = entry.outcome === "detected"
           ? `changed since it detected the planted violation at ${at}`
           : `changed since it did not detect the planted violation at ${at}`;
-        probes.tests.push({ ...base, state: "needs re-confirmation", reason: "changed", changed: changed.map((c) => c.path), violationCommit: entry.violation.commit });
+        const clauses = [
+          ...(causes.length ? [`${causes.join(", ")} ${since}`] : []),
+          ...(criteria === undefined ? ["its entry was recorded before criteria were kept (the rule's statement and expect); record the probe again"] : []),
+        ];
+        probes.tests.push({
+          ...base, state: "needs re-confirmation", reason: criteria === undefined ? "recorded before criteria were kept" : "changed",
+          changed: changed.map((c) => c.path), criteriaChanged: criteria ?? [], violationCommit: entry.violation.commit,
+        });
         warnings.push({
-          code: "probe-needs-reconfirmation", path: changed[0]!.path,
-          message: `${p.rule}: ${linked.name} needs re-confirmation for probe ${p.id}: ${files} ${since} (this says nothing about the product code)`,
+          code: "probe-needs-reconfirmation",
+          path: changed[0]?.path ?? (criteria === undefined ? RECORD_FILE : criteria[0] === "statement" ? registryName : PROBE_FILE),
+          message: `${p.rule}: ${linked.name} needs re-confirmation for probe ${p.id}: ${clauses.join("; ")} (this says nothing about the product code)`,
         });
       } else if (entry.outcome === "detected") {
-        probes.tests.push({ ...base, state: "confirmed", reason: entry.assertion === "compared" ? "assertion compared" : "failure not compared", changed: [], violationCommit: entry.violation.commit });
+        probes.tests.push({ ...base, state: "confirmed", reason: entry.assertion === "compared" ? "assertion compared" : "failure not compared", changed: [], criteriaChanged: [], violationCommit: entry.violation.commit });
       } else {
         const before = entry.previous?.outcome === "detected"
           ? `; no longer detects planted violation ${p.id} (detected it at ${short(entry.previous.violationCommit)})` : "";
-        probes.tests.push({ ...base, state: "not confirmed", reason: `not detected by probe ${p.id}${before}`, changed: [], violationCommit: entry.violation.commit });
+        probes.tests.push({ ...base, state: "not confirmed", reason: `not detected by probe ${p.id}${before}`, changed: [], criteriaChanged: [], violationCommit: entry.violation.commit });
         warnings.push({
           code: "probe-not-detected", path: linked.link.file,
           message: `${p.rule}: ${linked.name} not confirmed for probe ${p.id}: it did not detect the planted violation at ${at}${before}`,
@@ -570,11 +607,14 @@ export async function probeStates(
     notConfirmed: tally("not confirmed"),
     rulesProbed: new Set(probeRead.file.probes.map((p) => p.rule)).size,
     staleEntries: entries.filter((entry) => !used.has(entryKey(entry.probe, entry.test))).length,
+    confirmedAssertionCompared: probes.tests.filter((t) => t.state === "confirmed" && t.reason === "assertion compared").length,
+    confirmedFailureNotCompared: probes.tests.filter((t) => t.state === "confirmed" && t.reason !== "assertion compared").length,
   };
   const s = probes.summary;
   const total = probes.tests.length;
   const count = probeRead.file.probes.length;
-  const summary = `Probes: ${s.confirmed} of ${total} linked tests confirmed by a planted violation; `
+  const summary = `Probes: ${s.confirmed} of ${total} linked tests confirmed by a planted violation `
+    + `(${s.confirmedAssertionCompared} assertion compared, ${s.confirmedFailureNotCompared} failure not compared); `
     + `${s.needsReconfirmation} ${s.needsReconfirmation === 1 ? "needs" : "need"} re-confirmation; ${s.notConfirmed} not confirmed `
     + `(${count} ${count === 1 ? "probe" : "probes"}, ${s.rulesProbed} of ${result.ruleCount} rules probed)`;
   return { probes, warnings, summary };

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  fingerprint, inconclusiveText, judge, mergeRecord, notApplied, outcomeLine, parseProbeFile, parseRecord, runOf, sameState, serializeRecord,
+  criteriaChanges, fingerprint, inconclusiveText, judge, mergeRecord, notApplied, outcomeLine, parseProbeFile, parseRecord, runOf, sameState, serializeRecord, statementHash,
   stateOf, workTreePath, type JudgeInput, type RecordEntry,
 } from "../src/probe.js";
 import { readReportFacts } from "../src/report.js";
@@ -109,6 +109,29 @@ describe("the record file (invariants.probes.record.json)", () => {
     expect(parseRecord(JSON.stringify({ invariantlyProbeRecord: 1, entries: [entry({ correct: { commit: "short", reports: [] } })] })).ok).toBe(false);
   });
 
+  it("[INV-37] criteria (D45 C): optional; when present, { statement: SHA-256, expect: text or null }", () => {
+    // An entry without criteria, as 0.0.21 writes it, is read without error.
+    expect(parseRecord(JSON.stringify({ invariantlyProbeRecord: 1, entries: [entry()] })).ok).toBe(true);
+    for (const criteria of [{ statement: H, expect: null }, { statement: H, expect: "expected -4 to be +0" }]) {
+      const parsed = parseRecord(JSON.stringify({ invariantlyProbeRecord: 1, entries: [entry({ criteria })] }));
+      expect(parsed.ok && parsed.record.entries[0]!.criteria).toEqual(criteria);
+    }
+    for (const criteria of [{ statement: "x", expect: null }, { statement: H }, { statement: H, expect: 1 }, "x"]) {
+      expect(parseRecord(JSON.stringify({ invariantlyProbeRecord: 1, entries: [entry({ criteria: criteria as never })] })), JSON.stringify(criteria))
+        .toEqual({ ok: false, problem: "entries[0]: criteria is not { statement, expect }" });
+    }
+  });
+
+  it("[INV-39] criteria changes (D45 C): what differs, statement then expect; undefined without criteria", () => {
+    const now = { statement: statementHash("A discount never makes a price negative."), expect: null };
+    expect(statementHash("A discount never makes a price negative.")).toMatch(/^[0-9a-f]{64}$/);
+    expect(criteriaChanges(undefined, now)).toBeUndefined();
+    expect(criteriaChanges(now, now)).toEqual([]);
+    expect(criteriaChanges({ ...now, expect: "x" }, now)).toEqual(["expect"]);
+    expect(criteriaChanges({ statement: H, expect: "x" }, now)).toEqual(["statement", "expect"]);
+    expect(criteriaChanges(now, { ...now, expect: "" })).toEqual(["expect"]);
+  });
+
   it("[INV-37] one entry per probe and test: a new run replaces it, keeps one step of history, keeps the others", () => {
     const old = [entry({ test: "a" }), entry({ test: "b", previous: { outcome: "not detected", violationCommit: C } }), entry({ probe: "other", test: "a" })];
     const { entries, replaced } = mergeRecord(old, [entry({ test: "b", outcome: "not detected", assertion: undefined, violation: { commit: C, reports: [] } })]);
@@ -145,7 +168,7 @@ describe("the fingerprint", () => {
 });
 
 const passed = { status: "passed" } as const;
-const failed = (message: string) => ({ status: "failed", message }) as const;
+const failed = (message: string, errorOnly = false) => ({ status: "failed", message, errorOnly }) as const;
 const base: JudgeInput = { unreadable: [], changed: [], correct: passed, violation: failed("AssertionError: expected -4 to be +0") };
 
 describe("the outcome of one linked test: every row of the spec's outcome table, in its order", () => {
@@ -191,6 +214,18 @@ describe("the outcome of one linked test: every row of the spec's outcome table,
     expect(judge({ ...base, expect: "expected -4 to be +0" })).toEqual({ outcome: "detected", assertion: "compared" });
   });
 
+  it("[INV-38] failed with JUnit <error> entries only and expect matched: detected, assertion compared (D45 A)", () => {
+    expect(judge({ ...base, violation: failed("failed on setup with RuntimeError: not ready", true), expect: "not ready" }))
+      .toEqual({ outcome: "detected", assertion: "compared" });
+    expect(judge({ ...base, violation: failed("failed on setup with RuntimeError: not ready", true), expect: "assert -4 == 0" }))
+      .toEqual({ outcome: "inconclusive", why: { reason: "other reason", expected: "assert -4 == 0" } });
+  });
+
+  it("[INV-38] failed with JUnit <error> entries only, no expect: inconclusive, ended with an error (D45 A)", () => {
+    expect(judge({ ...base, violation: failed("failed on setup with RuntimeError: not ready", true) }))
+      .toEqual({ outcome: "inconclusive", why: { reason: "error only" } });
+  });
+
   it("[INV-38] failed, no expect: detected, assertion not compared", () => {
     expect(judge({ ...base, violation: failed("Error: boom") })).toEqual({ outcome: "detected", assertion: "not compared" });
   });
@@ -203,8 +238,17 @@ describe("the outcome of one linked test: every row of the spec's outcome table,
     expect(runOf([
       { kind: "json", file: "f", title: "t 1", status: "passed" },
       { kind: "json", file: "f", title: "t 2", status: "failed", message: "expected 1 to be 2" },
-    ], false)).toEqual({ status: "failed", message: "expected 1 to be 2" });
-    expect(runOf([{ kind: "junit", classname: "c", title: "t", status: "error", message: "fixture" }], false)).toEqual({ status: "failed", message: "fixture" });
+    ], false)).toEqual({ status: "failed", message: "expected 1 to be 2", errorOnly: false });
+    // An error alone makes the test failed, marked errorOnly (D45 A); one failure among errors does not.
+    expect(runOf([{ kind: "junit", classname: "c", title: "t", status: "error", message: "fixture" }], false)).toEqual({ status: "failed", message: "fixture", errorOnly: true });
+    expect(runOf([
+      { kind: "junit", classname: "c", title: "t", status: "error", message: "fixture" },
+      { kind: "junit", classname: "c", title: "t", status: "failed", message: "assert 1 == 2" },
+    ], false)).toEqual({ status: "failed", message: "fixture\nassert 1 == 2", errorOnly: false });
+    expect(runOf([
+      { kind: "junit", classname: "c", title: "t", status: "passed" },
+      { kind: "junit", classname: "c", title: "t", status: "error", message: "teardown" },
+    ], false)).toEqual({ status: "failed", message: "teardown", errorOnly: true });
     expect(runOf([{ kind: "json", file: "f", title: "t", status: "passed" }, { kind: "json", file: "f", title: "t", status: "skipped" }], false)).toEqual({ status: "passed" });
   });
 
@@ -215,6 +259,8 @@ describe("the outcome of one linked test: every row of the spec's outcome table,
     expect(outcomeLine("t", { outcome: "not detected" }, "P", entry()))
       .toBe("  not detected  t: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs; no longer detects planted violation P (detected it at bbbbbbb)");
     expect(inconclusiveText({ reason: "not executed" })).toBe("not executed in the violation run (environment or build failure?)");
+    expect(outcomeLine("t", { outcome: "inconclusive", why: { reason: "error only" } }, "P"))
+      .toBe("  inconclusive  t: it ended with an error, not a failed assertion (a JUnit <error> and no <failure> in the violation run); give expect for this test to compare its message");
   });
 });
 

@@ -208,6 +208,8 @@ describe("the record file", () => {
       fingerprint: { "test/price.test.ts": sha(join(first.r.dir, "test/price.test.ts")) },
       correct: { commit: second.commits.correct, reports: [sha(second.ok)] },
       violation: { commit: second.commits.planted, reports: [sha(second.bad)] },
+      // D45 C: the criteria of the run, the rule's statement as hashed and no expect for this test.
+      criteria: { statement: createHash("sha256").update("A discount never makes a price negative.", "utf8").digest("hex"), expect: null },
       previous: { outcome: "detected", violationCommit: first.commits.planted },
       recordedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), tool: expect.stringMatching(/^@invariantly\/cli@/),
     });

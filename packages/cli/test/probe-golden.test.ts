@@ -103,7 +103,11 @@ describe("characterization before probe record (phase 1b)", () => {
           ...rest,
           probes: {
             file: "invariants.probes.yaml", recordFile: "invariants.probes.record.json",
-            summary: { confirmed: 0, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 0, staleEntries: 0 }, tests: [],
+            // D45 B added the two confirmed counts to the summary; nothing else in the document changed.
+            summary: {
+              confirmed: 0, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 0, staleEntries: 0,
+              confirmedAssertionCompared: 0, confirmedFailureNotCompared: 0,
+            }, tests: [],
           },
           warnings: [...warnings, { code: "probe-file-invalid", path: "invariants.probes.yaml", message: warning.slice(2, -1) }],
         }, null, 2)}\n`,

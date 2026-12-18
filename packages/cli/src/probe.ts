@@ -12,7 +12,7 @@ import {
 import { validateText } from "./validate.js";
 import {
   entryKey, fingerprintFiles, linkedTests, PROBE_FILE, RECORD_FILE, readProbeFile, readRecordFile, readSmall, RECORD_LIMIT, RECORD_VERSION,
-  sameState, stateOf, workTreePath, workTreeState, type FileState, type Linked, type RecordEntry, type RecordedOutcome,
+  sameState, statementHash, stateOf, workTreePath, workTreeState, type FileState, type Linked, type RecordEntry, type RecordedOutcome,
 } from "./probe-read.js";
 
 // The reader, the fingerprint and the linked tests live in probe-read.ts (read-only, shared with `check`).
@@ -85,17 +85,22 @@ export function mergeRecord(old: readonly RecordEntry[], added: readonly RecordE
 // Outcomes
 // ---------------------------------------------------------------------------------------------
 
-/** How one linked test came out in one set of reports. `message`: its failure messages, for a failed test. */
+/**
+ * How one linked test came out in one set of reports. `message`: its failure messages, for a failed test;
+ * `errorOnly`: every non-passing entry was a JUnit `<error>`, none a `<failure>` (owner decision D45).
+ */
 export type TestRun =
   | { status: "passed" }
-  | { status: "failed"; message: string }
+  | { status: "failed"; message: string; errorOnly: boolean }
   | { status: "not executed"; why: "absent" | "skipped" | "ambiguous" };
 
 /**
  * How one linked test came out in a set of reports, from the entries matched to it. Entries matched ambiguously, an
  * identifier several tests share, or no identifier at all count as not executed: a planted run is never judged on a
  * guess. One failed (or JUnit `<error>`) entry makes the test failed, also when others passed (owner answer of
- * 2026-12-18 to the phase-1b open points: any failure counts); with no executed entry it was not executed. Pure.
+ * 2026-12-18 to the phase-1b open points: any failure counts); with no executed entry it was not executed. A failed
+ * test whose non-passing entries are all JUnit `<error>` entries is marked `errorOnly` (D45); Vitest and Jest JSON
+ * have no `<error>`, so their failed tests never are. Pure.
  */
 export function runOf(entries: readonly ReportEntry[], ambiguous: boolean): TestRun {
   if (ambiguous) return { status: "not executed", why: "ambiguous" };
@@ -103,7 +108,11 @@ export function runOf(entries: readonly ReportEntry[], ambiguous: boolean): Test
   if (!ran.length) return { status: "not executed", why: entries.length ? "skipped" : "absent" };
   const failed = ran.filter((e) => e.status !== "passed");
   if (!failed.length) return { status: "passed" };
-  return { status: "failed", message: failed.map((e) => e.message ?? "").filter(Boolean).join("\n") };
+  return {
+    status: "failed",
+    message: failed.map((e) => e.message ?? "").filter(Boolean).join("\n"),
+    errorOnly: failed.every((e) => e.status === "error"),
+  };
 }
 
 export type Inconclusive =
@@ -112,6 +121,7 @@ export type Inconclusive =
   | { reason: "correct not green"; failed: boolean }
   | { reason: "not applied"; touches?: string[] }
   | { reason: "not executed" }
+  | { reason: "error only" }
   | { reason: "other reason"; expected: string };
 
 export type Judgement =
@@ -141,7 +151,10 @@ export function judge(input: JudgeInput): Judgement {
   if (input.notApplied) return inconclusive({ reason: "not applied", ...input.notApplied });
   if (input.violation.status === "not executed") return inconclusive({ reason: "not executed" });
   if (input.violation.status === "passed") return { outcome: "not detected" };
-  if (input.expect === undefined) return { outcome: "detected", assertion: "not compared" };
+  // D45 A: without `expect`, a test that ended with JUnit `<error>` entries only (a setup error, say) is no detection.
+  if (input.expect === undefined) {
+    return input.violation.errorOnly ? inconclusive({ reason: "error only" }) : { outcome: "detected", assertion: "not compared" };
+  }
   return input.violation.message.includes(input.expect)
     ? { outcome: "detected", assertion: "compared" }
     : inconclusive({ reason: "other reason", expected: input.expect });
@@ -173,6 +186,7 @@ export function inconclusiveText(why: Inconclusive): string {
       ? `violation not applied: none of ${why.touches.join(", ")} (touches) differs between the two commits`
       : "violation not applied: no file but the linked tests and depends differs between the two commits";
     case "not executed": return "not executed in the violation run (environment or build failure?)";
+    case "error only": return "it ended with an error, not a failed assertion (a JUnit <error> and no <failure> in the violation run); give expect for this test to compare its message";
     case "other reason": return `failed for another reason: its failure message does not contain ${JSON.stringify(why.expected)}`;
   }
 }
@@ -295,7 +309,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   }
   const registry = validateText(text, options.schema, file);
   if (!registry.ok) return failed([`✖ ${file}: invalid registry (${registry.problems.length} problem(s)); run invariantly validate`]);
-  const rules = (parseDocument(text).toJS() as { rules: { id: string }[] }).rules;
+  const rules = (parseDocument(text).toJS() as { rules: { id: string; statement: string }[] }).rules;
   const ruleIds = new Set(rules.map((rule) => rule.id));
 
   // The probe file and the probe.
@@ -420,6 +434,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     return failed([`Cannot read ${err.path ?? file}: ${err.message}`, "nothing written"]);
   }
   const linked = linkedTests(links, probe.rule);
+  const statement = rules.find((rule) => rule.id === probe.rule)!.statement;
   if (!linked.length) return failed([`${probe.rule} has no active linked test in the work tree; nothing to record`]);
   const expected = new Map(Object.entries(probe.expect ?? {}).map(([test, value]) => [test.normalize("NFC"), value]));
   const unknown = [...expected.keys()].filter((test) => !linked.some((l) => l.name.normalize("NFC") === test));
@@ -482,6 +497,8 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
       fingerprint: Object.fromEntries(Object.keys(print).sort(compare).map((k) => [k, print[k]!])),
       correct: { commit: correct.commit, reports: correct.sha256 },
       violation: { commit: violation.commit, reports: violation.sha256 },
+      // D45 C: the criteria this test was judged against; `touches` and the `violation` text are not among them.
+      criteria: { statement: statementHash(statement), expect: expected.get(test.name.normalize("NFC")) ?? null },
       recordedAt, tool: options.tool,
     };
     results.push({ name: test.name, judgement, ...(entry ? { entry } : {}) });
