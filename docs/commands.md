@@ -312,7 +312,7 @@ Nothing else is recorded: no host name (JUnit writes one; the manifest does not 
 
 ## Record a probe: `probe record`
 
-> **Since 0.0.21.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes, and `check` shows advisory states from them ([below](#what-check-shows-probe-states)); the GitHub Action does not show them yet.
+> **Since 0.0.21.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes, and `check` shows advisory states from them ([below](#what-check-shows-probe-states)). The GitHub Action shows them as one advisory *Probes* line in references on `main` after 0.0.21 ([Probe states](github-action.md#probe-states)); a walkthrough of the loop is in [Getting started](getting-started.md#would-a-test-catch-a-violation-probes).
 
 ```bash
 invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]

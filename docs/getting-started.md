@@ -75,3 +75,145 @@ No agent needed; requires Node.js 22 or newer. In an empty directory, save the r
 5. **Check pull requests.** Add `uses: invariantly-dev/invariantly@<full commit SHA>` after `actions/checkout` (with `fetch-depth: 0`) in a `pull_request` workflow. The job fails on an invalid registry, a rule without an active test, an unknown marker or a broken registry link. A contract change appears in the job summary as advisory and does not fail the job; who must approve a merge is decided by your repository settings. [Reference](github-action.md)
 
 What the result means and what it does not prove: [green-check.md](green-check.md). What leaves your machine: [agent-runner.md](agent-runner.md#what-leaves-your-machine). Project status and roadmap: [status.md](status.md).
+
+## Would a test catch a violation? Probes
+
+(since 0.0.21, advisory) A green `check` says each rule has an active test, and with `--report` that the test ran. It does not say that the test would fail if the code broke the rule, and it prints the same line before and after an edit that removed the assertion that mattered. A **probe** adds that one piece of evidence, by hand: you plant one named violation of a rule, run your tests, take it back, and `invariantly probe record` writes down, per linked test, whether it detected the planted violation. `check` then shows whether that result still applies to the test files as they are now. invariantly applies nothing, takes nothing back and runs no test; you or your agent do the loop below. The full reference is [Record a probe](commands.md#record-a-probe-probe-record) and [What `check` shows](commands.md#what-check-shows-probe-states).
+
+### A minimal example
+
+One rule, a price function, and two linked tests in two layers:
+
+```yaml
+# invariants.yaml
+version: 0
+rules:
+  - id: INV-01
+    statement: A discount never makes a price negative.
+    source: Example
+    rationale: Customers would be paid to buy.
+    status: approved
+```
+
+```ts
+// src/price.ts
+export const discounted = (price: number, off: number): number => Math.max(0, price - off);
+
+// src/cart.ts
+import { discounted } from "./price";
+export const total = (prices: number[], off: number): number =>
+  prices.reduce((sum, price) => sum + discounted(price, off), 0);
+```
+
+```ts
+// test/price.test.ts
+import { expect, it } from "vitest";
+import { discounted } from "../src/price";
+
+it("[INV-01] discount never goes below zero", () => {
+  expect(discounted(10, 3)).toBe(7);
+  expect(discounted(1, 5)).toBe(0);
+});
+
+// test/cart.test.ts
+import { expect, it } from "vitest";
+import { total } from "../src/cart";
+
+it("[INV-01] cart total stays non-negative", () => {
+  expect(total([1, 3], 2)).toBe(1);
+});
+```
+
+### 1. Describe the probe
+
+Write `invariants.probes.yaml` beside `invariants.yaml` and commit it. It says, for a person or an agent, how to plant the violation and how to take it back; invariantly never interprets that text.
+
+```yaml
+version: 0
+probes:
+  - id: INV-01-no-clamp
+    rule: INV-01
+    violation: |
+      In src/price.ts, make `discounted` return `price - off` instead of
+      `Math.max(0, price - off)`. Nothing else changes.
+    revert: Revert the probe commit.
+    touches: [src/price.ts]
+```
+
+From now on `check` shows one state per probe and linked test. Before the first run, both tests are *not confirmed* (never probed):
+
+```text
+$ npx @invariantly/cli check
+✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
+```
+
+Optional keys: `depends` lists files the tests rely on (a helper, a fixture, the runner configuration), so that an edit there is seen too; `expect` gives, per linked test, a text its failure message must contain, so that a crash is not taken for a failed assertion. See [the probe file](commands.md#the-probe-file-invariantsprobesyaml).
+
+### 2. Run the loop
+
+```bash
+# 0. correct code, committed: run the tests and stamp the report
+npx vitest run --reporter=json --outputFile="$TMP/ok.json"
+npx @invariantly/cli stamp "$TMP/ok.json"
+
+# 1. plant the violation by hand, commit it, run the tests again (they are expected to fail)
+git commit -am "probe INV-01-no-clamp (planted, to be taken back)"
+npx vitest run --reporter=json --outputFile="$TMP/planted.json"
+npx @invariantly/cli stamp "$TMP/planted.json" --probe INV-01-no-clamp
+
+# 2. take the violation back, record, commit the record
+git revert --no-edit HEAD        # the probe commit need not reach your main branch
+npx @invariantly/cli probe record INV-01-no-clamp --correct "$TMP/ok.json" --violation "$TMP/planted.json"
+git add invariants.probes.record.json && git commit -m "record probe INV-01-no-clamp"
+```
+
+Keep the reports outside the repository (`$TMP` here): they are not committed, only their hashes go into the record. `probe record` prints one line per linked test and exits `0` when every linked test detected the planted violation:
+
+```text
+probe INV-01-no-clamp (planted violation of INV-01), correct 5aff454, planted 93c2593:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
+  detected      test/price.test.ts::[INV-01] discount never goes below zero (failure not compared; add expect to tell an assertion from a crash)
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
+```
+
+A test can also be *inconclusive* (the test files differ between the two runs, the correct run was not green for it, the violation was not applied, it was not executed in the violation run, or it failed for another reason than `expect` names). An inconclusive test gets no entry; fix what the reason names and run the loop again.
+
+### 3. Read the states in `check`
+
+```text
+$ npx @invariantly/cli check
+✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+```
+
+Now someone edits `test/price.test.ts` and deletes the line `expect(discounted(1, 5)).toBe(0);`. Every test still passes, and `check` still exits `0`, but the state changes:
+
+```text
+$ npx @invariantly/cli check
+✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at 93c2593 (this says nothing about the product code)
+Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+```
+
+**On *needs re-confirmation*:** a file the result depends on changed. A test whose assertion was removed and a safe refactor of the same test read exactly the same here: `check` only knows that the file changed. Look at the change, then run the loop again on the current commit. Here the unit test passes with the planted violation, so `probe record` exits `1`:
+
+```text
+  not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs; no longer detects planted violation INV-01-no-clamp (detected it at 93c2593)
+```
+
+and `check` shows:
+
+```text
+⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at be94f65; no longer detects planted violation INV-01-no-clamp (detected it at 93c2593)
+Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
+```
+
+Had the edit been a safe refactor, the same run would have given *detected*, and the state would be *confirmed* again.
+
+**On *not confirmed*:** either the probe was never run for this test (`never probed`: run the loop), or the test passed with the planted violation. Then there are two possibilities, and they look the same: the test does not detect this violation, or the change did not reach the code the test runs. Check first that the violation was planted where the test reaches it (`touches` narrows this down, it cannot rule it out). If it was, restore or add the assertion the test needs, commit, and run the loop again. *No longer detects planted violation* means an earlier run of the same probe was detected by this test: review what changed in the test since that commit.
+
+### What *confirmed* does not mean
+
+*Confirmed* means: this linked test failed with this one planted violation, and its file and the files the probe lists in `depends` are byte for byte the files it had then (line endings aside). It does **not** mean that the test is sufficient or that the rule is protected: it says nothing about any other way to break the rule. It does not mean that the code is correct now, that nothing the test relies on changed outside the listed files, that the test failed on the right assertion (unless the probe gives `expect`), or that the record is genuine: the record is not signed, and anyone who can commit can write one, so review changes to it like code. The states are advisory: they never change the exit code of `check` or the result of the GitHub Action, which shows them as one *Probes* line in its job summary ([how](github-action.md#probe-states)). More in [What a green check means](green-check.md#would-the-linked-test-catch-a-violation).

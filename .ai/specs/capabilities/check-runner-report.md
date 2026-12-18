@@ -59,7 +59,7 @@ Frozen by: `packages/cli/test/check.test.ts` (existing `[INV-07]` cases).
 Source: .ai/specs/2026-12-12-check-runner-report.md
 
 ## Requirement: Report provenance (advisory)
-The system SHALL, with `--report`, read for each report the sidecar `<path>.provenance.json` when it exists, compare it with the HEAD commit, the expected run and, for a registry below the work-tree root, the registry's directory, and report the result per report; without `--require-provenance` the result never changes the exit code.
+The system SHALL, with `--report`, read for each report the sidecar `<path>.provenance.json` when it exists, compare it with the HEAD commit, the expected run and, for a registry below the work-tree root, the registry's directory, and report the result per report; without `--require-provenance` the result never changes the exit code. It SHALL NOT count as evidence a report whose manifest names a probe: it gets status `planted` and a `report-planted` warning, and its failing entries give no `linked test failed in a report` warning.
 
 ### Scenario: Stale report next to the current one (the 0.0.12 reproduction)
 - WHEN the reports are `run-B.json` (stamped at HEAD in this run) and `run-A.json` (stamped at the previous commit)
@@ -82,9 +82,13 @@ The system SHALL, with `--report`, read for each report the sidecar `<path>.prov
 - WHEN the registry is in `a`, the report was stamped in `b`, and `--require-provenance` is not given
 - THEN it counts, gets `report-provenance-mismatch` with reason `directory`, and the exit code is as on 0.0.19
 
-Frozen by: `packages/cli/test/check-provenance.test.ts`, `packages/cli/test/report-directory.test.ts`
+### Scenario: Planted report in advisory mode
+- WHEN `check --report planted.json` is given case 2's report stamped with `--probe`
+- THEN no linked test counts as executed from it, one `report-planted` warning is given, and the exit code is that of a check without that report
 
-Source: .ai/specs/2026-12-14-report-provenance.md; directory: .ai/specs/2026-12-17-report-directory-binding.md
+Frozen by: `packages/cli/test/check-provenance.test.ts`, `packages/cli/test/report-directory.test.ts`; planted: `packages/cli/test/planted-report.test.ts`, `packages/cli/test/planted-report-golden.test.ts`
+
+Source: .ai/specs/2026-12-14-report-provenance.md; directory: .ai/specs/2026-12-17-report-directory-binding.md; planted: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1a)
 
 ## Requirement: A report belongs to a directory
 The system SHALL, for a registry below the work-tree root, treat a stamped report as matching only when the directory recorded in its manifest is the registry's directory or lies below it, and SHALL NOT look at the recorded directory for a registry at the root.
@@ -124,7 +128,7 @@ Frozen by: `packages/cli/test/report-directory.test.ts`, `packages/cli/test/repo
 Source: .ai/specs/2026-12-17-report-directory-binding.md
 
 ## Requirement: Required provenance
-The system SHALL, with `--require-provenance`, refuse with exit `2` every report whose provenance status is not `match`, name each with its reasons in one run, and print no `--json` document.
+The system SHALL, with `--require-provenance`, refuse with exit `2` every report whose provenance status is not `match`, now including `planted`, name each with its reasons in one run, and print no `--json` document.
 
 ### Scenario: Mixed set
 - WHEN `--require-provenance` and one of two reports belongs to another commit
@@ -138,10 +142,16 @@ The system SHALL, with `--require-provenance`, refuse with exit `2` every report
 - WHEN `--require-provenance` without `--report`
 - THEN exit `2` (usage error)
 
-Source: .ai/specs/2026-12-14-report-provenance.md
+### Scenario: Planted report
+- WHEN `--require-provenance` and a report stamped with `--probe INV-01-no-clamp`
+- THEN exit `2`, the message names the report and the probe (`a probe report is not evidence for this commit`)
+
+Frozen by: `packages/cli/test/check-provenance.test.ts`; planted: `packages/cli/test/planted-report.test.ts`
+
+Source: .ai/specs/2026-12-14-report-provenance.md; planted: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1a)
 
 ## Requirement: Stamping a report
-The system SHALL, for `invariantly stamp <report>…`, write one sidecar per report, binding its SHA-256 to HEAD, the run and one directory of the work tree (the current directory, or the one `--scope` names), refuse a report whose own start time is earlier than the HEAD commit time, refuse to re-label the same report bytes for another commit, run, attempt or directory, or for a directory below the root when the existing manifest records none, and write nothing else.
+The system SHALL, for `invariantly stamp <report>…`, write one sidecar per report, binding its SHA-256 to HEAD, the run and one directory of the work tree (the current directory, or the one `--scope` names), refuse a report whose own start time is earlier than the HEAD commit time, refuse to re-label the same report bytes for another commit, run, attempt or directory, or for a directory below the root when the existing manifest records none, and write nothing else. With `--probe <id>` it SHALL record the probe id in the manifest; the probe id joins commit, run, attempt and directory in the identity that may not be re-labelled.
 
 ### Scenario: Stale file left on a persistent workspace
 - WHEN the report at the stamped path was written before HEAD was committed
@@ -155,9 +165,13 @@ The system SHALL, for `invariantly stamp <report>…`, write one sidecar per rep
 - WHEN `--scope` is empty, repeated, missing on disk, outside the work tree, or behind a symbolic link inside it
 - THEN exit `2`, and no sidecar is written for any report
 
+### Scenario: Probe mark
+- WHEN `stamp planted.json --probe INV-01-no-clamp` runs
+- THEN the manifest has `"probe": "INV-01-no-clamp"`, and stamping the same bytes again without `--probe` exits `2`
+
 Frozen by: `packages/cli/test/stamp.test.ts`
 
-Source: .ai/specs/2026-12-14-report-provenance.md; directory: .ai/specs/2026-12-17-report-directory-binding.md
+Source: .ai/specs/2026-12-14-report-provenance.md; directory: .ai/specs/2026-12-17-report-directory-binding.md; probe: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1a)
 
 ## Requirement: Required execution
 The system SHALL, with `--report` and `--require-execution`, report every rule that has an active linked test and no linked test executed (passed or failed) in the supplied reports as a not-covered problem, with its reasons (`no-report-for-family`, `unmatchable`), and exit `1`. Without the flag, such a rule does not change the exit code.
