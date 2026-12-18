@@ -566,7 +566,9 @@ it("[INV-05] [INV-06] [INV-23] in a repository, check --report also reads only t
     || loaded.has(path) || path === imports || path.startsWith(pkg) || path.startsWith(node)
     || path === s.dir || path === join(s.dir, "invariants.yaml") || path.startsWith(join(s.dir, "test"))
     || path === join(s.dir, "reports/B.json") || path === join(s.dir, "reports/B.json.provenance.json")
-    || path === join(s.dir, ".git") || path.startsWith(join(s.dir, ".git") + "/") || path.startsWith(join(s.dir, ".git") + "\\");
+    || path === join(s.dir, ".git") || path.startsWith(join(s.dir, ".git") + "/") || path.startsWith(join(s.dir, ".git") + "\\")
+    // Probe states (phase 1c): the probe file beside the registry is looked up with `lstat` only (it does not exist here).
+    || (path === join(s.dir, "invariants.probes.yaml") && call === "lstat");
   expect(entries.filter(({ path, call }) => !allowed(path, call)).map(({ path }) => path)).toEqual([]);
   // Read-only: no write call, no open with a write flag, no child process.
   expect(entries.every(({ kind }) => ["read", "open", "stat"].includes(kind))).toBe(true);

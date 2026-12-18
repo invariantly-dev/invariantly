@@ -199,13 +199,14 @@ rules:
     components: [packages/cli/src/link.ts, packages/cli/src/index.ts]
 
   # INV-23 re-worded for report provenance in phase 2 of .ai/specs/2026-12-14-report-provenance.md; a maintainer approves it in that PR.
+  # Re-worded for the files probe states read in phase 1c of .ai/specs/2026-12-18-recorded-violation-probe.md; a maintainer approves it in that PR.
   - id: INV-23
-    statement: "`invariantly check` reads a test-runner report only when it is named by `--report`, opens no path named inside a report, besides the named reports opens only the sidecar `<report>.provenance.json` next to each named path (not following a symbolic link, at most 64 KiB) and the `.git` of the registry's repository to read HEAD, rejects a report that is larger than 64 MiB, of an unrecognised format, malformed, declares a document type, or, unless its provenance manifest names a probe, has at least one entry none of which maps to a scanned test file, with exit 2, and without `--report` produces the same output and exit code as if report support did not exist (`--help` text excepted)."
-    source: "Issue #79; .ai/specs/2026-12-12-check-runner-report.md (phase 1); .ai/specs/2026-12-14-report-provenance.md (phase 2); .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1a: the entries of a planted report are dropped before mapping)"
+    statement: "`invariantly check` reads a test-runner report only when it is named by `--report`, opens no path named inside a report, besides the named reports opens only the sidecar `<report>.provenance.json` next to each named path (not following a symbolic link, at most 64 KiB) and the `.git` of the registry's repository to read HEAD, rejects a report that is larger than 64 MiB, of an unrecognised format, malformed, declares a document type, or, unless its provenance manifest names a probe, has at least one entry none of which maps to a scanned test file, with exit 2, and without `--report` produces the same output and exit code as if report support did not exist (`--help` text and probe states excepted). For probe states it looks up `invariants.probes.yaml` beside the registry and, only when that exists, opens that file (at most 64 KiB), `invariants.probes.record.json` beside it (at most 1 MiB) and the linked test files and `depends` files the probes fingerprint (at most 64 MiB each, only inside the work tree, whose root it finds by looking up `.git` with `lstat` only), none of them through a symbolic link; it never opens a probe's `patch` and reads no report for them."
+    source: "Issue #79; .ai/specs/2026-12-12-check-runner-report.md (phase 1); .ai/specs/2026-12-14-report-provenance.md (phase 2); .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1a: the entries of a planted report are dropped before mapping; phase 1c: What check shows, Q5)"
     rationale: Runner reports provide optional execution evidence while keeping report paths and report contents inside the read-only CLI boundary.
     status: approved
     check: integration
-    components: [packages/cli/src/check.ts, packages/cli/src/index.ts, packages/cli/src/report.ts, packages/cli/src/git.ts]
+    components: [packages/cli/src/check.ts, packages/cli/src/index.ts, packages/cli/src/report.ts, packages/cli/src/git.ts, packages/cli/src/probe-read.ts]
 
   # INV-24 and INV-25 guard apply (.ai/specs/2026-12-13-init.md, "invariantly apply (PR 1)").
   # Added with their [INV-NN] tests in the apply implementation PR, with apply.ts and merge.ts in
@@ -346,6 +347,16 @@ rules:
     status: approved
     check: integration
     components: [packages/cli/src/probe.ts, packages/cli/src/index.ts]
+  # INV-39 guards the probe states of `check` (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1c; owner
+  # decision D44, Q5, Q6). Added with its [INV-39] tests in the phase-1c implementation PR, with probe-read.ts in
+  # contract_paths; a maintainer approves its text there.
+  - id: INV-39
+    statement: "When `invariants.probes.yaml` exists beside a valid registry, `invariantly check` shows for each probe and each active linked test of its rule one state, `confirmed`, `needs re-confirmation` or `not confirmed`, from the record file and the bytes of the fingerprinted files in the work tree, and never changes `ok` or the exit code because of a state, a probe warning, or a probe file or record file that is invalid or cannot be read, in any mode, including `--require-execution` and `--require-provenance`; without that file every output and exit code of `check` is the same as before probe states existed."
+    source: ".ai/specs/2026-12-18-recorded-violation-probe.md (What check shows, Q5; Q6; Rules to propose: advisory states; phase 1c); product brief D44"
+    rationale: "A confirmation is evidence about one named violation and byte-identical files, not a gate the owner has approved; failing a job on it, or changing what existing users see without a probe file, would turn an advisory signal into an unannounced policy."
+    status: approved
+    check: integration
+    components: [packages/cli/src/check.ts, packages/cli/src/probe-read.ts, packages/cli/src/index.ts]
 
 contract_paths:
   - invariants.yaml
@@ -366,6 +377,7 @@ contract_paths:
   - packages/cli/src/scope.ts
   - packages/cli/src/stamp.ts
   - packages/cli/src/probe.ts
+  - packages/cli/src/probe-read.ts
   - packages/cli/src/local-http.ts
   - packages/cli/src/local-tools.ts
   - packages/cli/src/local-runner.ts

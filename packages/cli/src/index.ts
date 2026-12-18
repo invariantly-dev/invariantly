@@ -522,7 +522,7 @@ ${HELP_STRICT}
   }
 
   // Loaded here, not at startup, so `doctor` opens no file outside the package (INV-11).
-  const [{ BaseRefError, compareWithBase }, { checkRegistryText, ProvenanceRefusedError, RULES_NOT_APPROVED, UnmappedReportError }, { GitError }, { validateText }, { draftKind, LINK_DRAFT_NOTE, PROPOSE_DRAFT_NOTE }] = await Promise.all([
+  const [{ BaseRefError, compareWithBase }, { checkRegistryText, probeStates, ProvenanceRefusedError, RULES_NOT_APPROVED, UnmappedReportError }, { GitError }, { validateText }, { draftKind, LINK_DRAFT_NOTE, PROPOSE_DRAFT_NOTE }] = await Promise.all([
     import("./base.js"),
     import("./check.js"),
     import("./git.js"),
@@ -594,11 +594,20 @@ ${HELP_STRICT}
     return 2;
   }
 
+  // Probe states (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1c): only when invariants.probes.yaml
+  // exists beside a valid registry. Advisory: they never change `result` or the exit code (Q6).
+  const probed = command === "check"
+    ? await probeStates(text, result as CheckResult, () => readJson<object>("../schema/invariants-probes.v0.schema.json"))
+    : undefined;
+
   if (values.json) {
     // schemaVersion comes first; check's warnings are reported here, not on stderr. linkNotes is for people only.
     const { warnings, linkNotes: _notes, ...rest } = result as CheckResult;
     const doc = command === "check"
-      ? { schemaVersion: 1, ...rest, ...(comparison ? { contractChange: comparison.contractChange } : {}), warnings }
+      ? {
+        schemaVersion: 1, ...rest, ...(comparison ? { contractChange: comparison.contractChange } : {}),
+        ...(probed ? { probes: probed.probes } : {}), warnings: probed ? [...warnings, ...probed.warnings] : warnings,
+      }
       : { schemaVersion: 1, ...result };
     console.log(JSON.stringify(doc, null, 2));
   } else if (!result.ok && result.problems.length > 0) {
@@ -618,6 +627,11 @@ ${HELP_STRICT}
     const registryValid = result.problems.length === 0;
     if (kind === "link" && !registryValid) console.error(LINK_DRAFT_NOTE);
     if (kind === "propose" && registryValid) (result.ok ? console.log : console.error)(PROPOSE_DRAFT_NOTE);
+  }
+  if (probed && !values.json) {
+    // After the existing lines, before --base's contract-change line; the summary line goes where the Executed line does.
+    for (const warning of probed.warnings) console.error(`⚠ ${warning.message}`);
+    if (probed.summary) (result.ok ? console.log : console.error)(probed.summary);
   }
   if (comparison && !values.json) printContractChange(comparison);
   // A contract change is advisory: the exit code follows the coverage result only (OD-01).

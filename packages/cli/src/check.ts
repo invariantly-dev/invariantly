@@ -6,6 +6,10 @@ import {
   type ExpectedIdentity, type ReportEntry, type ReportStatus, type RunIdentity, type RunnerReport, type Sidecar,
 } from "./report.js";
 import { validateText, type Problem } from "./validate.js";
+import {
+  entryKey, fingerprintChanges, fingerprintFiles, linkedTests, PROBE_FILE, readProbeFile, readRecordFile, RECORD_FILE,
+  workTreeFileState, workTreeOf, type FileState, type RecordEntry,
+} from "./probe-read.js";
 
 // `invariantly check` links tests to rules by the `[INV-NN]` marker in vitest test
 // names, by `@pytest.mark.invariant("INV-NN")` in pytest files, and by the test
@@ -430,6 +434,152 @@ export async function checkRegistryText(
     scan: { index, inTestSet, faulted, ...(evidence ? { evidence: { entryTests: evidence.entryTests, ambiguous: evidence.ambiguous } } : {}) },
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Probe states (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1c; owner decision D44, Q5, Q6)
+// ---------------------------------------------------------------------------------------------
+
+/** One state per probe and active linked test of its rule. `state` and `reason` are open sets. */
+export interface ProbeTestState {
+  probe: string;
+  rule: string;
+  /** The linked test's identifier, `<file>::<name>`, as `check` prints it. */
+  test: string;
+  /** `confirmed`, `needs re-confirmation` or `not confirmed`; an open set. */
+  state: string;
+  /**
+   * An open set: `assertion compared` or `failure not compared` (confirmed); `changed` (needs re-confirmation);
+   * `never probed` or `not detected by probe <id>`, with `; no longer detects planted violation <id> (detected it at
+   * <commit>)` when it replaced a detected entry (not confirmed).
+   */
+  reason: string;
+  /** For `needs re-confirmation`: the fingerprinted files that differ now, by path from the registry's directory. */
+  changed: string[];
+  /** The planted commit of the record entry; null without one. */
+  violationCommit: string | null;
+}
+
+/** The top-level `probes` object of `check --json`, present only when the probe file exists beside the registry. */
+export interface ProbeStates {
+  file: string;
+  recordFile: string;
+  summary: { confirmed: number; needsReconfirmation: number; notConfirmed: number; rulesProbed: number; staleEntries: number };
+  tests: ProbeTestState[];
+}
+
+/**
+ * The probe states of a checked registry, from the probe file and the record file beside it and the bytes of the
+ * fingerprinted files in the work tree. Undefined when `invariants.probes.yaml` does not exist (nothing is shown and
+ * nothing else is opened) or the registry is invalid. Advisory only: it never changes `result` or the exit code.
+ *
+ * It opens the probe file (at most 64 KiB), the record file (at most 1 MiB) and each fingerprinted file (a linked test
+ * file or a `depends` file, at most 64 MiB), none of them through a symbolic link, and a fingerprinted file only inside
+ * the work tree, whose root it finds by looking up `.git` with `lstat` only. It never opens a probe's `patch`, reads no
+ * report, writes nothing, starts no process and opens no network connection. The reader, the set of linked tests and
+ * the fingerprint are probe-read.ts's own, shared with `probe record`.
+ */
+export async function probeStates(
+  text: string,
+  result: CheckResult,
+  probeSchema: () => object,
+): Promise<{ probes: ProbeStates; warnings: Warning[]; summary?: string } | undefined> {
+  if (result.problems.length) return undefined;
+  const directory = dirname(result.file);
+  const probePath = join(directory, PROBE_FILE);
+  const recordPath = join(directory, RECORD_FILE);
+  const ruleIds = new Set((parse(text) as { rules: { id: string }[] }).rules.map((rule) => rule.id));
+  const probeRead = await readProbeFile(probePath, probeSchema, ruleIds);
+  if (probeRead.kind === "absent") return undefined;
+  const warnings: Warning[] = [];
+  const probes: ProbeStates = {
+    file: probePath,
+    recordFile: recordPath,
+    summary: { confirmed: 0, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 0, staleEntries: 0 },
+    tests: [],
+  };
+  if (probeRead.kind !== "probes") {
+    const problems = probeRead.kind === "unreadable" ? probeRead.problem
+      : probeRead.problems.map((p) => (p.path ? `${p.path} ${p.message}` : p.message)).join("; ");
+    warnings.push({ code: "probe-file-invalid", path: PROBE_FILE, message: `${probePath}: not understood, no probe states shown: ${problems}` });
+    return { probes, warnings };
+  }
+
+  const recordRead = await readRecordFile(recordPath);
+  let entries: RecordEntry[] = [];
+  if (recordRead.kind === "record") entries = recordRead.record.entries;
+  else if (recordRead.kind !== "absent") {
+    warnings.push({
+      code: "probe-record-invalid", path: RECORD_FILE,
+      message: `${recordPath}: ${recordRead.problem}; every linked test is shown as not confirmed: never probed`,
+    });
+  }
+  const byKey = new Map(entries.map((entry) => [entryKey(entry.probe, entry.test), entry]));
+  const used = new Set<string>();
+
+  // Fingerprinted files are read once each, from the work tree, never outside it.
+  const { root, prefix } = await workTreeOf(directory);
+  const states = new Map<string, Promise<FileState>>();
+  const stateOf = (path: string): Promise<FileState> => {
+    let found = states.get(path);
+    if (!found) states.set(path, found = workTreeFileState(root, prefix, path));
+    return found;
+  };
+
+  const short = (commit: string) => commit.slice(0, 7);
+  for (const p of probeRead.file.probes) {
+    for (const linked of linkedTests(result.links, p.rule)) {
+      const key = entryKey(p.id, linked.name);
+      const entry = byKey.get(key);
+      const base = { probe: p.id, rule: p.rule, test: linked.name };
+      if (!entry) {
+        probes.tests.push({ ...base, state: "not confirmed", reason: "never probed", changed: [], violationCommit: null });
+        continue;
+      }
+      used.add(key);
+      const now = new Map<string, FileState>();
+      for (const path of fingerprintFiles(linked.link.file, p.depends ?? [])) now.set(path, await stateOf(path));
+      const changed = fingerprintChanges(entry.fingerprint, now);
+      const at = short(entry.violation.commit);
+      if (changed.length) {
+        const files = changed.map((c) => (c.why ? `${c.path} (${c.why})` : c.path)).join(", ");
+        const since = entry.outcome === "detected"
+          ? `changed since it detected the planted violation at ${at}`
+          : `changed since it did not detect the planted violation at ${at}`;
+        probes.tests.push({ ...base, state: "needs re-confirmation", reason: "changed", changed: changed.map((c) => c.path), violationCommit: entry.violation.commit });
+        warnings.push({
+          code: "probe-needs-reconfirmation", path: changed[0]!.path,
+          message: `${p.rule}: ${linked.name} needs re-confirmation for probe ${p.id}: ${files} ${since} (this says nothing about the product code)`,
+        });
+      } else if (entry.outcome === "detected") {
+        probes.tests.push({ ...base, state: "confirmed", reason: entry.assertion === "compared" ? "assertion compared" : "failure not compared", changed: [], violationCommit: entry.violation.commit });
+      } else {
+        const before = entry.previous?.outcome === "detected"
+          ? `; no longer detects planted violation ${p.id} (detected it at ${short(entry.previous.violationCommit)})` : "";
+        probes.tests.push({ ...base, state: "not confirmed", reason: `not detected by probe ${p.id}${before}`, changed: [], violationCommit: entry.violation.commit });
+        warnings.push({
+          code: "probe-not-detected", path: linked.link.file,
+          message: `${p.rule}: ${linked.name} not confirmed for probe ${p.id}: it did not detect the planted violation at ${at}${before}`,
+        });
+      }
+    }
+  }
+  const tally = (state: string) => probes.tests.filter((t) => t.state === state).length;
+  probes.summary = {
+    confirmed: tally("confirmed"),
+    needsReconfirmation: tally("needs re-confirmation"),
+    notConfirmed: tally("not confirmed"),
+    rulesProbed: new Set(probeRead.file.probes.map((p) => p.rule)).size,
+    staleEntries: entries.filter((entry) => !used.has(entryKey(entry.probe, entry.test))).length,
+  };
+  const s = probes.summary;
+  const total = probes.tests.length;
+  const count = probeRead.file.probes.length;
+  const summary = `Probes: ${s.confirmed} of ${total} linked tests confirmed by a planted violation; `
+    + `${s.needsReconfirmation} ${s.needsReconfirmation === 1 ? "needs" : "need"} re-confirmation; ${s.notConfirmed} not confirmed `
+    + `(${count} ${count === 1 ? "probe" : "probes"}, ${s.rulesProbed} of ${result.ruleCount} rules probed)`;
+  return { probes, warnings, summary };
+}
+
 
 /** A test or suite the scan found, under its identifier. */
 /** The code of the warning that counts the rules not yet `approved`; it never changes `ok`. */

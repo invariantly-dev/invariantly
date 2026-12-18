@@ -254,9 +254,14 @@ describe("failure messages in reports (report.ts)", () => {
 describe("what probe.ts may do", () => {
   it("[INV-37] imports no process, network or AI module, and reads no environment variable", () => {
     const text = readFileSync(new URL("../src/probe.ts", import.meta.url), "utf8");
-    const imports = [...text.matchAll(/^import[^;]*?from\s+"([^"]+)";/gms)].map((m) => m[1]);
-    expect(imports.sort()).toEqual(["./check.js", "./git.js", "./report.js", "./validate.js", "ajv/dist/2020.js", "node:crypto", "node:fs/promises", "node:path", "yaml"]);
+    const imports = [...text.matchAll(/^(?:import|export)[^;]*?from\s+"([^"]+)";/gms)].map((m) => m[1]);
+    // Phase 1c moved the reader, the fingerprint and the linked tests into probe-read.ts (shared with check).
+    expect(imports.sort()).toEqual(["./check.js", "./git.js", "./probe-read.js", "./probe-read.js", "./report.js", "./validate.js", "node:fs/promises", "node:path", "yaml"]);
     expect(text).not.toMatch(/\bimport\s*\(|\brequire\s*\(|\bfetch\s*\(|process\.env|child_process|node:net|node:http/);
+    const shared = readFileSync(new URL("../src/probe-read.ts", import.meta.url), "utf8");
+    expect([...shared.matchAll(/^(?:import|export)[^;]*?from\s+"([^"]+)";/gms)].map((m) => m[1]).sort())
+      .toEqual(["./check.js", "./report.js", "ajv/dist/2020.js", "node:crypto", "node:fs/promises", "node:path", "yaml"]);
+    expect(shared).not.toMatch(/\bimport\s*\(|\brequire\s*\(|\bfetch\s*\(|process\.env|child_process|node:net|node:http/);
     // The one write: the temporary file, then a rename over the record. No other write call.
     expect(text.match(/\b(writeFile|appendFile|mkdir|copyFile|symlink|truncate|chmod|utimes|rm|rmdir)\s*\(/g)).toBeNull();
   });

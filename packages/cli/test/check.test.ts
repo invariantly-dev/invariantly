@@ -1380,9 +1380,24 @@ describe("check is read-only and offline", () => {
 
   it("[INV-05] check.ts can only read: it imports no write, process or code-loading API", () => {
     const text = source("check.ts");
-    expect(imports(text).sort()).toEqual(["./report.js", "./validate.js", "node:fs/promises", "node:path", "yaml"]);
+    expect(imports(text).sort()).toEqual(["./probe-read.js", "./report.js", "./validate.js", "node:fs/promises", "node:path", "yaml"]);
     expect(text).toMatch(/import \{ readdir, readFile \} from "node:fs\/promises";/);
     expect(text).not.toMatch(/\b(import\s*\(|require\s*\(|eval\s*\(|new Function)/);
+  });
+
+  it("[INV-05] [INV-39] probe-read.ts, which check uses for probe states, can only read: no write, process or code-loading API", () => {
+    const text = source("probe-read.ts");
+    expect(imports(text).sort()).toEqual(["./check.js", "./report.js", "ajv/dist/2020.js", "node:crypto", "node:fs/promises", "node:path", "yaml"]);
+    // check.ts is imported for a type only (erased at build time).
+    expect(text).toMatch(/^import type \{ TestLink \} from "\.\/check\.js";$/m);
+    expect(text).toMatch(/import \{ constants, lstat, open, realpath \} from "node:fs\/promises";/);
+    expect(text).not.toMatch(/\b(import\s*\(|require\s*\(|eval\s*\(|new Function)/);
+    expect(text).not.toMatch(/\b(writeFile|appendFile|mkdir|rename|unlink|rm|rmdir|copyFile|symlink|truncate|chmod|utimes)\s*\(/);
+    expect(text).not.toMatch(/O_WRONLY|O_RDWR|O_CREAT|O_TRUNC|O_APPEND/);
+    // Every open is read-only and does not follow a final symbolic link.
+    const opens = [...text.matchAll(/\bopen\(([^)]*)\)/g)].map((m) => m[1]);
+    expect(opens.length).toBeGreaterThan(0);
+    for (const args of opens) expect(args).toMatch(/constants\.O_RDONLY .*O_NOFOLLOW/);
   });
 
   it("[INV-05] git.ts and base.ts can only read: they import no write, process or code-loading API", () => {
@@ -1399,9 +1414,9 @@ describe("check is read-only and offline", () => {
     const allowed = new Set([
       // node:crypto: report.ts hashes the report bytes it read, to compare with a provenance manifest (SHA-256 only).
       "node:crypto", "node:fs", "node:fs/promises", "node:path", "node:util", "node:zlib", "yaml", "ajv/dist/2020.js",
-      "./base.js", "./check.js", "./draft-note.js", "./git.js", "./report.js", "./validate.js",
+      "./base.js", "./check.js", "./draft-note.js", "./git.js", "./probe-read.js", "./report.js", "./validate.js",
     ]);
-    for (const name of ["base.ts", "check.ts", "draft-note.ts", "git.ts", "index.ts", "report.ts", "validate.ts"]) {
+    for (const name of ["base.ts", "check.ts", "draft-note.ts", "git.ts", "index.ts", "probe-read.ts", "report.ts", "validate.ts"]) {
       const text = source(name);
       for (const spec of imports(text)) expect(allowed, `${name} imports ${spec}`).toContain(spec);
       expect(text, name).not.toMatch(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/);
