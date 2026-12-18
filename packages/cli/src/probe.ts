@@ -417,12 +417,22 @@ const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException | und
 /** One exclusive create; never follows a symbolic link where the platform allows it. */
 const WRITE_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
 
-const realFs: RecordFs = {
+/**
+ * The real file system. `reread` reads the record with the rules of the first read; a record it cannot read (now a
+ * symbolic link, not a regular file, over 1 MiB, or not inspectable or readable) throws, so the caller counts it as
+ * changed: it is never mistaken for a record that is still absent. Exported for the tests of the write.
+ */
+export const REAL_RECORD_FS: RecordFs = {
   open: (path, flags, mode) => realOpen(path, flags, mode),
   rename: (from, to) => realRename(from, to),
   unlink: (path) => realUnlink(path),
-  reread: async (path) => (await readSmall(path, RECORD_LIMIT)).bytes,
+  reread: async (path) => {
+    const read = await readSmall(path, RECORD_LIMIT);
+    if (read.problem !== undefined) throw new Error(`${path}: ${read.problem}`);
+    return read.bytes;
+  },
 };
+const realFs = REAL_RECORD_FS;
 
 /**
  * A small file beside the registry, not followed when it is a symbolic link: its bytes, undefined when absent, or why
@@ -801,6 +811,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   try {
     now = await fs.reread(recordPath);
   } catch {
+    // A record that cannot be read now has changed, whatever it was before; never read as still absent.
     now = Buffer.from("\0unreadable");
   }
   const unchanged = recordRead.bytes ? now !== undefined && now.equals(recordRead.bytes) : now === undefined;

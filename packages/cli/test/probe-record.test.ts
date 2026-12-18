@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { recordProbe, type RecordFs } from "../src/probe.js";
+import { REAL_RECORD_FS, recordProbe, type RecordFs } from "../src/probe.js";
 import {
   CART_TEST, CART_TESTS, CASE_1, cli, FAILED, HELPER, PRICE, PRICE_TEST, PRICE_TESTS, PROBE, PROBES, put, PY_CART_TEST, PY_CASE_1,
   PY_PRICE_TEST, PY_PRICE_VIOLATION, pytestReport, REPORT_ROOT, repository, SLOW, vitestReport, type Outcome, type Output, type Repository,
@@ -214,6 +214,15 @@ describe("the record file", () => {
     expect(readFileSync(join(first.r.dir, "invariants.probes.record.json"), "utf8")).toMatch(/^\{\n {2}"invariantlyProbeRecord": 1,\n {2}"entries": \[\n/);
   }, SLOW);
 
+  it("[INV-37] [INV-38] the work tree is compared too: a linked test edited only there is inconclusive, the other is still written", () => {
+    const edited = PRICE_TESTS.full.replace("expect(discounted(1, 5)).toBe(0);", "expect(discounted(1, 5)).toBeGreaterThanOrEqual(0);");
+    const { text, record } = replay({ violation: VIOLATION, reports: { correct: BOTH_PASS, violation: BOTH_FAIL }, work: { "test/price.test.ts": edited } });
+    expect(text.status).toBe(1);
+    expect(text.stdout).toContain(`inconclusive  ${PRICE_TEST}: tests differ between the runs: test/price.test.ts differs between the correct commit, the planted commit and the work tree`);
+    expect(outcomes(record)).toEqual([`detected (not compared): ${CART_TEST}`]);
+    expect(text.stdout).toContain("Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01; 1 inconclusive");
+  }, SLOW);
+
   it("[INV-37] writes no file but the record, starts no process, and leaves .git as it was", () => {
     const r = repository({ ...CASE_1, "invariants.probes.yaml": PROBES() });
     const correct = r.git("rev-parse", "HEAD");
@@ -308,6 +317,43 @@ describe("the write: one exclusive create, the record re-read, one rename", () =
     expect(result.stdout).toEqual([]);
     expect(result.stderr.join("\n")).toContain("changed while probe record ran; nothing written");
     expect(readdirSync(r.dir).filter((name) => name.includes("record"))).toEqual([]);
+  }, SLOW);
+
+  /** The real file system, with `plant` run right after the temporary file is created: the real re-read follows. */
+  const appearing = (plant: () => void): RecordFs => ({
+    ...REAL_RECORD_FS,
+    open: async (path, flags, mode) => {
+      const handle = await REAL_RECORD_FS.open(path, flags, mode);
+      plant();
+      return handle;
+    },
+  });
+
+  it("[INV-37] a record absent at the start that appears as a symbolic link before the rename is not replaced", async () => {
+    const { r, options } = ready();
+    const record = join(r.dir, "invariants.probes.record.json");
+    const outside = join(r.root, "outside.json");
+    writeFileSync(outside, "outside the repository\n");
+    const result = await recordProbe(options, appearing(() => symlinkSync(outside, record)));
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr.join("\n")).toContain("changed while probe record ran; nothing written");
+    expect(lstatSync(record).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(record)).toBe(outside);
+    expect(readFileSync(outside, "utf8")).toBe("outside the repository\n");
+    expect(existsSync(join(r.dir, ".invariants.probes.record.json.tmp"))).toBe(false);
+  }, SLOW);
+
+  it("[INV-37] a record absent at the start that appears as a regular file over 1 MiB before the rename is not replaced", async () => {
+    const { r, options } = ready();
+    const record = join(r.dir, "invariants.probes.record.json");
+    const large = Buffer.alloc(1024 * 1024 + 1, 0x7b);
+    const result = await recordProbe(options, appearing(() => writeFileSync(record, large)));
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toEqual([]);
+    expect(result.stderr.join("\n")).toContain("changed while probe record ran; nothing written");
+    expect(readFileSync(record).equals(large)).toBe(true);
+    expect(existsSync(join(r.dir, ".invariants.probes.record.json.tmp"))).toBe(false);
   }, SLOW);
 
   it("[INV-37] [INV-38] a failing rename leaves no record and no temporary file", async () => {
@@ -408,6 +454,46 @@ describe("preconditions: each failure exits 2, prints nothing on stdout and writ
         return refused(r, record(PROBE, "--correct", ok, "--violation", bad), commits);
       })(),
     };
+    expect(out).toMatchSnapshot();
+  }, SLOW);
+
+  it("[INV-38] a registry in a package: a report stamped for a sibling directory or with no directory is refused, one for the package accepted", () => {
+    const inPackage = Object.fromEntries(Object.entries({ ...CASE_1, "invariants.probes.yaml": PROBES() }).map(([name, text]) => [`packages/a/${name}`, text]));
+    const r = repository({ ...inPackage, "packages/b/README.md": "Another package.\n" });
+    const correct = r.git("rev-parse", "HEAD");
+    const ok = r.report("ok.json", vitestReport(...BOTH_PASS));
+    expect(cli(r.dir, "stamp", ok, "--scope", "packages/a").status).toBe(0);
+    const planted = r.commit({ "packages/a/src/price.ts": PRICE.violation }, "probe");
+    const bad = r.report("planted.json", vitestReport(...BOTH_FAIL));
+    expect(cli(r.dir, "stamp", bad, "--scope", "packages/b", "--probe", PROBE).status).toBe(0);
+    r.tree(correct);
+    const commits = { correct, planted };
+    const record = () => cli(r.dir, "probe", "record", PROBE, "--correct", ok, "--violation", bad, ...REPORT_ROOT, "packages/a/invariants.yaml");
+    const written = join(r.dir, "packages/a/invariants.probes.record.json");
+    const out: Record<string, string> = {};
+    // Refused: refused() checks the root; the record would be written in packages/a.
+    const sibling = record();
+    expect(existsSync(written)).toBe(false);
+    out.sibling = refused(r, sibling, commits);
+    expect(out.sibling).toContain(`its manifest records the directory packages/b, not the registry's directory packages/a or one below it`);
+    // Stamped again for the registry's directory: accepted.
+    put(r.root, { "reports/planted.json.provenance.json": null });
+    r.tree(planted);
+    expect(cli(r.dir, "stamp", bad, "--scope", "packages/a", "--probe", PROBE).status).toBe(0);
+    r.tree(correct);
+    const accepted = record();
+    seen.push(accepted.stdout, accepted.stderr);
+    expect(accepted.status, accepted.stderr).toBe(0);
+    expect(existsSync(written)).toBe(true);
+    put(r.dir, { "packages/a/invariants.probes.record.json": null });
+    // A manifest that records no directory (0.0.13 to 0.0.19) under a package registry: refused.
+    const sidecar = `${ok}.provenance.json`;
+    const { directory: _d, ...manifest } = JSON.parse(readFileSync(sidecar, "utf8")) as Record<string, unknown>;
+    writeFileSync(sidecar, `${JSON.stringify(manifest, null, 2)}\n`);
+    const none = record();
+    expect(existsSync(written)).toBe(false);
+    out["no directory"] = refused(r, none, commits);
+    expect(out["no directory"]).toContain("its manifest records no directory, and the registry is in packages/a");
     expect(out).toMatchSnapshot();
   }, SLOW);
 

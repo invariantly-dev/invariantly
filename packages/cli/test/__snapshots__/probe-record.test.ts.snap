@@ -1,5 +1,16 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] a registry in a package: a report stamped for a sibling directory or with no directory is refused, one for the package accepted 1`] = `
+{
+  "no directory": "<tmp>/reports/ok.json: its manifest records no directory, and the registry is in packages/a (stamp it again with this release)
+nothing written
+",
+  "sibling": "<tmp>/reports/planted.json: its manifest records the directory packages/b, not the registry's directory packages/a or one below it
+nothing written
+",
+}
+`;
+
 exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] both sides on one commit, two commits on one side, a probe or rule unknown, no probe file, an expect key naming no linked test 1`] = `
 {
   "expect names no linked test": "✖ invariants.probes.yaml: probe INV-01-no-clamp: expect names a test that is not an active linked test of INV-01: test/price.test.ts::no such test
