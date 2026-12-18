@@ -4,6 +4,10 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+### Fixed
+
+- **`check` no longer reads a helper call as a test in a test callback written as a `function` with a return type** (#228). In `it("unrelated", function (): void { test("[INV-01] fake", "ok"); })`, with `test` a local helper, the block after the return type was not recognised as a function body. The helper call was read as a nested test and gave the link `unrelated > [INV-01] fake` to a test that does not exist, so `check` passed a rule without a real test. Now the block after a `function`'s return type is a function body, as it already was without one, when the scan's type reader reads that type: names, type arguments (`Promise<void>`), unions and intersections, object, tuple and array types, string literals, function types, `keyof`/`typeof`. Arrow callbacks with a return type were already recognised. Not covered, read as before: type predicates (`x is T`, `asserts x`) and conditional or template literal return types (#232). In this repository no link changes (1,208 before and after).
+
 ### Known issues
 
 - **Regression in 0.0.23: a test registered in a callback that a wrapper calls during collection loses its link** (#230). In `test("outer", factory(() => { test("[INV-01] inner", () => {}); }))`, where `factory` calls its argument at once, 0.0.22 gave one link and 0.0.23 gives none, so the rule is reported as without an active test and `check` exits `1`. Caused by the #224 fix (PR #226), which reads a function handed to a wrapper in a test's arguments as code that runs only when the test runs. Evidence is lost, never invented. **Workaround:** register the test at file level or in a plain `describe`. See *Known limits* in [the format](docs/format.md); related: #225, and the scanner comparison set of owner decision D47.
