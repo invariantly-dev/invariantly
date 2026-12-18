@@ -274,3 +274,7 @@ ${testcase("test_cart", "test_cart_total_non_negative", "assert 0 == 1")}
 </testsuite></testsuites>
 `;
 }
+
+/** The spec's *Vocabulary* table: these words are never used for a probe run, an edited test or a later probe run. */
+export const NEVER = [/\bregression/i, /\bfault/i, /\bbugs?\b/i, /failure of the product/i, /\bverified\b/i, /\battest/i, /\bcertifi/i,
+  /\bproven\b/i, /\bweakened\b/i, /protection lost/i, /\bbroken\b/i, /violation reproduced/i];

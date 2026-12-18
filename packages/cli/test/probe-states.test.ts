@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { fingerprint } from "../src/probe.js";
 import {
-  bin, CART_TEST, CASE_1, cli, FAILED, HELPER, PRICE, PRICE_TEST, PRICE_TESTS, PROBE, PROBES, put, REPORT_ROOT, repository,
+  bin, CART_TEST, CASE_1, cli, FAILED, HELPER, NEVER, PRICE, PRICE_TEST, PRICE_TESTS, PROBE, PROBES, put, REPORT_ROOT, repository,
   SLOW, vitestReport, type Outcome, type Output, type Repository,
 } from "./probe-fixture.js";
 
@@ -61,10 +61,15 @@ function record(r: Repository, correct: string, ok: [Outcome, Outcome], planted:
   return { violation, out: cli(r.dir, "probe", "record", PROBE, "--correct", okReport, "--violation", plantedReport, ...REPORT_ROOT) };
 }
 
+/** Every output of `check` these tests saw, for the vocabulary test at the end of this file. */
+const outputs: string[] = [];
+
 /** `check` in text and `--json` on the work tree as it is. */
 function check(r: Repository, ...args: string[]): { text: Output; json: Output; doc: Doc } {
   const json = cli(r.dir, "check", ...args, "--json");
-  return { text: cli(r.dir, "check", ...args), json, doc: JSON.parse(json.stdout) as Doc };
+  const text = cli(r.dir, "check", ...args);
+  outputs.push(text.stdout, text.stderr, json.stdout, json.stderr);
+  return { text, json, doc: JSON.parse(json.stdout) as Doc };
 }
 
 const stateOf = (doc: Doc, test: string) => doc.probes?.tests.find((t) => t.test === test);
@@ -497,4 +502,15 @@ describe("probe states in check: what it opens", () => {
       .filter(({ parent }) => !parent?.endsWith("/fs-trace.mjs")).map(({ url }) => url);
     expect(urls.filter((url) => /^node:(child_process|net|http|https|http2|tls|dgram|dns|cluster|worker_threads|inspector)(\/|$)/.test(url))).toEqual([]);
   }, SLOW);
+});
+
+describe("vocabulary", () => {
+  it("[INV-39] no output of check about probes uses a never-used word (spec, Vocabulary)", () => {
+    // Runs after the tests above in this file: every state, every warning and both invalid-file warnings were seen.
+    const text = outputs.join("\n");
+    for (const needle of ["needs re-confirmation for probe", "not confirmed for probe", "no longer detects planted violation", "Probes: ", "probe-file-invalid", "probe-record-invalid", "\"confirmed\""]) {
+      expect(text, needle).toContain(needle);
+    }
+    for (const word of NEVER) expect(text, String(word)).not.toMatch(word);
+  });
 });
