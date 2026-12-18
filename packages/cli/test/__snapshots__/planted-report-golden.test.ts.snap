@@ -1,0 +1,2339 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`characterization: reports of a correct run and a violation run, stamped without --probe > [INV-08] [INV-23] check --report with the ok run's pytest JUnit and Vitest JSON reports 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Provenance: 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/ok.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "advisory, --require-execution": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/ok.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "strict": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Provenance: required; 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/ok.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+  "strict, --require-execution": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "passed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "passed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/ok.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/ok.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": []
+}
+",
+  },
+}
+`;
+
+exports[`characterization: reports of a correct run and a violation run, stamped without --probe > [INV-08] [INV-23] check --report with the violation run's pytest JUnit and Vitest JSON reports 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Provenance: 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+  "advisory, --require-execution": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+  "strict": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Provenance: required; 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+  "strict, --require-execution": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (2 reports, 6 entries, 6 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 2 of 2 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    },
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+}
+`;
+
+exports[`characterization: reports of a correct run and a violation run, stamped without --probe > [INV-08] check --report with only the violation run's Vitest JSON report 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    }
+  ]
+}
+",
+  },
+  "advisory, --require-execution": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    }
+  ]
+}
+",
+  },
+  "strict": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    }
+  ]
+}
+",
+  },
+  "strict, --require-execution": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: price.test.ts::discount never goes below zero
+⚠ INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 4 entries, 4 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "out-of-scope"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.json",
+      "format": "vitest-json",
+      "families": [
+        "javascript"
+      ],
+      "entries": 4,
+      "matched": 4,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: price.test.ts::discount never goes below zero",
+      "path": "price.test.ts",
+      "line": 2
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: cart.test.ts::cart total stays non-negative",
+      "path": "cart.test.ts",
+      "line": 2
+    }
+  ]
+}
+",
+  },
+}
+`;
+
+exports[`characterization: reports of a correct run and a violation run, stamped without --probe > [INV-08] check --report with only the violation run's pytest JUnit report 1`] = `
+{
+  "advisory": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+  "advisory, --require-execution": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 2 entries, 2 matched)
+Execution: required; every linked rule covered by a report
+Provenance: 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "advisory, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": false,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+  "strict": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 2 entries, 2 matched)
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": false,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+  "strict, --require-execution": {
+    "status": 0,
+    "stderr": "⚠ INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero
+⚠ INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (4 test file(s))
+Executed: 1 of 1 linked rules; 0 not executed; 0 not covered by a report (1 reports, 2 entries, 2 matched)
+Execution: required; every linked rule covered by a report
+Provenance: required; 1 of 1 reports match this commit (<commit7>) and run (123 attempt 1)
+",
+  },
+  "strict, --require-execution, --json": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "{
+  "schemaVersion": 1,
+  "file": "invariants.yaml",
+  "ok": true,
+  "ruleCount": 1,
+  "problems": [],
+  "testFileCount": 4,
+  "untested": [],
+  "unknownMarkers": [],
+  "links": [
+    {
+      "id": "INV-01",
+      "file": "price.test.ts",
+      "line": 2,
+      "test": "discount never goes below zero",
+      "active": true,
+      "via": "registry",
+      "ref": "price.test.ts::discount never goes below zero",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "cart.test.ts",
+      "line": 2,
+      "test": "cart total stays non-negative",
+      "active": true,
+      "via": "registry",
+      "ref": "cart.test.ts::cart total stays non-negative",
+      "execution": "out-of-scope"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_price.py",
+      "line": 1,
+      "test": "test_discount_never_below_zero",
+      "active": true,
+      "via": "registry",
+      "ref": "test_price.py::test_discount_never_below_zero",
+      "execution": "failed"
+    },
+    {
+      "id": "INV-01",
+      "file": "test_cart.py",
+      "line": 1,
+      "test": "test_cart_total_non_negative",
+      "active": true,
+      "via": "registry",
+      "ref": "test_cart.py::test_cart_total_non_negative",
+      "execution": "failed"
+    }
+  ],
+  "linkProblems": [],
+  "reports": [
+    {
+      "path": "reports/violation.xml",
+      "format": "junit",
+      "families": [
+        "python"
+      ],
+      "entries": 2,
+      "matched": 2,
+      "ambiguous": 0,
+      "provenance": {
+        "status": "match",
+        "commit": "<commit>",
+        "run": {
+          "provider": "cli",
+          "id": "123",
+          "attempt": "1"
+        },
+        "reasons": [],
+        "startTime": "2026-12-17T11:00:00.000Z",
+        "olderThanCommit": false
+      }
+    }
+  ],
+  "ruleFacts": [
+    {
+      "id": "INV-01",
+      "path": "/rules/0",
+      "linked": true,
+      "executed": "yes"
+    }
+  ],
+  "notExecuted": [],
+  "notCovered": [],
+  "executionRequired": true,
+  "provenance": {
+    "required": true,
+    "commit": "<commit>",
+    "run": {
+      "provider": "cli",
+      "id": "123",
+      "attempt": "1"
+    }
+  },
+  "warnings": [
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_price.py::test_discount_never_below_zero",
+      "path": "test_price.py",
+      "line": 1
+    },
+    {
+      "code": "report-test-failed",
+      "message": "INV-01: linked test failed in a report: test_cart.py::test_cart_total_non_negative",
+      "path": "test_cart.py",
+      "line": 1
+    }
+  ]
+}
+",
+  },
+}
+`;
+
+exports[`characterization: reports of a correct run and a violation run, stamped without --probe > [INV-28] [INV-29] stamp of the ok run: output and manifest 1`] = `
+{
+  "again": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ reports/ok.json.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+  },
+  "json": "{
+  "invariantlyProvenance": 1,
+  "commit": "<commit>",
+  "run": {
+    "provider": "cli",
+    "id": "123",
+    "attempt": "1"
+  },
+  "directory": ".",
+  "report": {
+    "sha256": "67524078b2993c0994e6c57245568fc3ffa13207119d1253ee724addd8fdb593",
+    "bytes": 481,
+    "startTime": "2026-12-17T11:00:00.000Z"
+  },
+  "stampedAt": "<time>",
+  "tool": "<tool>"
+}
+",
+  "relabel": {
+    "status": 2,
+    "stderr": "reports/ok.json: already stamped for commit <commit7>, run 123 attempt 1; refusing to re-label it as run 124 attempt 1 (stamp a report once, in the job that produced it; delete reports/ok.json.provenance.json to stamp it again)
+nothing written: 1 of 1 report(s) could not be stamped
+",
+    "stdout": "",
+  },
+  "stamp": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ reports/ok.json.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+✔ reports/ok.xml.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+  },
+  "xml": "{
+  "invariantlyProvenance": 1,
+  "commit": "<commit>",
+  "run": {
+    "provider": "cli",
+    "id": "123",
+    "attempt": "1"
+  },
+  "directory": ".",
+  "report": {
+    "sha256": "093ef99c2240188ff79f838499c397a8dfc7f34e9332d4c9bd03fb95eee43255",
+    "bytes": 392,
+    "startTime": "2026-12-17T11:00:00.000Z"
+  },
+  "stampedAt": "<time>",
+  "tool": "<tool>"
+}
+",
+}
+`;
+
+exports[`characterization: reports of a correct run and a violation run, stamped without --probe > [INV-28] [INV-29] stamp of the violation run: output and manifest 1`] = `
+{
+  "again": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ reports/violation.json.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+  },
+  "json": "{
+  "invariantlyProvenance": 1,
+  "commit": "<commit>",
+  "run": {
+    "provider": "cli",
+    "id": "123",
+    "attempt": "1"
+  },
+  "directory": ".",
+  "report": {
+    "sha256": "3975adbdaaffd3f8d2a4ebeb6192950724e96a8eef87951e652c0e2034a7f488",
+    "bytes": 557,
+    "startTime": "2026-12-17T11:00:00.000Z"
+  },
+  "stampedAt": "<time>",
+  "tool": "<tool>"
+}
+",
+  "relabel": {
+    "status": 2,
+    "stderr": "reports/violation.json: already stamped for commit <commit7>, run 123 attempt 1; refusing to re-label it as run 124 attempt 1 (stamp a report once, in the job that produced it; delete reports/violation.json.provenance.json to stamp it again)
+nothing written: 1 of 1 report(s) could not be stamped
+",
+    "stdout": "",
+  },
+  "stamp": {
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ reports/violation.json.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+✔ reports/violation.xml.provenance.json: commit <commit7>, run 123 attempt 1 (cli)
+",
+  },
+  "xml": "{
+  "invariantlyProvenance": 1,
+  "commit": "<commit>",
+  "run": {
+    "provider": "cli",
+    "id": "123",
+    "attempt": "1"
+  },
+  "directory": ".",
+  "report": {
+    "sha256": "bb9217c04c173eed66a699ccdf597621b87353d6c4d883ace8fc6ba79627343d",
+    "bytes": 676,
+    "startTime": "2026-12-17T11:00:00.000Z"
+  },
+  "stampedAt": "<time>",
+  "tool": "<tool>"
+}
+",
+}
+`;
