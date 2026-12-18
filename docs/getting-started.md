@@ -148,7 +148,7 @@ $ npx @invariantly/cli check
 Probes: 0 of 2 linked tests confirmed by a planted violation (0 assertion compared, 0 failure not compared); 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
 ```
 
-Optional keys: `depends` lists files the tests rely on (a helper, a fixture, the runner configuration), so that an edit there is seen too; `expect` gives, per linked test, a text its failure message must contain, so that a crash is not taken for a failed assertion. (The parenthesis after *confirmed* in the *Probes* line, since the next release, counts the confirmations with the assertion compared and with the failure not compared, so you can see how many rest on an `expect`.) See [the probe file](commands.md#the-probe-file-invariantsprobesyaml).
+Optional keys: `depends` lists files the tests rely on (a helper, a fixture, the runner configuration), so that an edit there is seen too; `expect` gives, per linked test, a text its failure message must contain, so that a crash is not taken for a failed assertion. (The parenthesis after *confirmed* in the *Probes* line, since 0.0.22, counts the confirmations with the assertion compared and with the failure not compared, so you can see how many rest on an `expect`.) See [the probe file](commands.md#the-probe-file-invariantsprobesyaml).
 
 ### 2. Run the loop
 
@@ -178,7 +178,7 @@ probe INV-01-no-clamp (planted violation of INV-01), correct 5aff454, planted 93
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ```
 
-A test can also be *inconclusive* (the test files differ between the two runs, the correct run was not green for it, the violation was not applied, it was not executed in the violation run, it failed for another reason than `expect` names, or, since the next release, it ended with a JUnit `<error>` only, such as a pytest fixture failing on setup, and the probe has no `expect` for it). An inconclusive test gets no entry; fix what the reason names and run the loop again.
+A test can also be *inconclusive* (the test files differ between the two runs, the correct run was not green for it, the violation was not applied, it was not executed in the violation run, it failed for another reason than `expect` names, or, since 0.0.22, it ended with a JUnit `<error>` only, such as a pytest fixture failing on setup, and the probe has no `expect` for it). An inconclusive test gets no entry; fix what the reason names and run the loop again.
 
 ### 3. Read the states in `check`
 
@@ -212,7 +212,7 @@ Probes: 1 of 2 linked tests confirmed by a planted violation (0 assertion compar
 
 Had the edit been a safe refactor, the same run would have given *detected*, and the state would be *confirmed* again.
 
-(Since the next release) a confirmation also belongs to what it was judged against: the rule's statement and the probe's `expect` for that test. Reword the rule's statement, or add, change or remove an `expect`, and the test *needs re-confirmation* with the cause named, for example `… the rule's statement changed since it detected the planted violation at 93c2593 …`; record the probe again with your existing reports or a new run. A record written by 0.0.21 has no criteria, so each of its entries reads *needs re-confirmation* (`its entry was recorded before criteria were kept`) until you record the probe again. Editing `touches` or the `violation` text does **not** change the state: record the probe again yourself when you change what it describes.
+(Since 0.0.22) a confirmation also belongs to what it was judged against: the rule's statement and the probe's `expect` for that test. Reword the rule's statement, or add, change or remove an `expect`, and the test *needs re-confirmation* with the cause named, for example `… the rule's statement changed since it detected the planted violation at 93c2593 …`; record the probe again with your existing reports or a new run. A record written by 0.0.21 has no criteria, so each of its entries reads *needs re-confirmation* (`its entry was recorded before criteria were kept`) until you record the probe again. Editing `touches` or the `violation` text does **not** change the state: record the probe again yourself when you change what it describes.
 
 **On *not confirmed*:** either the probe was never run for this test (`never probed`: run the loop), or the test passed with the planted violation. Then there are two possibilities, and they look the same: the test does not detect this violation, or the change did not reach the code the test runs. Check first that the violation was planted where the test reaches it (`touches` narrows this down, it cannot rule it out). If it was, restore or add the assertion the test needs, commit, and run the loop again. *No longer detects planted violation* means an earlier run of the same probe was detected by this test: review what changed in the test since that commit.
 
