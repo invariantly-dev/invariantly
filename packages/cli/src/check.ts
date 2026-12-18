@@ -2741,6 +2741,20 @@ function typeAnchor(syntax: Syntax, k: number): number {
   return isPunct(tokens[i], "{") ? i : -1;
 }
 
+/** The index of the bracket that closes the one at `open` (same kind), or `-1`. */
+function closingBracket(tokens: Token[], open: number): number {
+  const opener = tokens[open]!.value;
+  const closer = CLOSE[opener];
+  let depth = 0;
+  for (let i = open; i < tokens.length; i++) {
+    const v = tokens[i]!;
+    if (v.type !== "punct") continue;
+    if (v.value === opener) depth++;
+    else if (v.value === closer && --depth === 0) return i;
+  }
+  return -1;
+}
+
 /**
  * Whether the `{` at `k` opens a function body: it follows `=>` or the `)` of a parameter list (`function () {`,
  * `async function name(a) {`, a method). A function with a return type annotation before `{` (`function (): void {`)
@@ -2769,8 +2783,17 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
     /** Opened by a test or suite call (its argument list). */
     call?: true;
     suite?: true;
-    /** Inside a test call's argument list (at any depth), where its callback is written. */
+    /**
+     * Inside the argument list (at any depth) of a call that is certainly a test: a test function (`it`, `test`, `fit`,
+     * `xit`, `xtest`) whose every chain member is in `TEST_API`. Not a call accepted only through `declaresTest`
+     * (`test.describe(…)`, `test.step(…)`, an unknown member), whose callback may register tests.
+     */
     inTest?: true;
+    /**
+     * A `(` group whose `)` is directly followed by `(`: a function written directly in it is called at once
+     * (`(() => {…})()`, `(function () {…})()`), so it is no callback and its body is not `body`.
+     */
+    invoked?: true;
     /**
      * Inside the body of a function written in a test call's argument list: the test's callback (`it("x", () => {…})`,
      * `it("x", () => expr)`, `function () {…}`) or a function handed to a wrapper there. Such code runs when the test
@@ -2825,10 +2848,15 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
         const inTest = top.inTest ? { inTest: true as const } : {};
         // A function body in a test's argument list: a block after `=>` or after a parameter list `)`, or any bracket
         // inside an arrow function's expression body there.
-        const body = top.body || (top.inTest && (top.arrow || (tok.value === "{" && functionBlock(tokens, k)))) ? { body: true as const } : {};
+        // A function called at once (an immediately invoked function, issue #224 review) runs during collection: its
+        // body is not `body`, and nor is a block whose `}` is directly followed by `(` (`function () {…}()`).
+        const body = top.body || (top.inTest && !top.invoked &&
+          (top.arrow || (tok.value === "{" && functionBlock(tokens, k) && !isPunct(tokens[closingBracket(tokens, k) + 1], "("))))
+          ? { body: true as const } : {};
+        const invoked = top.inTest && !body.body && tok.value === "(" && isPunct(tokens[closingBracket(tokens, k) + 1], "(") ? { invoked: true as const } : {};
         stack.push(own
           ? { close, ...own, call: true, ...(top.floating ? { floating: true as const } : {}) }
-          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating, ...inTest, ...body });
+          : { close, active: top.active, markers: top.markers, titles: top.titles, parameterized: top.parameterized, levels: top.levels, ...floating, ...inTest, ...body, ...invoked });
       } else if (stack.length > 1 && tok.value === top.close) {
         stack.pop();
       } else if (tok.value === ">" && tokens[k - 1]?.value === "=") {
@@ -2886,7 +2914,7 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
     if (!modifiers.every((m) => TEST_API.has(m)) && !declaresTest(tokens, call)) continue;
     // Inside a test's callback (a block body, or an arrow function's expression body in its argument list) a call runs
     // when the test runs, after collection, and registers no test: it is a local helper named like a runner function.
-    if (top.body || (top.inTest && top.arrow)) continue;
+    if (top.body || (top.inTest && top.arrow && !top.invoked)) continue;
 
     const nameTok = tokens[call + 1];
     const name = nameTok?.type === "str" ? nameTok.value : "";
@@ -2914,7 +2942,10 @@ function testsIn(tokens: Token[], typed: boolean, callees: string[] = []): Found
     callees.push(base);
     pending.set(call, {
       active, markers, titles, ...parameterized, levels, ...floating,
-      ...(isSuite ? { suite: true as const } : {}), ...(!isSuite || top.inTest ? { inTest: true as const } : {}),
+      ...(isSuite ? { suite: true as const } : {}),
+      // Only a call that is certainly a test makes its callback `body` (issue #224 review): `test.describe(…)` or
+      // `test.step(…)`, accepted through `declaresTest`, is read inside as before.
+      ...((!isSuite && modifiers.every((m) => TEST_API.has(m))) || top.inTest ? { inTest: true as const } : {}),
     });
   }
   return found;

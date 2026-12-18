@@ -11,16 +11,17 @@ import { checkFile, scanTests } from "../src/check.js";
 
 const schema = JSON.parse(readFileSync(new URL("../schema/invariants.v0.schema.json", import.meta.url), "utf8")) as object;
 
-/** The `test` of every link of INV-01 in a throwaway repository holding `test/a.test.ts`. */
-async function links(source: string): Promise<string[]> {
+/** `ok` and the ref (after the file) of every link of INV-01 in a throwaway repository holding `test/a.test.ts`. */
+async function checked(source: string): Promise<{ ok: boolean; links: string[] }> {
   const root = mkdtempSync(join(tmpdir(), "invariantly-callback-"));
   writeFileSync(join(root, "invariants.yaml"),
     "version: 0\nrules:\n  - id: INV-01\n    statement: An order is never shipped before it is paid.\n    source: ADR-007\n    rationale: Goods would leave unpaid.\n");
   mkdirSync(join(root, "test"));
   writeFileSync(join(root, "test", "a.test.ts"), source);
   const result = await checkFile(join(root, "invariants.yaml"), schema);
-  return result.links.filter((l) => l.id === "INV-01").map((l) => l.ref.slice("test/a.test.ts::".length));
+  return { ok: result.ok, links: result.links.filter((l) => l.id === "INV-01").map((l) => l.ref.slice("test/a.test.ts::".length)) };
 }
+const links = async (source: string) => (await checked(source)).links;
 
 const names = (source: string) => scanTests(source).tests.map((t) => t.name);
 
@@ -89,6 +90,20 @@ describe("[INV-01] group", () => {
 it("[INV-01] top level", () => {});
 `;
     expect(await links(source)).toEqual(["[INV-01] group > inherits", "[INV-01] group > inner > deeper", "[INV-01] top level"]);
+  });
+
+  it("[INV-07] reads no helper call in a function called at once inside a test's callback", async () => {
+    const source = `import { describe, it, expect } from "vitest";
+const test = (t: string, state: string) => ({ t, state });
+describe("group", () => {
+  it("[INV-01] real one", () => {
+    const x = (() => [test("x::y", "confirmed")])();
+    const y = (function () { return test("other name", "no"); })();
+    expect([x, y].length).toBe(2);
+  });
+});
+`;
+    expect(await links(source)).toEqual(["group > [INV-01] real one"]);
   });
 });
 
@@ -162,5 +177,39 @@ describe("s", () => {
 
   it("[INV-07] still reads a call in a test's arguments that is not inside a function", () => {
     expect(names(`it("outer", (test("inner", () => {}), () => {}));\n`)).toEqual(["outer", "inner"]);
+  });
+
+  it("[INV-07] reads tests inside test.describe (a member outside the test API) as before, also two levels deep", async () => {
+    // Issue #224 review: only a call that is certainly a test (every chain member in the test API) has a callback whose
+    // registrations are skipped. On main and 0.0.22 these give these links, and ok.
+    const one = `import { test, expect } from "vitest";
+test.describe("grp", () => { test("[INV-01] inner", () => { expect(1).toBe(1); }); });
+`;
+    expect(await checked(one)).toEqual({ ok: true, links: ["grp > [INV-01] inner"] });
+    const two = `import { test, expect } from "vitest";
+test.describe("a", () => {
+  test.describe("b", () => { test("[INV-01] inner", () => { expect(1).toBe(1); }); });
+});
+`;
+    expect(await checked(two)).toEqual({ ok: true, links: ["a > b > [INV-01] inner"] });
+  });
+
+  it("[INV-07] reads a test registered by a function called at once in a test's arguments, as before", async () => {
+    // Issue #224 review: the function runs during collection, so vitest registers and runs both tests (5.1.2 reports
+    // the inner one at file level). The scan keeps main's link, with main's title chain under the outer test.
+    const arrow = `import { test, expect } from "vitest";
+
+test("outer", (() => {
+  test("[INV-01] inner", () => {
+    expect(1).toBe(1);
+  });
+  return () => { expect(1).toBe(1); };
+})());
+`;
+    expect(await checked(arrow)).toEqual({ ok: true, links: ["outer > [INV-01] inner"] });
+    const fn = arrow.replace("(() => {", "(function () {");
+    expect(await checked(fn)).toEqual({ ok: true, links: ["outer > [INV-01] inner"] });
+    expect(names(`test("outer", function () { test("inner", () => {}); return () => {}; }());\n`)).toEqual(["outer", "inner"]);
+    expect(names(`test("outer", (() => test("inner", () => {}))());\n`)).toEqual(["outer", "inner"]);
   });
 });
