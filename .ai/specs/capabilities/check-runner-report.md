@@ -59,7 +59,7 @@ Frozen by: `packages/cli/test/check.test.ts` (existing `[INV-07]` cases).
 Source: .ai/specs/2026-12-12-check-runner-report.md
 
 ## Requirement: Report provenance (advisory)
-The system SHALL, with `--report`, read for each report the sidecar `<path>.provenance.json` when it exists, compare it with the HEAD commit and the expected run, and report the result per report; without `--require-provenance` the result never changes the exit code.
+The system SHALL, with `--report`, read for each report the sidecar `<path>.provenance.json` when it exists, compare it with the HEAD commit, the expected run and, for a registry below the work-tree root, the registry's directory, and report the result per report; without `--require-provenance` the result never changes the exit code.
 
 ### Scenario: Stale report next to the current one (the 0.0.12 reproduction)
 - WHEN the reports are `run-B.json` (stamped at HEAD in this run) and `run-A.json` (stamped at the previous commit)
@@ -78,7 +78,50 @@ The system SHALL, with `--report`, read for each report the sidecar `<path>.prov
 - WHEN a report has no sidecar
 - THEN its status is `missing`, it counts, and no per-report warning is printed; the summary says provenance was not checked for it
 
-Source: .ai/specs/2026-12-14-report-provenance.md
+### Scenario: A sibling's report without the flag
+- WHEN the registry is in `a`, the report was stamped in `b`, and `--require-provenance` is not given
+- THEN it counts, gets `report-provenance-mismatch` with reason `directory`, and the exit code is as on 0.0.19
+
+Frozen by: `packages/cli/test/check-provenance.test.ts`, `packages/cli/test/report-directory.test.ts`
+
+Source: .ai/specs/2026-12-14-report-provenance.md; directory: .ai/specs/2026-12-17-report-directory-binding.md
+
+## Requirement: A report belongs to a directory
+The system SHALL, for a registry below the work-tree root, treat a stamped report as matching only when the directory recorded in its manifest is the registry's directory or lies below it, and SHALL NOT look at the recorded directory for a registry at the root.
+
+### Scenario: The package's own report
+- WHEN `check a/invariants.yaml --require-provenance --require-execution` is given the report run and stamped in `a`
+- THEN it exits `0` with `Executed: 1 of 1 linked rules`
+
+### Scenario: A sibling's report with identical test ids
+- WHEN the same check is given the report run and stamped in `b`, as pytest JUnit, or as Vitest JSON with a shared `--report-root`
+- THEN it exits `2`, names the report and both directories, and prints nothing on stdout
+
+### Scenario: Tests run below the registry
+- WHEN the registry is in `a` and the report was stamped in `a/backend`
+- THEN the directory matches
+
+### Scenario: A report of the whole repository
+- WHEN the registry is in `a` and the report was stamped at the root
+- THEN strict mode exits `2` and the message names `--scope`
+
+### Scenario: Registry at the root
+- WHEN the registry is at the root and the manifest names any directory, or none
+- THEN stdout, stderr and the exit code of `check` are those of 0.0.19
+
+### Scenario: Manifest of an older version
+- WHEN the registry is in `a` and its own report has a manifest without a directory
+- THEN strict mode exits `2`; without the flag there is one warning and the exit code is as on 0.0.19
+
+### Scenario: The GitHub Action's summary
+- WHEN the `check --json` document the Action renders has `provenance.directory`
+- THEN the *Provenance* line of the job summary and the log names that directory, without control, bidirectional and line-separator characters, and the job result follows the CLI's exit code; without the field, or with `null`, the line is byte-identical to the line before this requirement; a value that is not a string or `null` is *unexpected CLI output* (exit `2`)
+
+Known limit: a registry above another one. A report stamped in `b` also belongs to a registry at the root, or in any directory above `b`, so it can satisfy a rule of that registry that links a test with the same relative path and name.
+
+Frozen by: `packages/cli/test/report-directory.test.ts`, `packages/cli/test/report-directory-golden.test.ts`, `packages/cli/test/action.test.ts` (the Action's *Provenance* line)
+
+Source: .ai/specs/2026-12-17-report-directory-binding.md
 
 ## Requirement: Required provenance
 The system SHALL, with `--require-provenance`, refuse with exit `2` every report whose provenance status is not `match`, name each with its reasons in one run, and print no `--json` document.
@@ -98,13 +141,23 @@ The system SHALL, with `--require-provenance`, refuse with exit `2` every report
 Source: .ai/specs/2026-12-14-report-provenance.md
 
 ## Requirement: Stamping a report
-The system SHALL, for `invariantly stamp <report>…`, write one sidecar per report, binding its SHA-256 to HEAD and the run, refuse a report whose own start time is earlier than the HEAD commit time, and write nothing else.
+The system SHALL, for `invariantly stamp <report>…`, write one sidecar per report, binding its SHA-256 to HEAD, the run and one directory of the work tree (the current directory, or the one `--scope` names), refuse a report whose own start time is earlier than the HEAD commit time, refuse to re-label the same report bytes for another commit, run, attempt or directory, or for a directory below the root when the existing manifest records none, and write nothing else.
 
 ### Scenario: Stale file left on a persistent workspace
 - WHEN the report at the stamped path was written before HEAD was committed
 - THEN exit `2` and no sidecar is written
 
-Source: .ai/specs/2026-12-14-report-provenance.md
+### Scenario: Named directory
+- WHEN `stamp b.xml --scope packages/b` runs at the root
+- THEN the manifest has `"directory": "packages/b"`
+
+### Scenario: Unusable directory
+- WHEN `--scope` is empty, repeated, missing on disk, outside the work tree, or behind a symbolic link inside it
+- THEN exit `2`, and no sidecar is written for any report
+
+Frozen by: `packages/cli/test/stamp.test.ts`
+
+Source: .ai/specs/2026-12-14-report-provenance.md; directory: .ai/specs/2026-12-17-report-directory-binding.md
 
 ## Requirement: Required execution
 The system SHALL, with `--report` and `--require-execution`, report every rule that has an active linked test and no linked test executed (passed or failed) in the supplied reports as a not-covered problem, with its reasons (`no-report-for-family`, `unmatchable`), and exit `1`. Without the flag, such a rule does not change the exit code.

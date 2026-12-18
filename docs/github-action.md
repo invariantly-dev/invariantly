@@ -52,6 +52,41 @@ jobs:
 
 Each run checks only the tests below its registry, so both packages may use the same ids. With `reports`, pass each package only its own reports, and set `report-roots` to the package's directory as the reports name it (for example `/__w/repo/repo/packages/a`). Keep registries in directories that do not contain each other; see [Several registries in one repository](commands.md#several-registries-in-one-repository). The Action has no `--scope` input and never runs an agent command.
 
+### Several packages, with provenance
+
+A test with the same relative path and name in two packages lets one package's report count for the other's check. To have the check catch that, run and stamp each package's tests in the package, so the manifest records its directory, and require provenance:
+
+```yaml
+jobs:
+  invariants:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [packages/a, packages/b]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # … set up the runtime and install dependencies …
+      - run: npx vitest run --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/report.json"
+        working-directory: ${{ matrix.package }}
+      - run: npx --yes @invariantly/cli@<version> stamp "$RUNNER_TEMP/report.json"   # 0.0.20 or later
+        if: ${{ !cancelled() }}
+        working-directory: ${{ matrix.package }}
+      - uses: invariantly-dev/invariantly@<full commit SHA>   # pin a commit that runs CLI 0.0.20 or later
+        if: ${{ !cancelled() }}
+        with:
+          file: ${{ matrix.package }}/invariants.yaml
+          reports: ${{ runner.temp }}/report.json
+          require-provenance: "true"
+```
+
+- **Where `stamp` runs.** Without `--scope`, `stamp` records the current directory, so `working-directory` on the stamp step names the package. From the workspace root, name the package instead, for example `stamp "$RUNNER_TEMP/report.json" --scope packages/a`. A report stamped at the root is refused by a package's strict check; the reason says to stamp in the directory the tests belong to, or with `--scope`.
+- **Minimum version: both CLIs.** The CLI in the stamp step must be 0.0.20 or later, because older versions record no directory, and a package's strict check refuses such a manifest. The Action must run CLI 0.0.20 or later too (its `packages/cli/package.json`, see *Versions and pinning*): an older one ignores the recorded directory and accepts another package's report without a word. Use the same version in both places.
+- **Summary.** For a registry below the repository's root, the *Provenance* line names the directory that was compared, for example `Provenance: required; 1 of 1 report matches commit 9dbfde5, directory packages/a and run 102 attempt 1.` A report of another directory shows `provenance: mismatch (directory)`; with `require-provenance: "true"` the job fails with exit `2`, and the summary lists the report with both directories (`directory packages/b ≠ registry directory packages/a`). The directory is shown without control, bidirectional and line-separator characters, as the CLI shows it. For a registry at the root, the line does not name a directory and reads as before. If the line of a package's check names no directory, the Action's CLI did not compare it.
+- **What stays open.** The directory is compared only for a registry below the repository's root, and a report belongs to a registry when it was stamped in the registry's directory or below it. So a package's report still satisfies a rule of a registry at the root (or in any directory above the package) when that registry links a test with the same relative path and name: provenance does not catch a registry above another one. Keep registries in directories that do not contain each other.
+
 ## Check that linked tests ran
 
 > **Minimum version.** The `reports` and `report-roots` inputs exist only in Action references from `0.0.9` on (the `0.0.9` release, or a later commit SHA on `main`). An older reference warns about an unexpected input and ignores it, so execution is silently not checked, and its summary has no Execution section and no `Execution not checked` line. If you pass `reports` and the summary shows neither, the pinned Action is too old.
@@ -131,13 +166,13 @@ Run the Action after the tests. `if: ${{ !cancelled() }}` makes it run when test
 
 A report says which tests ran, not which commit or workflow run produced it. [`invariantly stamp`](commands.md#stamp-a-runner-report-stamp) writes a small manifest next to each report, `<report>.provenance.json`, binding the report's bytes to the HEAD commit and the run (`GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`). The Action compares it with the commit it checks out and the run it is in.
 
-- **`require-provenance`**: `"true"` or `"false"` (default `"false"`). With `"true"`, every report whose manifest is missing, belongs to another commit or run, or does not match the report's bytes is refused and the job fails with exit `2`. `"false"` or empty only reports provenance; any other value (`yes`, `True`, ` true`) fails the job with exit `2` before anything is installed. `"true"` requires `reports`; without it the job fails with exit `2`. The input reaches the script only through `env:`.
+- **`require-provenance`**: `"true"` or `"false"` (default `"false"`). With `"true"`, every report whose manifest is missing, belongs to another commit or run (or, for a registry below the repository's root, another directory; see [Several packages, with provenance](#several-packages-with-provenance)), or does not match the report's bytes is refused and the job fails with exit `2`. `"false"` or empty only reports provenance; any other value (`yes`, `True`, ` true`) fails the job with exit `2` before anything is installed. `"true"` requires `reports`; without it the job fails with exit `2`. The input reaches the script only through `env:`.
 - **The run.** The Action passes `GITHUB_ACTIONS`, `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` to the CLI unchanged (they are not credential-like, so they are not dropped), and the CLI reads HEAD from the checkout's `.git`. The CLI accepts a report stamped in attempt 1 in a later attempt of the same run and commit (manifest attempt ≤ current attempt), so a test job that passed in attempt 1 can feed a checking job re-run in attempt 2. This was confirmed on real GitHub Actions re-runs.
 - **A report from an earlier attempt of the same run is accepted.** Because of the rule above, a report left over from attempt 1 still counts next to attempt 2's. Collect exactly one report per test job: give each job's artifact its own name and pass each job's report once.
 - **Running `stamp` again on the same file does not re-label it**: for the same report bytes it is refused (exit `2`) in another commit, run or attempt, and written again, with the same identity, for the same ones. A file whose bytes changed (a regenerated report) gets a new manifest, binding its current bytes to the current commit and run, so a stale report rewritten into that path and stamped again matches. Stamp only in the job that produced the report, right after its tests, and write reports to a fresh directory per attempt, such as `$RUNNER_TEMP`; never to a cached path or one restored from an earlier attempt.
 - **Locally**, without `--run-id`, strict mode compares the file and the commit only; the run is compared only in CI. See [Require provenance](commands.md#require-provenance---require-provenance).
 - **Stamp in the job that ran the tests**, right after them, with `if: ${{ !cancelled() }}` so a failing test still gets a stamped report, and before the report is uploaded: the manifest must travel with the report, next to it, under the same name plus `.provenance.json`. The Action itself never stamps.
-- **Summary.** The *Execution* section gains one line, for example `Provenance: required; 2 of 2 reports match commit 9dbfde5 and run 102 attempt 1.`, or `Provenance: not required; 1 of 2 reports match …; 1 mismatch.` When matching reports were stamped in an earlier attempt of the same run (a re-run of one job), the line says so, for example `Provenance: required; 1 of 1 report matches commit 9dbfde5 and run 102 attempt 2; 1 from an earlier attempt.`; they still match and the job result does not change. Each report shows `provenance: match`, `mismatch (commit, run)`, `no manifest` or `not checked`. Without `require-provenance`, a mismatch is a note (ending `(set require-provenance: true to refuse it)`) and does not change the job result. When strict mode refuses, the summary is headed *provenance refused*, repeats the line (`Provenance: required; 1 of 2 reports refused; nothing was checked.`) and lists every refused report with its reason.
+- **Summary.** The *Execution* section gains one line, for example `Provenance: required; 2 of 2 reports match commit 9dbfde5 and run 102 attempt 1.`, or `Provenance: not required; 1 of 2 reports match …; 1 mismatch.` For a registry below the repository's root it also names the directory it compared (CLI 0.0.20 or later; see [Several packages, with provenance](#several-packages-with-provenance)). When matching reports were stamped in an earlier attempt of the same run (a re-run of one job), the line says so, for example `Provenance: required; 1 of 1 report matches commit 9dbfde5 and run 102 attempt 2; 1 from an earlier attempt.`; they still match and the job result does not change. Each report shows `provenance: match`, `mismatch (commit, run)`, `no manifest` or `not checked`. Without `require-provenance`, a mismatch is a note (ending `(set require-provenance: true to refuse it)`) and does not change the job result. When strict mode refuses, the summary is headed *provenance refused*, repeats the line (`Provenance: required; 1 of 2 reports refused; nothing was checked.`) and lists every refused report with its reason.
 - **What it is not.** Provenance is a consistency check that catches mistakes: a stale file, a cache, another run's artifact. It does not prove that a report is genuine: whoever can write a report in your CI can also write a matching manifest. See [Report provenance](commands.md#report-provenance-advisory).
 
 ### Two jobs, with provenance
