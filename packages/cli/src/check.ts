@@ -214,6 +214,12 @@ export interface TestScan {
   inTestSet(rel: string): boolean;
   /** Scanned files with a lexical fault: they supply no coverage. */
   faulted: ReadonlySet<string>;
+  /**
+   * With `runnerReports`: which test each unambiguously matched report entry belongs to, and the tests that some
+   * entry matched ambiguously. For `probe record` (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1b);
+   * never part of `check`'s output.
+   */
+  evidence?: { entryTests: ReadonlyMap<ReportEntry, IndexedTest>; ambiguous: ReadonlySet<IndexedTest> };
 }
 
 /**
@@ -421,7 +427,7 @@ export async function checkRegistryText(
       ...(reportFacts ? { executionRequired } : {}),
       ...provenance,
     },
-    scan: { index, inTestSet, faulted },
+    scan: { index, inTestSet, faulted, ...(evidence ? { evidence: { entryTests: evidence.entryTests, ambiguous: evidence.ambiguous } } : {}) },
   };
 }
 
@@ -1457,6 +1463,8 @@ export function matchRunnerReports(
   outcomes: Map<IndexedTest, ReportOutcomes>;
   /** Templates some of whose entries were dropped as ambiguous surplus (external review of 0.0.11). */
   droppedTemplates: Set<IndexedTest>;
+  /** The one test each matched, unambiguous entry belongs to (read by `probe record` only). */
+  entryTests: Map<ReportEntry, IndexedTest>;
 } {
   const roots = [...new Set([resolve(root), "", ...reportRoots].map(reportPath).filter((path) => path !== undefined))];
   const jsFiles = reportFileIndex(scannedJs);
@@ -1466,6 +1474,7 @@ export function matchRunnerReports(
   const outcomes = new Map<IndexedTest, ReportOutcomes>();
   const ambiguous = new Set<IndexedTest>();
   const droppedTemplates = new Set<IndexedTest>();
+  const entryTests = new Map<ReportEntry, IndexedTest>();
   const families = new Set<ReportFamily>();
   const strength: Record<ReportStatus, number> = { error: 0, skipped: 0, failed: 1, passed: 2 };
   const summaries = reports.map((report, at): ReportSummary => {
@@ -1523,6 +1532,7 @@ export function matchRunnerReports(
         continue;
       }
       matched++;
+      if (test) entryTests.set(entry, test);
       if (test && entry.status !== undefined) {
         const previous = states.get(test);
         if (previous === undefined || strength[entry.status] > strength[previous]) states.set(test, entry.status);
@@ -1555,7 +1565,7 @@ export function matchRunnerReports(
     for (const family of covered) families.add(family);
     return { path: report.path, format: report.format, families: [...covered], entries, matched, ambiguous: ambiguousCount };
   });
-  return { summaries, families, states, ambiguous, outcomes, droppedTemplates };
+  return { summaries, families, states, ambiguous, outcomes, droppedTemplates, entryTests };
 }
 
 /**

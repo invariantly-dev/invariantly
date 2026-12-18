@@ -1412,10 +1412,11 @@ describe("check is read-only and offline", () => {
     // process, or `./apply.js`, which starts none and writes invariants.yaml (INV-24); each is loaded for its own
     // command alone, which the runtime tests below (and apply.test.ts for apply, stamp.test.ts for stamp) confirm.
     // `./stamp.js` starts no process either and writes only <report>.provenance.json (INV-28).
+    // `./probe.js` starts no process either and writes only invariants.probes.record.json (INV-37; probe.test.ts).
     const index = source("index.ts");
     const dynamic = [...index.matchAll(/\bimport\s*\(\s*"([^"]+)"\s*\)/g)].map((m) => m[1]);
     expect(dynamic.length).toBe([...index.matchAll(/\bimport\s*\(/g)].length);
-    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./init.js", "./apply.js", "./stamp.js"], `index.ts imports ${spec}`).toContain(spec);
+    for (const spec of dynamic) expect([...allowed, "./doctor.js", "./analyze.js", "./propose.js", "./link.js", "./init.js", "./apply.js", "./stamp.js", "./probe.js"], `index.ts imports ${spec}`).toContain(spec);
     // ./doctor.js is imported exactly once, and only inside the `doctor` branch.
     const doctorImports = [...index.matchAll(/\bimport\s*\(\s*"\.\/doctor\.js"\s*\)/g)];
     expect(doctorImports).toHaveLength(1);

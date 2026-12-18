@@ -1,0 +1,259 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] both sides on one commit, two commits on one side, a probe or rule unknown, no probe file, an expect key naming no linked test 1`] = `
+{
+  "expect names no linked test": "✖ invariants.probes.yaml: probe INV-01-no-clamp: expect names a test that is not an active linked test of INV-01: test/price.test.ts::no such test
+nothing written
+",
+  "no probe file": "no probe file: invariants.probes.yaml does not exist (write it beside the registry; see docs/commands.md, Record a probe)
+",
+  "one commit": "--correct and --violation: both were stamped on commit <planted7>; the planted violation must be its own commit
+nothing written
+",
+  "two commits on one side": "--correct: the reports were stamped on 2 different commits (<correct7>, <planted7>); give the reports of one commit
+nothing written
+",
+  "unknown probe": "probe INV-01-other is not in invariants.probes.yaml
+",
+  "unknown rule": "✖ invariants.probes.yaml: 1 problem(s)
+  /probes/0/rule  names INV-07, which is not a rule of the registry beside it
+",
+}
+`;
+
+exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] reports without a sidecar, without the probe mark, marked on the correct side, or changed after stamping 1`] = `
+{
+  "changed after stamping": "<tmp>/reports/planted.json: report changed after stamping (sha256 f237d98 ≠ 9818e82)
+nothing written
+",
+  "no probe mark": "<tmp>/reports/planted.json: --violation needs a report stamped with --probe INV-01-no-clamp; its manifest names no probe
+nothing written
+",
+  "no sidecar": "<tmp>/reports/planted.json: no provenance manifest at <tmp>/reports/planted.json.provenance.json (stamp the report with --probe INV-01-no-clamp on the commit it ran on)
+nothing written
+",
+  "planted on the correct side": "<tmp>/reports/planted.json: --correct needs a report of the correct code; its manifest names planted violation INV-01-no-clamp
+nothing written
+",
+  "wrong probe": "<tmp>/reports/planted.json: --violation needs a report stamped with --probe INV-01-no-clamp; its manifest names planted violation INV-01-other
+nothing written
+",
+}
+`;
+
+exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] usage errors 1`] = `
+{
+  "probe": "probe takes one subcommand, record
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe list": "probe takes one subcommand, record
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record": "probe record needs a probe id
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct  --violation <tmp>/reports/planted.json": "--correct and --violation require a non-empty path
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json": "probe record needs --correct <report> and --violation <report>
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json --correct <tmp>/reports/ok.json --correct <tmp>/reports/ok.json --correct <tmp>/reports/ok.json --correct": "--correct and --violation may each be given at most 32 times
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json --violation <tmp>/reports/planted.json --json": "Unknown option '--json'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--json"
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json --violation <tmp>/reports/planted.json --report-root ../w": "--report-root requires a directory without '..' segments
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json --violation <tmp>/reports/planted.json a.yaml b.yaml": "probe record takes one probe id and at most one registry file: INV-01-no-clamp a.yaml b.yaml
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json --violation <tmp>/reports/planted.json missing.yaml": "File not found: missing.yaml
+",
+  "probe record INV-01-no-clamp --violation <tmp>/reports/planted.json": "probe record needs --correct <report> and --violation <report>
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+  "probe record bad id": "a probe id is 1 to 64 characters, letters, digits, '.', '_' and '-', starting with a letter or a digit
+usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] a pytest JUnit pair of cases 1+2: two detected, exit 0 1`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  detected      tests/test_cart.py::test_cart_total_non_negative (failure not compared; add expect to tell an assertion from a crash)
+  detected      tests/test_price.py::test_discount_never_below_zero (failure not compared; add expect to tell an assertion from a crash)
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+2 with expect for both: two detected, assertion compared, exit 0 1`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (assertion compared)
+  detected      test/price.test.ts::[INV-01] discount never goes below zero (assertion compared)
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+2: two detected, exit 0 1`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
+  detected      test/price.test.ts::[INV-01] discount never goes below zero (failure not compared; add expect to tell an assertion from a crash)
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+5 as listed (case 5's tests differ from case 1's): every test inconclusive, tests differ, exit 2 1`] = `
+{
+  "status": 2,
+  "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: tests differ between the runs: test/cart.test.ts differs between the correct commit, the planted commit and the work tree
+  inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: tests differ between the runs: test/price.test.ts differs between the correct commit, the planted commit and the work tree
+nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+",
+  "stdout": "",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+8 with touches: violation not applied, nothing written, exit 2; without touches both read not detected 1`] = `
+{
+  "touched": {
+    "status": 2,
+    "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: violation not applied: none of src/price.ts (touches) differs between the two commits
+  inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: violation not applied: none of src/price.ts (touches) differs between the two commits
+nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+",
+    "stdout": "",
+  },
+  "untouched": {
+    "status": 1,
+    "stderr": "",
+    "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  not detected  test/cart.test.ts::[INV-01] cart total stays non-negative: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+  not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: not detected by any linked test of INV-01
+",
+  },
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+9 (a build failure): not executed, nothing written, exit 2 1`] = `
+{
+  "status": 2,
+  "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: not executed in the violation run (environment or build failure?)
+  inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: not executed in the violation run (environment or build failure?)
+nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+",
+  "stdout": "",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+10 with expect: failed for another reason, the earlier entries kept byte for byte, exit 2 1`] = `
+{
+  "status": 2,
+  "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: failed for another reason: its failure message does not contain "expected 0 to be 1"; its earlier entry is kept
+  inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: failed for another reason: its failure message does not contain "expected -4 to be +0"; its earlier entry is kept
+nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+",
+  "stdout": "",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 1+10 without expect: detected (failure not compared), exit 0 1`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
+  detected      test/price.test.ts::[INV-01] discount never goes below zero (failure not compared; add expect to tell an assertion from a crash)
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 3+4: the unit test not detected, the cart test detected, exit 1 1`] = `
+{
+  "status": 1,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
+  not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 5′+5 (both tests weakened on the correct and on the planted commit): not detected by any linked test, exit 1 1`] = `
+{
+  "status": 1,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  not detected  test/cart.test.ts::[INV-01] cart total stays non-negative: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+  not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: not detected by any linked test of INV-01
+",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 11+12 with the helper in depends: tests differ between the runs (the helper changed), exit 2 1`] = `
+{
+  "status": 2,
+  "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: tests differ between the runs: test/helpers/assert.ts differs between the correct commit, the planted commit and the work tree
+  inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: tests differ between the runs: test/helpers/assert.ts differs between the correct commit, the planted commit and the work tree
+nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+",
+  "stdout": "",
+}
+`;
+
+exports[`the 1b acceptance probe: cases of the minimal example through the built CLI > [INV-38] cases 11′+12 (the helper emptied on the correct commit too): the unit test not detected, exit 1 1`] = `
+{
+  "status": 1,
+  "stderr": "",
+  "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
+  detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
+  not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
+✔ invariants.probes.record.json: 2 entries written
+Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
+",
+}
+`;
+
+exports[`the record file > [INV-37] [INV-38] refuses to overwrite a record it cannot read, a leftover temporary file, or a symbolic link 1`] = `
+{
+  "leftover": ".invariants.probes.record.json.tmp: a leftover temporary file is in the way; remove it, then record again
+nothing written
+",
+  "malformed": "invariants.probes.record.json: is not valid JSON; nothing written (fix or remove it by hand)
+",
+  "symlink": "invariants.probes.record.json: is a symbolic link; nothing written
+",
+  "version": "invariants.probes.record.json: version 2 is not understood (expected 1); nothing written (fix or remove it by hand)
+",
+}
+`;
