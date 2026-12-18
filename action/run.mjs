@@ -102,6 +102,14 @@ export function render({ stdout, stderr, exit, base, version, reports = false, r
 
   if (reports) execution(report, lines, log);
 
+  // Present only when invariants.probes.yaml exists beside the registry (CLIs from 0.0.21 on); without `probes` nothing
+  // changes. Advisory: it never changes the exit code. Its warnings are in warnings[] and listed with the others below.
+  const probes = probesLine(report);
+  if (probes) {
+    lines.push("", probes.md);
+    log.push(probes.text);
+  }
+
   lines.push("");
   if (base === undefined) {
     lines.push("Contract change not evaluated (not a pull request event).");
@@ -209,6 +217,39 @@ function provenanceLine(report, md) {
   const rest = (earlier > 0 ? `; ${earlier} from an earlier attempt` : "")
     + [...tally].map(([status, n]) => `; ${n} ${md ? esc(word(TALLY, status)) : oneLine(word(TALLY, status))}`).join("");
   return `Provenance: ${p.required ? "required" : "not required"}; ${match} of ${report.reports.length} ${report.reports.length === 1 ? "report matches" : "reports match"} ${target}${rest}.`;
+}
+
+/** The probe states `check` counts, in the order of its Probes line; any other state (an open set) follows as-is. */
+const PROBE_STATES = ["confirmed", "needs re-confirmation", "not confirmed"];
+/** The warning of a probe file the CLI does not understand: it then shows no states and no Probes line. */
+const PROBE_FILE_INVALID = "probe-file-invalid";
+
+/**
+ * The Probes line, computed only from `probes` (tests[].state, summary.rulesProbed) and ruleCount: the CLI's own
+ * summary line without the number of probes, which `--json` does not carry. Undefined without `probes`, and when the
+ * probe file is not understood (as in the CLI). A malformed `probes` object never fails the job: it gets one line.
+ */
+function probesLine(report) {
+  if (report.probes === undefined) return undefined;
+  if (report.warnings.some((w) => w.code === PROBE_FILE_INVALID)) return undefined;
+  const p = report.probes;
+  const counted = (value) => Number.isInteger(value) && value >= 0;
+  if (!isObject(p) || !Array.isArray(p.tests) || !p.tests.every((t) => isObject(t) && typeof t.state === "string")
+    || !isObject(p.summary) || !counted(p.summary.rulesProbed)) {
+    const line = "Probes: not shown; the probes object in the CLI output is malformed.";
+    return { md: esc(line), text: line };
+  }
+  const tally = new Map(PROBE_STATES.map((state) => [state, 0]));
+  for (const t of p.tests) tally.set(t.state, (tally.get(t.state) ?? 0) + 1);
+  const make = (fmt) => {
+    const n = (state) => fmt(tally.get(state));
+    const needs = tally.get("needs re-confirmation") === 1 ? "needs" : "need";
+    const other = [...tally].slice(PROBE_STATES.length).map(([state, k]) => `; ${fmt(k)} ${fmt(state)}`).join("");
+    return `Probes: ${n("confirmed")} of ${fmt(p.tests.length)} linked tests confirmed by a planted violation; `
+      + `${n("needs re-confirmation")} ${needs} re-confirmation; ${n("not confirmed")} not confirmed${other} `
+      + `(${fmt(p.summary.rulesProbed)} of ${fmt(report.ruleCount)} rules probed).`;
+  };
+  return { md: make(esc), text: make(oneLine) };
 }
 
 /** The Execution section: computed only from reports[], ruleFacts[], notExecuted[], links[] and warnings[]. */
