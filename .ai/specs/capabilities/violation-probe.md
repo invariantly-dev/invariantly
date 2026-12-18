@@ -92,7 +92,7 @@ Frozen by: `packages/cli/test/probe-states.test.ts`, `packages/cli/test/probe-st
 
 Source: .ai/specs/2026-12-18-recorded-violation-probe.md (phase 1c; the Action: phase 2; Amendment D45, phase 1d)
 
-Released: recording and the states in `check` in 0.0.21; the Action's *Probes* line (phase 2, PR #219) and D45 (phase 1d, PR #220) in 0.0.22. Probe records written by 0.0.21 read as *needs re-confirmation* and must be recorded again with 0.0.22 or later; the Action shows the *Probes* line only when its CLI is 0.0.21 or later, and the two confirmed counts only with 0.0.22 or later.
+Released: recording and the states in `check` in 0.0.21; the Action's *Probes* line (phase 2, PR #219) and D45 (phase 1d, PR #220) in 0.0.22. Probe records written by 0.0.21 read as *needs re-confirmation* and must be recorded again with 0.0.22 or later; the Action shows the *Probes* line only when its CLI is 0.0.21 or later, and the two confirmed counts only with 0.0.22 or later. D46 (`probe record` refuses reports made under another statement of the rule; PR #222, tests in PR #223) in 0.0.23; it changes no state `check` shows.
 
 ## Vocabulary
 The words of the spec's *Vocabulary* table are the only ones used for a probe run, an edited test and a later probe run, in the CLI, the docs and the Action; tests pin them (`NEVER` in `packages/cli/test/probe-fixture.ts`).
