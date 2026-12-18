@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`characterization before probe record (phase 1b) > [INV-04] --help without the probe record entry, and the help that usage errors print > --help 1`] = `
-"invariantly 0.0.20
+"invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -161,7 +161,7 @@ exports[`characterization before probe record (phase 1b) > [INV-04] --help witho
 {
   "status": 2,
   "stderr": "",
-  "stdout": "invariantly 0.0.20
+  "stdout": "invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -237,7 +237,7 @@ exports[`characterization before probe record (phase 1b) > [INV-04] usage errors
     "status": 2,
     "stderr": "apply takes at most one draft and no flags
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -310,7 +310,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -395,7 +395,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "doctor takes no file, --json or --base
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -468,7 +468,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown command or extra arguments: frobnicate
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -541,7 +541,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown command or extra arguments: record
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -620,7 +620,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown option '--frobnicate'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--frobnicate"
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)
@@ -717,7 +717,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
     "status": 2,
     "stderr": "Unknown command or extra arguments: validate a.yaml b.yaml
 
-invariantly 0.0.20
+invariantly 0.0.21
 
 Usage:
   invariantly validate [file] [--json]   Check a registry (default: invariants.yaml)

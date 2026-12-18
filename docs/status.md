@@ -2,7 +2,7 @@
 
 ## Status
 
-**Early (0.0.x).** The current CLI version is 0.0.20. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
+**Early (0.0.x).** The current CLI version is 0.0.21. It adds the first, advisory part of probes: `stamp --probe` marks the report of a run with a hand-planted violation, which `check` never counts as evidence, `probe record` records whether each linked test detected that violation, and `check` shows from that record whether the result still applies; so far they have been exercised only on the test fixtures, not on a real repository. The registry format is version 0 and may change before 1.0. The GitHub Action is on `main` but not in a release tag yet; reference it by commit SHA. Test generation and the local panel are being built.
 
 The idea comes from contracts in [Truss](https://github.com/finiteloop/truss): people read short, precise promises and machines check that the code keeps them. invariantly brings that way of working to existing Python and TypeScript projects, using ordinary tests.
 
@@ -17,7 +17,7 @@ Everything in this list is planned, not shipped.
 
 - Adapters: pytest (with Hypothesis, on your consent) and vitest (with fast-check).
 - `generate`: graph, architecture, property and stateful tests, each with a self-test that catches a planted violation.
-- Probes: record, per linked test, whether it detected a deliberate, hand-planted violation of its rule, and show in `check` whether that result still applies to the test files as they are now. Recording a probe ([`probe record`](commands.md#record-a-probe-probe-record)) and the advisory states in `check` ([what check shows](commands.md#what-check-shows-probe-states)) ship in the next release; still planned: the GitHub Action's *Probes* line, a walkthrough, and an opt-in flag that fails `check` on them. A probe shows that a test detected one named violation, never that the test is sufficient.
+- Probes: record, per linked test, whether it detected a deliberate, hand-planted violation of its rule, and show in `check` whether that result still applies to the test files as they are now. Recording a probe ([`probe record`](commands.md#record-a-probe-probe-record)) and the advisory states in `check` ([what check shows](commands.md#what-check-shows-probe-states)) ship in 0.0.21; still planned: the GitHub Action's *Probes* line, a walkthrough, and an opt-in flag that fails `check` on them. A probe shows that a test detected one named violation, never that the test is sufficient.
 - `serve`: a local panel on `127.0.0.1` to review rules, runs and pull requests.
 - Agents run through the coding-agent CLI you already installed and signed in to (for example Claude Code or Codex), through your own API key, or through a local model. invariantly never handles your credentials.
 - Repository code runs in a container by default.

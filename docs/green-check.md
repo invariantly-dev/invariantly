@@ -15,7 +15,7 @@ By default the GitHub Action checks links statically. Set its `reports` input to
 
 ## Would the linked test catch a violation?
 
-(since the release that ships it) A green check, even with `--report`, `--require-execution` and `--require-provenance`, says a linked test ran; it prints the same line before and after an edit that removed the assertion that mattered. A **probe** adds one piece of evidence: you plant one named violation of a rule by hand, run your tests, take it back, and [`probe record`](commands.md#record-a-probe-probe-record) writes, per linked test, whether it detected the planted violation. When `invariants.probes.yaml` exists beside the registry, `check` then shows a [state per probe and linked test](commands.md#what-check-shows-probe-states).
+(since 0.0.21) A green check, even with `--report`, `--require-execution` and `--require-provenance`, says a linked test ran; it prints the same line before and after an edit that removed the assertion that mattered. A **probe** adds one piece of evidence: you plant one named violation of a rule by hand, run your tests, take it back, and [`probe record`](commands.md#record-a-probe-probe-record) writes, per linked test, whether it detected the planted violation. When `invariants.probes.yaml` exists beside the registry, `check` then shows a [state per probe and linked test](commands.md#what-check-shows-probe-states).
 
 What **confirmed** means: this linked test failed with that planted violation, and its file and the files the probe lists in `depends` are byte for byte the files it had then (line endings aside). What it does **not** mean:
 
