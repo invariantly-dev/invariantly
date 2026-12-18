@@ -1,9 +1,7 @@
-import { createHash } from "node:crypto";
 import {
-  constants, lstat as realLstat, open as realOpen, readFile as realReadFile, realpath, rename as realRename, unlink as realUnlink,
+  constants, open as realOpen, readFile as realReadFile, realpath, rename as realRename, unlink as realUnlink,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseDocument } from "yaml";
 import { checkRegistryText, UnmappedReportError, type TestLink, type TestScan } from "./check.js";
 import { diffTrees, GitError, openRepo, readBlob, readCommit, type Repo } from "./git.js";
@@ -12,6 +10,13 @@ import {
   type Manifest, type ReportEntry, type RunnerReport,
 } from "./report.js";
 import { validateText } from "./validate.js";
+import {
+  entryKey, fingerprintFiles, linkedTests, PROBE_FILE, RECORD_FILE, readProbeFile, readRecordFile, readSmall, RECORD_LIMIT, RECORD_VERSION,
+  sameState, stateOf, workTreePath, workTreeState, type FileState, type Linked, type RecordEntry, type RecordedOutcome,
+} from "./probe-read.js";
+
+// The reader, the fingerprint and the linked tests live in probe-read.ts (read-only, shared with `check`).
+export * from "./probe-read.js";
 
 // Recorded violation probes (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1b; owner decision D44).
 //
@@ -27,18 +32,11 @@ import { validateText } from "./validate.js";
 // environment variable and no credential, and makes no AI call. A probe shows detection of one named violation,
 // never that a test is sufficient.
 //
-// The reader of both files and the fingerprint are shared with `check` (phase 1c), so the state `check` shows and
-// the fingerprint written here cannot drift apart. In phase 1b `check` reads neither file.
+// The reader of both files, the set of linked tests, the fingerprinted files and the fingerprint are shared with
+// `check` (phase 1c: `probeStates` in check.ts), so the state `check` shows and the fingerprint written here cannot
+// drift apart.
 
-export const PROBE_FILE = "invariants.probes.yaml";
-export const RECORD_FILE = "invariants.probes.record.json";
 export const RECORD_TEMP = ".invariants.probes.record.json.tmp";
-export const PROBE_FILE_VERSION = 0;
-export const RECORD_VERSION = 1;
-/** Size limits, as `check` will read the files (phase 1c): probe file, record file, each fingerprinted file. */
-export const PROBE_FILE_LIMIT = 64 * 1024;
-export const RECORD_LIMIT = 1024 * 1024;
-export const FINGERPRINT_LIMIT = 64 * 1024 * 1024;
 /** At most this many reports per side. */
 export const MAX_REPORTS = 32;
 
@@ -46,158 +44,9 @@ export const MAX_REPORTS = 32;
 // The probe file
 // ---------------------------------------------------------------------------------------------
 
-export interface Probe {
-  id: string;
-  rule: string;
-  violation: string;
-  revert: string;
-  patch?: string;
-  touches?: string[];
-  depends?: string[];
-  /** Per linked test identifier (`<file>::<name>`), a text its failure message must contain. */
-  expect?: Record<string, string>;
-}
-
-export interface ProbeFile {
-  version: typeof PROBE_FILE_VERSION;
-  probes: Probe[];
-}
-
-/** One problem of a probe file: a location (`/probes/0/rule`, empty for the whole file) and a message. */
-export interface ProbeProblem { path: string; message: string }
-
-export type ProbeFileResult = { ok: true; file: ProbeFile } | { ok: false; problems: ProbeProblem[] };
-
-/**
- * Parses and checks probe file text: YAML, the schema (`schema/invariants-probes.v0.schema.json`), unique probe ids,
- * and that every probe names a rule in `ruleIds`. Reports every problem in one pass. Pure: no file is opened.
- */
-export function parseProbeFile(text: string, schema: object, ruleIds: ReadonlySet<string>): ProbeFileResult {
-  const doc = parseDocument(text, { uniqueKeys: true });
-  if (doc.errors.length) {
-    return { ok: false, problems: doc.errors.map((e) => ({ path: "", message: `YAML: ${(e.message.split("\n")[0] ?? e.message).replace(/:\s*$/, "")}` })) };
-  }
-  const data: unknown = doc.toJS();
-  const record = (value: unknown): Record<string, unknown> | undefined =>
-    typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-  const version = record(data)?.version;
-  if (record(data) && version !== undefined && version !== PROBE_FILE_VERSION) {
-    return { ok: false, problems: [{ path: "/version", message: `version ${JSON.stringify(version)?.slice(0, 40)} is not understood (expected ${PROBE_FILE_VERSION})` }] };
-  }
-  const check = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
-  const problems: ProbeProblem[] = check(data) ? [] : (check.errors ?? []).map(describe);
-  const probes = Array.isArray(record(data)?.probes) ? record(data)!.probes as unknown[] : [];
-  const first = new Map<string, number>();
-  probes.forEach((value, index) => {
-    const probe = record(value);
-    if (typeof probe?.id === "string") {
-      const earlier = first.get(probe.id);
-      if (earlier === undefined) first.set(probe.id, index);
-      else problems.push({ path: `/probes/${index}/id`, message: `duplicate probe id ${probe.id} (first used at /probes/${earlier}/id)` });
-    }
-    if (typeof probe?.rule === "string" && /^INV-[0-9]{2,}$/.test(probe.rule) && !ruleIds.has(probe.rule)) {
-      problems.push({ path: `/probes/${index}/rule`, message: `names ${probe.rule}, which is not a rule of the registry beside it` });
-    }
-  });
-  if (problems.length) return { ok: false, problems };
-  return { ok: true, file: data as ProbeFile };
-}
-
-function describe(error: ErrorObject): ProbeProblem {
-  const path = error.instancePath;
-  switch (error.keyword) {
-    case "required": return { path, message: `missing required field "${String(error.params.missingProperty)}"` };
-    case "additionalProperties": return { path, message: `unknown field "${String(error.params.additionalProperty)}"` };
-    case "const": return { path, message: `must be ${JSON.stringify(error.params.allowedValue)}` };
-    case "pattern":
-      if (/\/id$/.test(path)) return { path, message: "a probe id is 1 to 64 characters, letters, digits, '.', '_' and '-', starting with a letter or a digit" };
-      if (/\/rule$/.test(path)) return { path, message: "must look like INV-01" };
-      return { path, message: "must be a path relative to the probe file's directory, using / (no leading /, no empty or . segment, no backslash or drive letter)" };
-    case "uniqueItems": return { path, message: `must not repeat an entry (items ${String(error.params.i)} and ${String(error.params.j)} are the same)` };
-    case "maxItems": return { path, message: `must have at most ${String(error.params.limit)} entries` };
-    case "minItems": return { path, message: `must have at least ${String(error.params.limit)} entry` };
-    case "minLength": return { path, message: "must not be empty" };
-    case "maxLength": return { path, message: `must be at most ${String(error.params.limit)} characters` };
-    default: return { path, message: error.message ?? "is invalid" };
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The record file
 // ---------------------------------------------------------------------------------------------
-
-export type RecordedOutcome = "detected" | "not detected";
-
-export interface RecordEntry {
-  probe: string;
-  rule: string;
-  /** The linked test's identifier, `<file>::<name>`, as `check` prints it. */
-  test: string;
-  outcome: RecordedOutcome;
-  /** For `detected` only: whether its failure message was compared with the probe's `expect` text. */
-  assertion?: "compared" | "not compared";
-  /** SHA-256 (bytes after CRLF → LF) of the test file and each `depends` file, by path from the registry's directory; null: absent. */
-  fingerprint: Record<string, string | null>;
-  correct: { commit: string; reports: string[] };
-  violation: { commit: string; reports: string[] };
-  /** The outcome and violation commit of the entry this one replaced; absent when it replaced none. */
-  previous?: { outcome: RecordedOutcome; violationCommit: string };
-  recordedAt: string;
-  tool: string;
-}
-
-export interface ProbeRecord {
-  invariantlyProbeRecord: typeof RECORD_VERSION;
-  entries: RecordEntry[];
-}
-
-export type RecordFileResult = { ok: true; record: ProbeRecord } | { ok: false; problem: string };
-
-const HEX40 = /^[0-9a-f]{40}$/;
-const HEX64 = /^[0-9a-f]{64}$/;
-
-/** Parses record file text. Every entry must be complete; unknown keys are kept as they are. Pure. */
-export function parseRecord(text: string): RecordFileResult {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return { ok: false, problem: "is not valid JSON" };
-  }
-  const obj = (v: unknown): Record<string, unknown> | undefined =>
-    typeof v === "object" && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
-  const root = obj(value);
-  if (!root) return { ok: false, problem: "is not a JSON object" };
-  if (root.invariantlyProbeRecord !== RECORD_VERSION) {
-    return { ok: false, problem: root.invariantlyProbeRecord === undefined ? "has no invariantlyProbeRecord" : `version ${JSON.stringify(root.invariantlyProbeRecord)?.slice(0, 40)} is not understood (expected ${RECORD_VERSION})` };
-  }
-  if (!Array.isArray(root.entries)) return { ok: false, problem: "has no entries array" };
-  const side = (v: unknown): boolean => {
-    const s = obj(v);
-    return s !== undefined && typeof s.commit === "string" && HEX40.test(s.commit) && Array.isArray(s.reports)
-      && s.reports.every((r) => typeof r === "string" && HEX64.test(r));
-  };
-  for (const [index, raw] of root.entries.entries()) {
-    const e = obj(raw);
-    const bad = (what: string): RecordFileResult => ({ ok: false, problem: `entries[${index}]: ${what}` });
-    if (!e) return bad("not an object");
-    if (typeof e.probe !== "string" || !PROBE_ID.test(e.probe)) return bad("probe is not a probe id");
-    if (typeof e.rule !== "string" || typeof e.test !== "string" || !e.test) return bad("rule or test missing");
-    if (e.outcome !== "detected" && e.outcome !== "not detected") return bad("outcome is neither detected nor not detected");
-    if (e.assertion !== undefined && e.assertion !== "compared" && e.assertion !== "not compared") return bad("assertion is neither compared nor not compared");
-    const fingerprint = obj(e.fingerprint);
-    if (!fingerprint || !Object.values(fingerprint).every((h) => h === null || (typeof h === "string" && HEX64.test(h)))) return bad("fingerprint is not a map of SHA-256 values");
-    if (!side(e.correct) || !side(e.violation)) return bad("correct or violation is not { commit, reports }");
-    if (e.previous !== undefined) {
-      const p = obj(e.previous);
-      if (!p || (p.outcome !== "detected" && p.outcome !== "not detected") || typeof p.violationCommit !== "string" || !HEX40.test(p.violationCommit)) {
-        return bad("previous is not { outcome, violationCommit }");
-      }
-    }
-    if (typeof e.recordedAt !== "string" || typeof e.tool !== "string") return bad("recordedAt or tool missing");
-  }
-  return { ok: true, record: root as unknown as ProbeRecord };
-}
 
 /** The record as written: entries sorted by probe, then test; two-space JSON and a final newline. */
 export function serializeRecord(entries: readonly RecordEntry[]): string {
@@ -231,39 +80,6 @@ export function mergeRecord(old: readonly RecordEntry[], added: readonly RecordE
 // ---------------------------------------------------------------------------------------------
 // Fingerprints
 // ---------------------------------------------------------------------------------------------
-
-/** SHA-256, lower-case hex, of `bytes` with every CRLF turned into LF. Pure. */
-export function fingerprint(bytes: Uint8Array): string {
-  const out = Buffer.allocUnsafe(bytes.length);
-  let size = 0;
-  for (let i = 0; i < bytes.length; i++) {
-    if (bytes[i] === 0x0d && bytes[i + 1] === 0x0a) continue;
-    out[size++] = bytes[i]!;
-  }
-  return createHash("sha256").update(out.subarray(0, size)).digest("hex");
-}
-
-/** A fingerprinted file in one place (a commit or the work tree): its fingerprint, absent, or unreadable and why. */
-export type FileState = { kind: "hash"; sha256: string } | { kind: "absent" } | { kind: "unreadable"; why: string };
-
-export const sameState = (a: FileState, b: FileState): boolean =>
-  a.kind === "hash" ? b.kind === "hash" && a.sha256 === b.sha256 : a.kind === "absent" && b.kind === "absent";
-
-/** The state of bytes read from a commit or the work tree. */
-export function stateOf(bytes: Uint8Array | undefined): FileState {
-  if (bytes === undefined) return { kind: "absent" };
-  if (bytes.length > FINGERPRINT_LIMIT) return { kind: "unreadable", why: "larger than 64 MiB" };
-  return { kind: "hash", sha256: fingerprint(bytes) };
-}
-
-/**
- * The path from the work-tree root of `path` (relative to the registry's directory `prefix`, itself relative to the
- * root, `""` for the root), or undefined when it leaves the work tree. Lexical only. Pure.
- */
-export function workTreePath(prefix: string, path: string): string | undefined {
-  const joined = posix.normalize(prefix ? `${prefix}/${path}` : path);
-  return joined === ".." || joined.startsWith("../") || joined === "." || posix.isAbsolute(joined) ? undefined : joined;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Outcomes
@@ -434,76 +250,6 @@ export const REAL_RECORD_FS: RecordFs = {
 };
 const realFs = REAL_RECORD_FS;
 
-/**
- * A small file beside the registry, not followed when it is a symbolic link: its bytes, undefined when absent, or why
- * it cannot be read.
- */
-async function readSmall(path: string, limit: number): Promise<{ bytes?: Buffer; problem?: string }> {
-  let info;
-  try {
-    info = await realLstat(path);
-  } catch (error) {
-    return codeOf(error) === "ENOENT" ? {} : { problem: `cannot inspect (${codeOf(error)})` };
-  }
-  if (info.isSymbolicLink()) return { problem: "is a symbolic link" };
-  if (!info.isFile()) return { problem: "is not a regular file" };
-  if (info.size > limit) return { problem: `exceeds ${limit / 1024 >= 1024 ? `${limit / 1024 / 1024} MiB` : `${limit / 1024} KiB`}` };
-  try {
-    const bytes = await readRegular(path, limit);
-    return bytes === undefined ? { problem: "changed while it was read" } : { bytes };
-  } catch (error) {
-    return { problem: codeOf(error) === "ELOOP" ? "is a symbolic link" : `cannot read (${codeOf(error)})` };
-  }
-}
-
-/** Reads a regular file of at most `limit` bytes without following a final symbolic link; undefined if it is not one. */
-async function readRegular(path: string, limit: number): Promise<Buffer | undefined> {
-  const handle = await realOpen(path, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
-  try {
-    const now = await handle.stat();
-    if (!now.isFile() || now.size > limit) return undefined;
-    const chunks: Buffer[] = [];
-    let size = 0;
-    while (size <= limit) {
-      const chunk = Buffer.allocUnsafe(Math.min(1024 * 1024, limit + 1 - size));
-      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
-      if (!bytesRead) break;
-      chunks.push(chunk.subarray(0, bytesRead));
-      size += bytesRead;
-    }
-    return size > limit ? undefined : Buffer.concat(chunks, size);
-  } finally {
-    await handle.close();
-  }
-}
-
-/** A fingerprinted file in the work tree: no component may be a symbolic link; only a regular file of at most 64 MiB is read. */
-async function workTreeState(root: string, path: string): Promise<FileState> {
-  const parts = path.split("/");
-  let current = root;
-  for (const [index, part] of parts.entries()) {
-    current = join(current, part);
-    let info;
-    try {
-      info = await realLstat(current);
-    } catch (error) {
-      if (codeOf(error) === "ENOENT" || codeOf(error) === "ENOTDIR") return { kind: "absent" };
-      return { kind: "unreadable", why: `cannot inspect (${codeOf(error)})` };
-    }
-    if (info.isSymbolicLink()) return { kind: "unreadable", why: "a symbolic link" };
-    if (index < parts.length - 1 ? !info.isDirectory() : !info.isFile()) {
-      return index < parts.length - 1 ? { kind: "absent" } : { kind: "unreadable", why: "not a regular file" };
-    }
-    if (index === parts.length - 1 && info.size > FINGERPRINT_LIMIT) return { kind: "unreadable", why: "larger than 64 MiB" };
-  }
-  try {
-    const bytes = await readRegular(current, FINGERPRINT_LIMIT);
-    return bytes === undefined ? { kind: "unreadable", why: "changed while it was read" } : stateOf(bytes);
-  } catch (error) {
-    return { kind: "unreadable", why: codeOf(error) === "ELOOP" ? "a symbolic link" : `cannot read (${codeOf(error)})` };
-  }
-}
-
 /** A fingerprinted file at a commit (its tree). A blob over 64 MiB is unreadable. */
 async function commitState(repo: Repo, tree: string, path: string): Promise<FileState> {
   return stateOf(await readBlob(repo, tree, path));
@@ -513,13 +259,6 @@ interface ReadSide {
   commit: string;
   reports: RunnerReport[];
   sha256: string[];
-}
-
-/** One linked test of the probe's rule, as `check` links it in the work tree. */
-interface Linked {
-  /** The identifier `check` prints: `<file>::<name>`, or `<file>:<line>` when it has none. */
-  name: string;
-  link: TestLink;
 }
 
 /** The linked test's run in one set of reports: from the entries `check`'s matching gave it. */
@@ -560,35 +299,18 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   const ruleIds = new Set(rules.map((rule) => rule.id));
 
   // The probe file and the probe.
-  const probeRead = await readSmall(probePath, PROBE_FILE_LIMIT);
-  if (probeRead.problem) return failed([`${probePath}: ${probeRead.problem}`]);
-  if (!probeRead.bytes) return failed([`no probe file: ${probePath} does not exist (write it beside the registry; see docs/commands.md, Record a probe)`]);
-  let probeText: string;
-  try {
-    probeText = new TextDecoder("utf-8", { fatal: true }).decode(probeRead.bytes);
-  } catch {
-    return failed([`${probePath}: is not valid UTF-8`]);
-  }
-  const parsed = parseProbeFile(probeText, options.probeSchema, ruleIds);
-  if (!parsed.ok) return failed([`✖ ${probePath}: ${parsed.problems.length} problem(s)`, ...parsed.problems.map((p) => `  ${p.path || "(file)"}  ${p.message}`)]);
-  const probe = parsed.file.probes.find((p) => p.id === id);
+  const probeRead = await readProbeFile(probePath, options.probeSchema, ruleIds);
+  if (probeRead.kind === "unreadable") return failed([`${probePath}: ${probeRead.problem}`]);
+  if (probeRead.kind === "absent") return failed([`no probe file: ${probePath} does not exist (write it beside the registry; see docs/commands.md, Record a probe)`]);
+  if (probeRead.kind === "invalid") return failed([`✖ ${probePath}: ${probeRead.problems.length} problem(s)`, ...probeRead.problems.map((p) => `  ${p.path || "(file)"}  ${p.message}`)]);
+  const probe = probeRead.file.probes.find((p) => p.id === id);
   if (!probe) return failed([`probe ${id} is not in ${probePath}`]);
 
   // The record file as read now: what is written must replace exactly these bytes.
-  const recordRead = await readSmall(recordPath, RECORD_LIMIT);
-  if (recordRead.problem) return failed([`${recordPath}: ${recordRead.problem}; nothing written`]);
-  let oldEntries: RecordEntry[] = [];
-  if (recordRead.bytes) {
-    let recordText: string | undefined;
-    try {
-      recordText = new TextDecoder("utf-8", { fatal: true }).decode(recordRead.bytes);
-    } catch {
-      return failed([`${recordPath}: is not valid UTF-8; nothing written`]);
-    }
-    const record = parseRecord(recordText);
-    if (!record.ok) return failed([`${recordPath}: ${record.problem}; nothing written (fix or remove it by hand)`]);
-    oldEntries = record.record.entries;
-  }
+  const recordRead = await readRecordFile(recordPath);
+  if (recordRead.kind === "unreadable") return failed([`${recordPath}: ${recordRead.problem}; nothing written`]);
+  if (recordRead.kind === "invalid") return failed([`${recordPath}: ${recordRead.problem}; nothing written (fix or remove it by hand)`]);
+  const oldEntries: RecordEntry[] = recordRead.kind === "record" ? recordRead.record.entries : [];
 
   // The repository and the registry's directory in it.
   let repo: Repo;
@@ -697,16 +419,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     const err = error as NodeJS.ErrnoException;
     return failed([`Cannot read ${err.path ?? file}: ${err.message}`, "nothing written"]);
   }
-  const seen = new Set<string>();
-  const linked: Linked[] = [];
-  for (const link of links) {
-    if (link.id !== probe.rule || !link.active) continue;
-    const key = `${link.file}\0${link.line}\0${link.test}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    linked.push({ name: link.ref ?? `${link.file}:${link.line}`, link });
-  }
-  linked.sort((a, b) => compare(a.name, b.name));
+  const linked = linkedTests(links, probe.rule);
   if (!linked.length) return failed([`${probe.rule} has no active linked test in the work tree; nothing to record`]);
   const expected = new Map(Object.entries(probe.expect ?? {}).map(([test, value]) => [test.normalize("NFC"), value]));
   const unknown = [...expected.keys()].filter((test) => !linked.some((l) => l.name.normalize("NFC") === test));
@@ -745,7 +458,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   const recordedAt = (options.now?.() ?? new Date()).toISOString();
   const results: { name: string; judgement: Judgement; entry?: RecordEntry }[] = [];
   for (const test of linked) {
-    const files = [test.link.file, ...depends.filter((d) => d !== test.link.file)];
+    const files = fingerprintFiles(test.link.file, depends);
     const unreadable: { path: string; why: string }[] = [];
     const changed: string[] = [];
     const print: Record<string, string | null> = {};
@@ -774,10 +487,9 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     results.push({ name: test.name, judgement, ...(entry ? { entry } : {}) });
   }
 
-  const key = (probeId: string, test: string) => `${probeId}\0${test.normalize("NFC")}`;
-  const earlier = new Map(oldEntries.map((e) => [key(e.probe, e.test), e]));
+  const earlier = new Map(oldEntries.map((e) => [entryKey(e.probe, e.test), e]));
   const header = `probe ${id} (planted violation of ${probe.rule}), correct ${short(correct.commit)}, planted ${short(violation.commit)}:`;
-  const lines = results.map((r) => outcomeLine(r.name, r.judgement, id, earlier.get(key(id, r.name))));
+  const lines = results.map((r) => outcomeLine(r.name, r.judgement, id, earlier.get(entryKey(id, r.name))));
   const added = results.flatMap((r) => (r.entry ? [r.entry] : []));
   const inconclusive = results.length - added.length;
   if (!added.length) return failed([header, ...lines, `nothing written: every linked test of ${probe.rule} is inconclusive for planted violation ${id}`]);
@@ -814,7 +526,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     // A record that cannot be read now has changed, whatever it was before; never read as still absent.
     now = Buffer.from("\0unreadable");
   }
-  const unchanged = recordRead.bytes ? now !== undefined && now.equals(recordRead.bytes) : now === undefined;
+  const unchanged = recordRead.kind === "record" ? now !== undefined && now.equals(recordRead.bytes) : now === undefined;
   if (!unchanged) {
     await discard();
     return failed([`${recordPath}: changed while probe record ran; nothing written (record again)`]);

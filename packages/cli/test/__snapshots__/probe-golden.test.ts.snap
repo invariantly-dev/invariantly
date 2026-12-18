@@ -789,7 +789,7 @@ Format: https://github.com/invariantly-dev/invariantly/blob/main/schema/invarian
 }
 `;
 
-exports[`characterization before probe record (phase 1b) > [INV-08] check on the minimal example with a probe file and a record file beside the registry: unchanged 1`] = `
+exports[`characterization before probe record (phase 1b) > [INV-08] [INV-39] check on the minimal example with an invalid probe file and record file beside the registry: one warning, nothing else changes 1`] = `
 [
   {
     "status": 0,

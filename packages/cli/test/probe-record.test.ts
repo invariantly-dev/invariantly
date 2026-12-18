@@ -6,6 +6,7 @@ import { REAL_RECORD_FS, recordProbe, type RecordFs } from "../src/probe.js";
 import {
   CART_TEST, CART_TESTS, CASE_1, cli, FAILED, HELPER, PRICE, PRICE_TEST, PRICE_TESTS, PROBE, PROBES, put, PY_CART_TEST, PY_CASE_1,
   PY_PRICE_TEST, PY_PRICE_VIOLATION, pytestReport, REPORT_ROOT, repository, SLOW, vitestReport, type Outcome, type Output, type Repository,
+  NEVER,
 } from "./probe-fixture.js";
 
 // `invariantly probe record` through the built CLI (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1b,
@@ -512,9 +513,6 @@ describe("preconditions: each failure exits 2, prints nothing on stdout and writ
   }, SLOW);
 });
 
-// The spec's *Vocabulary* table: these words are never used for a probe run, an edited test or a later probe run.
-const NEVER = [/\bregression/i, /\bfault/i, /\bbugs?\b/i, /failure of the product/i, /\bverified\b/i, /\battest/i, /\bcertifi/i,
-  /\bproven\b/i, /\bweakened\b/i, /protection lost/i, /\bbroken\b/i, /violation reproduced/i];
 
 describe("vocabulary", () => {
   it("[INV-38] no output of probe record, no probe record help text and no line of the docs section uses a never-used word", () => {
@@ -529,6 +527,29 @@ describe("vocabulary", () => {
     expect(section.length).toBeGreaterThan(1000);
     expect(seen.join("").length).toBeGreaterThan(1000);
     for (const [origin, text] of Object.entries({ outputs: seen.join("\n"), help: entry + exit, docs: section, schema: schemaText })) {
+      for (const word of NEVER) expect(text, `${origin}: ${word}`).not.toMatch(word);
+    }
+  });
+
+  it("[INV-39] no doc text about probe states in check uses a never-used word (phase 1c: commands, green check, status, security)", () => {
+    const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+    const between = (text: string, start: string, end: string) => {
+      const from = text.indexOf(start);
+      expect(from, start).toBeGreaterThan(-1);
+      const to = text.indexOf(end, from + start.length);
+      return text.slice(from, to < 0 ? undefined : to);
+    };
+    const commands = read("docs/commands.md");
+    const texts = {
+      "commands.md, What check shows": between(commands, "### What `check` shows: probe states", "\n## "),
+      "commands.md, check": between(commands, "A passing `check` means every rule has an active marked or linked test", "\n"),
+      "green-check.md, Would the linked test catch a violation?": between(read("docs/green-check.md"), "## Would the linked test catch a violation?", "\n## "),
+      "status.md, Probes": between(read("docs/status.md"), "- Probes:", "\n"),
+      "SECURITY.md, probe states": between(read("SECURITY.md"), "- `invariantly check` (probe states", "\n"),
+      "CHANGELOG.md, probe states": between(read("CHANGELOG.md"), "- **`check` shows, per probe and linked test", "\n"),
+    };
+    for (const [origin, text] of Object.entries(texts)) {
+      expect(text.length, origin).toBeGreaterThan(100);
       for (const word of NEVER) expect(text, `${origin}: ${word}`).not.toMatch(word);
     }
   });

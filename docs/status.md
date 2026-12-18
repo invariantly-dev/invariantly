@@ -17,7 +17,7 @@ Everything in this list is planned, not shipped.
 
 - Adapters: pytest (with Hypothesis, on your consent) and vitest (with fast-check).
 - `generate`: graph, architecture, property and stateful tests, each with a self-test that catches a planted violation.
-- Verification: run each linked test against a planted violation, so a rule counts as verified only when its test fails, not just linked.
+- Probes: record, per linked test, whether it detected a deliberate, hand-planted violation of its rule, and show in `check` whether that result still applies to the test files as they are now. Recording a probe ([`probe record`](commands.md#record-a-probe-probe-record)) and the advisory states in `check` ([what check shows](commands.md#what-check-shows-probe-states)) ship in the next release; still planned: the GitHub Action's *Probes* line, a walkthrough, and an opt-in flag that fails `check` on them. A probe shows that a test detected one named violation, never that the test is sufficient.
 - `serve`: a local panel on `127.0.0.1` to review rules, runs and pull requests.
 - Agents run through the coding-agent CLI you already installed and signed in to (for example Claude Code or Codex), through your own API key, or through a local model. invariantly never handles your credentials.
 - Repository code runs in a container by default.

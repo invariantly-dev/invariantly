@@ -53,9 +53,9 @@ A test file the scanner cannot read, such as one with an unterminated string or 
 
 **Rules not approved yet.** When at least one rule is not `approved`, the human output adds one line on stdout after the result: `ℹ 12 of 40 rules are not approved yet (proposed 9, to-confirm 3)`. A rule without `status` counts as `proposed`, the documented default. The line goes away once every rule is `approved`; it never changes the exit code. With `--json` the same count is a `warnings[]` entry with code `rules-not-approved`, the same message and `path` set to the registry file name (no `line`). It is reported only for a valid registry, and it is not printed as a `⚠` warning on stderr.
 
-A passing `check` means every rule has an active marked or linked test, not that the test would catch a violation of the rule; verifying linked tests against planted violations is planned (see [Roadmap](status.md#roadmap)).
+A passing `check` means every rule has an active marked or linked test, not that the test would catch a violation of the rule. When an `invariants.probes.yaml` exists beside the registry, `check` also shows whether each linked test detected a planted violation of its rule, advisory only (see [What `check` shows: probe states](#what-check-shows-probe-states)).
 
-Exit codes: `0` valid registry and every rule linked, `1` invalid registry, a rule without an active test, an unknown marker or a broken registry link, `2` usage or file error. With `--json`, stdout carries one document: `schemaVersion` (`1`), the `validate` fields (`file`, `ok`, `ruleCount`, `problems`) plus `testFileCount`, `untested[]` (`id`, `path`, `skipped`), `unknownMarkers[]`, `links[]` (`id`, `file`, `line`, `test`, `active`, `via` — `marker` or `registry` —, `ref`), `linkProblems[]` (`code`, `id`, `path`, `test`) and `warnings[]` (`code`, `message`, `path`, `line?`). In `--json` mode warnings go into `warnings[]` and not to stderr. `validate --json` carries `schemaVersion` too.
+Exit codes: `0` valid registry and every rule linked, `1` invalid registry, a rule without an active test, an unknown marker or a broken registry link, `2` usage or file error. With `--json`, stdout carries one document: `schemaVersion` (`1`), the `validate` fields (`file`, `ok`, `ruleCount`, `problems`) plus `testFileCount`, `untested[]` (`id`, `path`, `skipped`), `unknownMarkers[]`, `links[]` (`id`, `file`, `line`, `test`, `active`, `via` — `marker` or `registry` —, `ref`), `linkProblems[]` (`code`, `id`, `path`, `test`) and `warnings[]` (`code`, `message`, `path`, `line?`), and, only when `invariants.probes.yaml` exists beside the registry, `probes` ([probe states](#what-check-shows-probe-states)). In `--json` mode warnings go into `warnings[]` and not to stderr. `validate --json` carries `schemaVersion` too.
 
 ## Check execution from runner reports: `check --report`
 
@@ -312,7 +312,7 @@ Nothing else is recorded: no host name (JUnit writes one; the manifest does not 
 
 ## Record a probe: `probe record`
 
-> **Since the release that ships it.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes; `check` does not read the probe file or the record yet.
+> **Since the release that ships it.** Earlier versions exit `2` with `Unknown command`. Phase 1 of a larger design ([the spec](../.ai/specs/2026-12-18-recorded-violation-probe.md)): this release records probes, and `check` shows advisory states from them ([below](#what-check-shows-probe-states)); the GitHub Action does not show them yet.
 
 ```bash
 invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
@@ -469,6 +469,56 @@ An inconclusive test reads `inconclusive  <test>: <reason>`, followed by `; its 
 - `2`: usage error; the registry, the probe file, the record file or a report missing, unreadable or invalid; a report without a matching sidecar, on the wrong side or of another probe; the two sides on one commit; an `expect` key naming no linked test; the rule without an active linked test; or every linked test inconclusive (nothing written, each reason printed). On exit `2` nothing is printed on stdout.
 
 No `--json` in this release.
+
+### What `check` shows: probe states
+
+> **Since the release that ships it.** Advisory only: the states never change the exit code of `check`, in any mode, also with `--require-execution` and `--require-provenance`. Without `invariants.probes.yaml` beside the registry, every output of `check` is byte for byte as before.
+
+Only when `invariants.probes.yaml` exists beside a valid registry, `check` gives, for each probe and each active linked test of its rule, one **state**, from the record file and the files in the work tree:
+
+| State | When |
+|---|---|
+| **confirmed** | the record has an entry `detected` for this probe and test, and every fingerprinted file (the test file and the probe's `depends`) is byte for byte as recorded (CRLF → LF) |
+| **needs re-confirmation** | the record has an entry, but at least one fingerprinted file differs now: edited, created, deleted, newly listed in or removed from `depends`, or unreadable (a symbolic link, larger than 64 MiB, outside the work tree) |
+| **not confirmed** | no entry (`never probed`), or an entry `not detected` whose files are as recorded (`not detected by probe <id>`) |
+
+After the existing lines and before the contract-change line of `--base`, the human output prints one `⚠` line on stderr per test that needs re-confirmation or was not detected, then one summary line (on stdout, or on stderr when `check` fails, like the `Executed:` line):
+
+```text
+⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at ecdfde6 (this says nothing about the product code)
+⚠ INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at ecdfde6
+Probes: 0 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 1 not confirmed (1 probe, 1 of 3 rules probed)
+```
+
+- *confirmed* and *never probed* are counted, not listed.
+- A test whose `detected` entry was replaced by `not detected` adds `; no longer detects planted violation <id> (detected it at <commit>)`: a reason to review what changed in the test.
+- An entry `not detected` whose files changed reads `… changed since it did not detect the planted violation at <commit> …`.
+- A test whose assertion was removed and a safe refactor both read *needs re-confirmation*: statically they look the same, and the message says only what is known, that the file changed. Record the probe again to tell them apart.
+- The two warnings have the codes `probe-needs-reconfirmation` and `probe-not-detected`.
+- **A probe file that cannot be used** (malformed, another `version`, an unknown key, a rule not in the registry, larger than 64 KiB, not UTF-8, a symbolic link): one warning `probe-file-invalid` naming every problem, and no state.
+- **A record file that cannot be used** (malformed, another `invariantlyProbeRecord`, an incomplete entry, larger than 1 MiB, not UTF-8, a symbolic link): one warning `probe-record-invalid`, and every test is *not confirmed: never probed*. No record file at all is no warning: every test is *never probed*.
+- Entries of a probe no longer in the probe file, or of a test no longer an active linked test of the probe's rule, are kept in the record and ignored; `--json` counts them as `staleEntries`. A renamed or moved test is a new identifier: *never probed*.
+- With an invalid registry, nothing about probes is shown.
+
+With `--json`, only when the probe file exists, the document gains a top-level `probes` object, and the warnings above go into `warnings[]`:
+
+```json
+"probes": {
+  "file": "invariants.probes.yaml",
+  "recordFile": "invariants.probes.record.json",
+  "summary": { "confirmed": 0, "needsReconfirmation": 1, "notConfirmed": 1, "rulesProbed": 1, "staleEntries": 0 },
+  "tests": [
+    { "probe": "INV-01-no-clamp", "rule": "INV-01", "test": "test/cart.test.ts::[INV-01] cart total stays non-negative", "state": "not confirmed", "reason": "not detected by probe INV-01-no-clamp", "changed": [], "violationCommit": "ecdfde6…" },
+    { "probe": "INV-01-no-clamp", "rule": "INV-01", "test": "test/price.test.ts::[INV-01] discount never goes below zero", "state": "needs re-confirmation", "reason": "changed", "changed": ["test/price.test.ts"], "violationCommit": "ecdfde6…" }
+  ]
+}
+```
+
+`state` and `reason` are open sets; ignore values you do not know. Today `reason` is `assertion compared` or `failure not compared` (confirmed), `changed` (needs re-confirmation), `never probed` or `not detected by probe <id>`, with the *no longer detects* clause when it applies (not confirmed). `changed` lists the fingerprinted files that differ, by path from the registry's directory. `violationCommit` is the full planted commit of the entry, `null` without one. With a probe file that cannot be used, `tests` is empty and every count is `0`. Nothing else in the document changes.
+
+**What it reads.** The probe file (at most 64 KiB), the record file (at most 1 MiB) and each fingerprinted file (at most 64 MiB), none through a symbolic link, a fingerprinted file only inside the work tree (whose root `check` finds by looking up `.git` with `lstat` only). It never opens `patch`, reads no report for the states (they need no `--report`), writes nothing, starts no process and makes no network call. `check` and `probe record` use the same reader, the same set of linked tests and the same fingerprint.
+
+**What *confirmed* means.** This set of files is byte-identical to the one whose test detected the planted violation. It says nothing about other ways to break the rule, about a file not listed in `depends`, or about whether the record is genuine. See [What a green check means](green-check.md#would-the-linked-test-catch-a-violation).
 
 ## Check that the Claude CLI starts: `doctor`
 

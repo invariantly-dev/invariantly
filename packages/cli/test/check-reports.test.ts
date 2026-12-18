@@ -367,8 +367,12 @@ it("[INV-05] [INV-06] [INV-23] reads only the named report, registry, test files
     gitProbes.push(join(dir, ".git"));
     if (dirname(dir) === dir) break;
   }
+  // Probe states (.ai/specs/2026-12-18-recorded-violation-probe.md, phase 1c): the probe file beside the registry is
+  // looked up with `lstat` only; it does not exist here, so nothing else about probes is opened.
+  const probeFile = join(root, "invariants.probes.yaml");
+  expect(trace.filter(({ path }) => path === probeFile).map((entry) => (entry as { call?: string }).call)).toEqual(["lstat"]);
   expect(new Set(trace.filter(({ path }) => path !== importTrace && !expectedModules.has(path)).map(({ path }) => path))).toEqual(new Set([
-    root, file, join(root, "a.test.ts"), join(root, "pytest.ini"), report, `${report}.provenance.json`, ...gitProbes,
+    root, file, join(root, "a.test.ts"), join(root, "pytest.ini"), report, `${report}.provenance.json`, ...gitProbes, probeFile,
     resolve(dirname(bin), "../package.json"), resolve(dirname(bin), "../schema/invariants.v0.schema.json"),
   ]));
   expect(trace.every((entry) => ["read", "open", "stat"].includes(entry.kind))).toBe(true);

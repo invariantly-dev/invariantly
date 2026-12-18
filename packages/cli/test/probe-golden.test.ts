@@ -76,8 +76,9 @@ describe("characterization before probe record (phase 1b)", () => {
     }).toMatchSnapshot();
   }, SLOW);
 
-  it("[INV-08] check on the minimal example with a probe file and a record file beside the registry: unchanged", () => {
-    // Phase 1b: check reads neither file. The snapshot was recorded with neither file present; adding both changes nothing.
+  it("[INV-08] [INV-39] check on the minimal example with an invalid probe file and record file beside the registry: one warning, nothing else changes", () => {
+    // Phase 1b: check read neither file. Phase 1c (probe states): an invalid probe file gives one `probe-file-invalid`
+    // warning and no state; the exit code and every other line stay as recorded with neither file present.
     const r = repository({ ...CASE_1, "test/cart.test.ts": CART_TESTS.weak });
     const ok = r.report("ok.json", vitestReport("passed", "passed"));
     expect(cli(r.dir, "stamp", ok).status).toBe(0);
@@ -90,6 +91,24 @@ describe("characterization before probe record (phase 1b)", () => {
       "invariants.probes.yaml": "version: 0\nprobes: [not, valid\n",
       "invariants.probes.record.json": "{ not json",
     });
-    expect(runs()).toEqual(before);
+    const after = runs();
+    const warning = "⚠ invariants.probes.yaml: not understood, no probe states shown: YAML: Flow sequence in block collection must be sufficiently indented and end with a ] at line 3, column 1\n";
+    const expected = before.map((run, index) => {
+      if (index % 2 === 0) return { ...run, stderr: run.stderr + warning };
+      const doc = JSON.parse(run.stdout) as { warnings: unknown[] };
+      const { warnings, ...rest } = doc;
+      return {
+        ...run,
+        stdout: `${JSON.stringify({
+          ...rest,
+          probes: {
+            file: "invariants.probes.yaml", recordFile: "invariants.probes.record.json",
+            summary: { confirmed: 0, needsReconfirmation: 0, notConfirmed: 0, rulesProbed: 0, staleEntries: 0 }, tests: [],
+          },
+          warnings: [...warnings, { code: "probe-file-invalid", path: "invariants.probes.yaml", message: warning.slice(2, -1) }],
+        }, null, 2)}\n`,
+      };
+    });
+    expect(after).toEqual(expected);
   }, SLOW);
 });

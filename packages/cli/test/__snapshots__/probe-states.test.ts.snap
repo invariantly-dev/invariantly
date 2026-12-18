@@ -1,0 +1,454 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`probe states in check (phase 1c acceptance probe) > [INV-39] [INV-23] the replay of the Phasing row: confirmed, needs re-confirmation, not confirmed, and the noise measure 1`] = `
+{
+  "after 1+2": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 2,
+        "needsReconfirmation": 0,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c2>",
+        },
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c2>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [],
+  },
+  "after 11+7′": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 2,
+        "needsReconfirmation": 0,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c7b>",
+        },
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c7b>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [],
+  },
+  "after 11′+12": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 1,
+        "needsReconfirmation": 0,
+        "notConfirmed": 1,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c12>",
+        },
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "not detected by probe INV-01-no-clamp; no longer detects planted violation INV-01-no-clamp (detected it at <c7b7>)",
+          "rule": "INV-01",
+          "state": "not confirmed",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c12>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at <c127>; no longer detects planted violation INV-01-no-clamp (detected it at <c7b7>)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [
+      {
+        "code": "probe-not-detected",
+        "message": "INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at <c127>; no longer detects planted violation INV-01-no-clamp (detected it at <c7b7>)",
+        "path": "test/price.test.ts",
+      },
+    ],
+  },
+  "after 3+4": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 1,
+        "needsReconfirmation": 0,
+        "notConfirmed": 1,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c4>",
+        },
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "not detected by probe INV-01-no-clamp; no longer detects planted violation INV-01-no-clamp (detected it at <c77>)",
+          "rule": "INV-01",
+          "state": "not confirmed",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c4>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at <c47>; no longer detects planted violation INV-01-no-clamp (detected it at <c77>)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 1 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 1 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [
+      {
+        "code": "probe-not-detected",
+        "message": "INV-01: test/price.test.ts::[INV-01] discount never goes below zero not confirmed for probe INV-01-no-clamp: it did not detect the planted violation at <c47>; no longer detects planted violation INV-01-no-clamp (detected it at <c77>)",
+        "path": "test/price.test.ts",
+      },
+    ],
+  },
+  "after 6+7": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 2,
+        "needsReconfirmation": 0,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c7>",
+        },
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c7>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 2 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [],
+  },
+  "before any probe run": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 0,
+        "needsReconfirmation": 0,
+        "notConfirmed": 2,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "never probed",
+          "rule": "INV-01",
+          "state": "not confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": null,
+        },
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "never probed",
+          "rule": "INV-01",
+          "state": "not confirmed",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": null,
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 0 of 2 linked tests confirmed by a planted violation; 0 need re-confirmation; 2 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [],
+  },
+  "case 3": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 1,
+        "needsReconfirmation": 1,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c2>",
+        },
+        {
+          "changed": [
+            "test/price.test.ts",
+          ],
+          "probe": "INV-01-no-clamp",
+          "reason": "changed",
+          "rule": "INV-01",
+          "state": "needs re-confirmation",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c2>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [
+      {
+        "code": "probe-needs-reconfirmation",
+        "message": "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)",
+        "path": "test/price.test.ts",
+      },
+    ],
+  },
+  "case 6": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 1,
+        "needsReconfirmation": 1,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c2>",
+        },
+        {
+          "changed": [
+            "test/price.test.ts",
+          ],
+          "probe": "INV-01-no-clamp",
+          "reason": "changed",
+          "rule": "INV-01",
+          "state": "needs re-confirmation",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c2>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [
+      {
+        "code": "probe-needs-reconfirmation",
+        "message": "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)",
+        "path": "test/price.test.ts",
+      },
+    ],
+  },
+  "helper emptied": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 0,
+        "needsReconfirmation": 2,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [
+            "test/helpers/assert.ts",
+          ],
+          "probe": "INV-01-no-clamp",
+          "reason": "changed",
+          "rule": "INV-01",
+          "state": "needs re-confirmation",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c7b>",
+        },
+        {
+          "changed": [
+            "test/helpers/assert.ts",
+          ],
+          "probe": "INV-01-no-clamp",
+          "reason": "changed",
+          "rule": "INV-01",
+          "state": "needs re-confirmation",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c7b>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "⚠ INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)
+⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 0 of 2 linked tests confirmed by a planted violation; 2 need re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [
+      {
+        "code": "probe-needs-reconfirmation",
+        "message": "INV-01: test/cart.test.ts::[INV-01] cart total stays non-negative needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)",
+        "path": "test/helpers/assert.ts",
+      },
+      {
+        "code": "probe-needs-reconfirmation",
+        "message": "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/helpers/assert.ts changed since it detected the planted violation at <c7b7> (this says nothing about the product code)",
+        "path": "test/helpers/assert.ts",
+      },
+    ],
+  },
+  "neighbouring test": {
+    "probes": {
+      "file": "invariants.probes.yaml",
+      "recordFile": "invariants.probes.record.json",
+      "summary": {
+        "confirmed": 1,
+        "needsReconfirmation": 1,
+        "notConfirmed": 0,
+        "rulesProbed": 1,
+        "staleEntries": 0,
+      },
+      "tests": [
+        {
+          "changed": [],
+          "probe": "INV-01-no-clamp",
+          "reason": "failure not compared",
+          "rule": "INV-01",
+          "state": "confirmed",
+          "test": "test/cart.test.ts::[INV-01] cart total stays non-negative",
+          "violationCommit": "<c2>",
+        },
+        {
+          "changed": [
+            "test/price.test.ts",
+          ],
+          "probe": "INV-01-no-clamp",
+          "reason": "changed",
+          "rule": "INV-01",
+          "state": "needs re-confirmation",
+          "test": "test/price.test.ts::[INV-01] discount never goes below zero",
+          "violationCommit": "<c2>",
+        },
+      ],
+    },
+    "status": 0,
+    "stderr": "⚠ INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)
+",
+    "stdout": "✔ invariants.yaml: 1 rule(s), each with an active test (2 test file(s))
+Probes: 1 of 2 linked tests confirmed by a planted violation; 1 needs re-confirmation; 0 not confirmed (1 probe, 1 of 1 rules probed)
+",
+    "warnings": [
+      {
+        "code": "probe-needs-reconfirmation",
+        "message": "INV-01: test/price.test.ts::[INV-01] discount never goes below zero needs re-confirmation for probe INV-01-no-clamp: test/price.test.ts changed since it detected the planted violation at <c27> (this says nothing about the product code)",
+        "path": "test/price.test.ts",
+      },
+    ],
+  },
+}
+`;
