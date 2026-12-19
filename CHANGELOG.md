@@ -4,6 +4,12 @@ All notable changes to `@invariantly/cli` are recorded here.
 
 ## Unreleased
 
+## 0.0.24 — 2026-12-19
+
+**A test callback written as a `function` with a return type no longer gives false links.** `check` now recognises the block after a `function`'s return type annotation as a function body, so a local helper named like a runner function and called inside such a test callback is no longer read as a nested test (#228, fixed in #233). Nothing else changes behaviour: `check`, its `--json` shape, the exit codes, the registry and record file formats and the Action are unchanged. **Upgrade note:** a rule that was linked only through such a false link is now reported as without an active test, and `check` exits `1` for it; link a real `[INV-NN]` test. Still open and unchanged in 0.0.24: the regression #230 (see *Known issues* below), a helper named like a runner function and called outside any test's callback is still read as a test (#225), a test registered in a function called at once in a test's arguments is linked under the outer test while the runner reports it at file level (#229), and a `function` callback whose return type is a type predicate, `asserts`, a conditional or a template literal type is read as before (#232).
+
+- **No helper call is read as a test in a `function` test callback with a return type** (#228, PR #233; the remaining limit is #232).
+
 ### Fixed
 
 - **`check` no longer reads a helper call as a test in a test callback written as a `function` with a return type** (#228). In `it("unrelated", function (): void { test("[INV-01] fake", "ok"); })`, with `test` a local helper, the block after the return type was not recognised as a function body. The helper call was read as a nested test and gave the link `unrelated > [INV-01] fake` to a test that does not exist, so `check` passed a rule without a real test. Now the block after a `function`'s return type is a function body, as it already was without one, when the scan's type reader reads that type: names, type arguments (`Promise<void>`), unions and intersections, object, tuple and array types, string literals, function types, `keyof`/`typeof`. Arrow callbacks with a return type were already recognised. Not covered, read as before: type predicates (`x is T`, `asserts x`) and conditional or template literal return types (#232). In this repository no link changes (1,208 before and after).

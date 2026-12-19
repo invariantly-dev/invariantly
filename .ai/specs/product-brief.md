@@ -170,6 +170,8 @@ Owner decision 2026-12-17 (D42). `[DOCUMENT]` D42
 
 **State on 2026-12-18 (0.0.23).** 0.0.23 makes `probe record` refuse reports made under another statement of the probe's rule (D46, amending D45 C), so old reports can no longer restore *confirmed* after a statement change, and fixes `check` reading a helper called inside a test's callback as a nested test (#224). Step 14 (the manual run on the pilot) was done on 2026-12-18 (`.ai/specs/research/2026-12-18-probe-pilot-walkthrough.md`): probes have now been used once, by the owner, on one private pilot repository; they are still not validated with outside users and still advisory. -4 and -3 have been used once there; -2 to 0 need outside users.
 
+**State on 2026-12-19 (0.0.24).** 0.0.24 fixes a source of false links in `check`: a helper called inside a test callback written as a `function` with a return type is no longer read as a nested test (#228, PR #233; a fix of false evidence under D47). It changes nothing for probes and no step's state: -4 and -3 have been used once, on the pilot; -2 to 0 need outside users. The regression #230 and the limits #225, #229 and #232 stay open.
+
 Owner decision 2026-12-18 (D47): the project stops developing its own JavaScript/TypeScript grammar. The current scanner stays in production, frozen except for fixes of false evidence, lost correct links, significant regressions, pilot blockers and security; after the first pilot loop a bounded experiment compares an AST parser in the CLI, an AST parser as an optional adapter, and the frozen scanner supplemented with runner data. No parser implementation is approved. D42 stays the definition of success; the current priority is the first pilot loop.
 
 ## Scope
