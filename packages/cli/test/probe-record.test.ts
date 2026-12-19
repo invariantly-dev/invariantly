@@ -318,7 +318,7 @@ describe("the write: one exclusive create, the record re-read, one rename", () =
     const result = await recordProbe(options, { ...real, reread: async () => Buffer.from("{}") });
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toEqual([]);
-    expect(result.stderr.join("\n")).toContain("changed while probe record ran; nothing written");
+    expect(result.stderr.join("\n")).toMatch(/changed while probe record ran \(record again\)\nRecord: not written; .*invariants\.probes\.record\.json (does not exist|is unchanged)$/);
     expect(readdirSync(r.dir).filter((name) => name.includes("record"))).toEqual([]);
   }, SLOW);
 
@@ -340,7 +340,7 @@ describe("the write: one exclusive create, the record re-read, one rename", () =
     const result = await recordProbe(options, appearing(() => symlinkSync(outside, record)));
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toEqual([]);
-    expect(result.stderr.join("\n")).toContain("changed while probe record ran; nothing written");
+    expect(result.stderr.join("\n")).toMatch(/changed while probe record ran \(record again\)\nRecord: not written; .*invariants\.probes\.record\.json (does not exist|is unchanged)$/);
     expect(lstatSync(record).isSymbolicLink()).toBe(true);
     expect(readlinkSync(record)).toBe(outside);
     expect(readFileSync(outside, "utf8")).toBe("outside the repository\n");
@@ -354,7 +354,7 @@ describe("the write: one exclusive create, the record re-read, one rename", () =
     const result = await recordProbe(options, appearing(() => writeFileSync(record, large)));
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toEqual([]);
-    expect(result.stderr.join("\n")).toContain("changed while probe record ran; nothing written");
+    expect(result.stderr.join("\n")).toMatch(/changed while probe record ran \(record again\)\nRecord: not written; .*invariants\.probes\.record\.json (does not exist|is unchanged)$/);
     expect(readFileSync(record).equals(large)).toBe(true);
     expect(existsSync(join(r.dir, ".invariants.probes.record.json.tmp"))).toBe(false);
   }, SLOW);
@@ -363,7 +363,7 @@ describe("the write: one exclusive create, the record re-read, one rename", () =
     const { r, options } = ready();
     const result = await recordProbe(options, { ...real, rename: async () => { throw Object.assign(new Error("no"), { code: "EXDEV" }); } });
     expect(result).toMatchObject({ exitCode: 2, stdout: [] });
-    expect(result.stderr.join("\n")).toContain("cannot replace (EXDEV); nothing written");
+    expect(result.stderr.join("\n")).toMatch(/cannot replace \(EXDEV\)\nRecord: not written; .*invariants\.probes\.record\.json does not exist$/);
     expect(readdirSync(r.dir).filter((name) => name.includes("record"))).toEqual([]);
   }, SLOW);
 

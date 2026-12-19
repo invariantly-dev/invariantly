@@ -110,7 +110,7 @@ describe("A: a JUnit <error> is not a detection (probe record, pytest)", () => {
     expect(run.output.status).toBe(2);
     expect(run.output.stdout).toBe("");
     expect(run.record).toBeUndefined();
-    expect(run.output.stderr).toContain("nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp");
+    expect(run.output.stderr).toContain("\nRecord: not written; invariants.probes.record.json does not exist\nPlanted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)\n");
     expect(lineOf(run, PY_CART_TEST)).toMatch(/: it ended with an error, not a failed assertion /);
   }, SLOW);
 

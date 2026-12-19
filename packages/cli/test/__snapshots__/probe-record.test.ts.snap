@@ -3,10 +3,10 @@
 exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] a registry in a package: a report stamped for a sibling directory or with no directory is refused, one for the package accepted 1`] = `
 {
   "no directory": "<tmp>/reports/ok.json: its manifest records no directory, and the registry is in packages/a (stamp it again with this release)
-nothing written
+Record: not written; packages/a/invariants.probes.record.json does not exist
 ",
   "sibling": "<tmp>/reports/planted.json: its manifest records the directory packages/b, not the registry's directory packages/a or one below it
-nothing written
+Record: not written; packages/a/invariants.probes.record.json does not exist
 ",
 }
 `;
@@ -14,20 +14,23 @@ nothing written
 exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] both sides on one commit, two commits on one side, a probe or rule unknown, no probe file, an expect key naming no linked test 1`] = `
 {
   "expect names no linked test": "✖ invariants.probes.yaml: probe INV-01-no-clamp: expect names a test that is not an active linked test of INV-01: test/price.test.ts::no such test
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "no probe file": "no probe file: invariants.probes.yaml does not exist (write it beside the registry; see docs/commands.md, Record a probe)
+Record: not written; invariants.probes.record.json does not exist
 ",
   "one commit": "--correct and --violation: both were stamped on commit <planted7>; the planted violation must be its own commit
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "two commits on one side": "--correct: the reports were stamped on 2 different commits (<correct7>, <planted7>); give the reports of one commit
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "unknown probe": "probe INV-01-other is not in invariants.probes.yaml
+Record: not written; invariants.probes.record.json does not exist
 ",
   "unknown rule": "✖ invariants.probes.yaml: 1 problem(s)
   /probes/0/rule  names INV-07, which is not a rule of the registry beside it
+Record: not written; invariants.probes.record.json does not exist
 ",
 }
 `;
@@ -35,19 +38,19 @@ nothing written
 exports[`preconditions: each failure exits 2, prints nothing on stdout and writes nothing > [INV-38] reports without a sidecar, without the probe mark, marked on the correct side, or changed after stamping 1`] = `
 {
   "changed after stamping": "<tmp>/reports/planted.json: report changed after stamping (sha256 f237d98 ≠ 9818e82)
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "no probe mark": "<tmp>/reports/planted.json: --violation needs a report stamped with --probe INV-01-no-clamp; its manifest names no probe
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "no sidecar": "<tmp>/reports/planted.json: no provenance manifest at <tmp>/reports/planted.json.provenance.json (stamp the report with --probe INV-01-no-clamp on the commit it ran on)
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "planted on the correct side": "<tmp>/reports/planted.json: --correct needs a report of the correct code; its manifest names planted violation INV-01-no-clamp
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
   "wrong probe": "<tmp>/reports/planted.json: --violation needs a report stamped with --probe INV-01-no-clamp; its manifest names planted violation INV-01-other
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
 }
 `;
@@ -82,6 +85,7 @@ usage: invariantly probe record <probe-id> --correct <report>... --violation <re
 usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
 ",
   "probe record INV-01-no-clamp --correct <tmp>/reports/ok.json --violation <tmp>/reports/planted.json missing.yaml": "File not found: missing.yaml
+Record: not written; invariants.probes.record.json does not exist
 ",
   "probe record INV-01-no-clamp --violation <tmp>/reports/planted.json": "probe record needs --correct <report> and --violation <report>
 usage: invariantly probe record <probe-id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]
@@ -99,7 +103,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   detected      tests/test_cart.py::test_cart_total_non_negative (failure not compared; add expect to tell an assertion from a crash)
   detected      tests/test_price.py::test_discount_never_below_zero (failure not compared; add expect to tell an assertion from a crash)
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ",
 }
@@ -112,7 +116,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (assertion compared)
   detected      test/price.test.ts::[INV-01] discount never goes below zero (assertion compared)
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ",
 }
@@ -125,7 +129,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
   detected      test/price.test.ts::[INV-01] discount never goes below zero (failure not compared; add expect to tell an assertion from a crash)
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ",
 }
@@ -137,7 +141,8 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: tests differ between the runs: test/cart.test.ts differs between the correct commit, the planted commit and the work tree
   inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: tests differ between the runs: test/price.test.ts differs between the correct commit, the planted commit and the work tree
-nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+Record: not written; invariants.probes.record.json does not exist
+Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)
 ",
   "stdout": "",
 }
@@ -150,7 +155,8 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
     "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: violation not applied: none of src/price.ts (touches) differs between the two commits
   inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: violation not applied: none of src/price.ts (touches) differs between the two commits
-nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+Record: not written; invariants.probes.record.json does not exist
+Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)
 ",
     "stdout": "",
   },
@@ -160,7 +166,7 @@ nothing written: every linked test of INV-01 is inconclusive for planted violati
     "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   not detected  test/cart.test.ts::[INV-01] cart total stays non-negative: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
   not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: not detected by any linked test of INV-01
 ",
   },
@@ -173,7 +179,8 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: not executed in the violation run (environment or build failure?)
   inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: not executed in the violation run (environment or build failure?)
-nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+Record: not written; invariants.probes.record.json does not exist
+Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)
 ",
   "stdout": "",
 }
@@ -185,7 +192,8 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: failed for another reason: its failure message does not contain "expected 0 to be 1"; its earlier entry is kept
   inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: failed for another reason: its failure message does not contain "expected -4 to be +0"; its earlier entry is kept
-nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+Record: not written; invariants.probes.record.json is unchanged
+Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)
 ",
   "stdout": "",
 }
@@ -198,7 +206,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
   detected      test/price.test.ts::[INV-01] discount never goes below zero (failure not compared; add expect to tell an assertion from a crash)
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ",
 }
@@ -211,7 +219,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
   not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
 ",
 }
@@ -224,7 +232,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   not detected  test/cart.test.ts::[INV-01] cart total stays non-negative: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
   not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: not detected by any linked test of INV-01
 ",
 }
@@ -236,7 +244,8 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stderr": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   inconclusive  test/cart.test.ts::[INV-01] cart total stays non-negative: tests differ between the runs: test/helpers/assert.ts differs between the correct commit, the planted commit and the work tree
   inconclusive  test/price.test.ts::[INV-01] discount never goes below zero: tests differ between the runs: test/helpers/assert.ts differs between the correct commit, the planted commit and the work tree
-nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp
+Record: not written; invariants.probes.record.json does not exist
+Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)
 ",
   "stdout": "",
 }
@@ -249,7 +258,7 @@ exports[`the 1b acceptance probe: cases of the minimal example through the built
   "stdout": "probe INV-01-no-clamp (planted violation of INV-01), correct <correct7>, planted <planted7>:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
   not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
 ",
 }
@@ -258,13 +267,16 @@ Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
 exports[`the record file > [INV-37] [INV-38] refuses to overwrite a record it cannot read, a leftover temporary file, or a symbolic link 1`] = `
 {
   "leftover": ".invariants.probes.record.json.tmp: a leftover temporary file is in the way; remove it, then record again
-nothing written
+Record: not written; invariants.probes.record.json does not exist
 ",
-  "malformed": "invariants.probes.record.json: is not valid JSON; nothing written (fix or remove it by hand)
+  "malformed": "invariants.probes.record.json: is not valid JSON (fix or remove it by hand)
+Record: not written; invariants.probes.record.json is unchanged
 ",
-  "symlink": "invariants.probes.record.json: is a symbolic link; nothing written
+  "symlink": "invariants.probes.record.json: is a symbolic link
+Record: not written; invariants.probes.record.json is unchanged
 ",
-  "version": "invariants.probes.record.json: version 2 is not understood (expected 1); nothing written (fix or remove it by hand)
+  "version": "invariants.probes.record.json: version 2 is not understood (expected 1) (fix or remove it by hand)
+Record: not written; invariants.probes.record.json is unchanged
 ",
 }
 `;
