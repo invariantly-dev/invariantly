@@ -4,11 +4,11 @@ Extends: .ai/specs/2026-12-18-recorded-violation-probe.md
 
 Step of the definition of success (D42): **-4**, knowing what a test detects, without putting the user's code at risk.
 
-**Status: design only.** Records owner decision **D48** of 2026-12-18 (product brief, *Decisions*). This PR changes no code, no rule and no contract path. `probe.ts`, `probe-read.ts` and `invariants.yaml` are contract paths, so the implementation PR is a `contract-change` PR that the owner approves by hand. Two questions below (*Open questions*) are for the owner; the design is complete for either answer.
+**Status: design only.** Records owner decision **D48** of 2026-12-18 (product brief, *Decisions*). This PR changes no code, no rule and no contract path. `probe.ts`, `probe-read.ts` and `invariants.yaml` are contract paths, so the implementation PR is a `contract-change` PR that the owner approves by hand. The owner answered both questions of the design (Q1, Q2) on 2026-12-19, each as (a) (*Owner answers* below); no question is open.
 
 ## 📝 TLDR
 
-After a probe run the planted change can stay in the work tree: a revert that failed silently, a `git revert` of the wrong commit, an agent that stopped half way. `probe record` 0.0.23 still writes the record and prints that the tests detected the planted violation, because it compares files only between the correct and the planted commit and never looks at the work tree for the planted files. We propose one check: for every file that differs between the two commits, `probe record` compares the work tree with both versions. Equal to the correct commit's version: allowed. Equal to the planted commit's version, for any file: nothing is written, the paths are named, exit `2`. Neither, or unreadable: recommended the same refusal (Q1). The tool still changes no file of the user's, and the index and HEAD stay with the documented procedure, which now plants every probe in a separate worktree.
+After a probe run the planted change can stay in the work tree: a revert that failed silently, a `git revert` of the wrong commit, an agent that stopped half way. `probe record` 0.0.23 still writes the record and prints that the tests detected the planted violation, because it compares files only between the correct and the planted commit and never looks at the work tree for the planted files. We propose one check: for every file that differs between the two commits, `probe record` compares the work tree with both versions. Equal to the correct commit's version: allowed. Equal to the planted commit's version, for any file: nothing is written, the paths are named, exit `2`. Neither, or unreadable: the same refusal, with the reason. The tool still changes no file of the user's, and the index and HEAD stay with the documented procedure, which now plants every probe in a separate worktree.
 
 ## 📝 Owner decision D48 (2026-12-18)
 
@@ -38,7 +38,7 @@ The record's content is not wrong in that case: it is about the two stamped comm
 | 1 | HEAD, index and files are the correct version; the planted violation exists only in a separate worktree | **written** (as today) |
 | 2 | one planted file in the work tree is identical to its version in the planted commit | **refused**: nothing written, the path named, exit `2` |
 | 3 | the planted version is only in the index (staged); the file on disk is the correct version | **written** by the tool (it does not read the index); **stopped by the documented procedure** (its stop condition on `git status`) |
-| 4 | the planted change is on disk with an extra comment added | a *third version*: the tool does not say or imply that the planted violation is gone; **refused** under the recommended answer to Q1 |
+| 4 | the planted change is on disk with an extra comment added | a *third version*: the tool does not say or imply that the planted violation is gone; **refused**: nothing written, the path named with the reason, exit `2` |
 
 ## 📝 Proposed Solution
 
@@ -50,7 +50,7 @@ Runs in `probe record` after the preconditions (reports, sidecars, the two commi
 
 **How `touches` relates.** It does not narrow the set. `touches` stays what it is today: a statement by the person that at least one of these files must differ, used only for *violation not applied*. A planted commit that also changed a file outside `touches` (an import, a fixture, a forgotten edit) is still checked, because that file is just as planted. `touches` is not read by the work tree check at all, so a probe without `touches` is checked exactly as one with it.
 
-**Exempt paths** (Q2). Three kinds of path in the diff are not compared:
+**Exempt paths** (Q2, decided 2026-12-19). Three kinds of path in the diff are not compared:
 
 - the probe file beside the registry (`invariants.probes.yaml`), which the person may write in the same commit as the violation and must keep, or `probe record` cannot run;
 - the record file beside it (`invariants.probes.record.json`), which `probe record` itself replaces;
@@ -74,7 +74,7 @@ Added and deleted files fall out of the same table, with *absent* as a version:
 | **added** the file | absent | content | equals `C`: allowed | equals `P`: planted version; else third version |
 | **deleted** the file | content | absent | equals `P`: planted version (the planted deletion is still in the work tree) | equals `C`: allowed; else third version |
 
-**For the whole run.** If any file is *planted version in the work tree*, `probe record` refuses. If none is, but any file *cannot be confirmed*, it refuses too under the recommended answer to Q1. Otherwise it goes on to judge the tests exactly as 0.0.23 does.
+**For the whole run.** If any file is *planted version in the work tree*, `probe record` refuses. If none is, but any file *cannot be confirmed*, it refuses too. Otherwise it goes on to judge the tests exactly as 0.0.23 does.
 
 **A refusal:**
 
@@ -98,11 +98,11 @@ The words follow the probe spec's *Vocabulary*: *planted violation*, *probe*, *t
 
 **What the tool never does:** it never resets, restores, checks out, stashes, deletes or edits a file of the user's, and never writes outside the record file and its temporary file. It reads the files in the diff and nothing more. It reads neither the index nor HEAD, starts no `git` process, opens no network connection, makes no AI call and adds no dependency.
 
-### Q1: a third version, or a file that cannot be read
+### Q1: a third version, or a file that cannot be read (decided 2026-12-19: (a))
 
-The owner's order fixes one constraint: the tool must not state or imply that the planted violation was taken back. Two behaviours meet it.
+The owner answered (a) on 2026-12-19: `probe record` refuses. The comparison below is kept as the recorded reasoning. The owner's order fixed one constraint: the tool must not state or imply that the planted violation was taken back. Two behaviours meet it.
 
-| | (a) refuse, exit `2` (**recommended**) | (b) write, with a visible statement that the state could not be confirmed |
+| | (a) refuse, exit `2` (**decided**) | (b) write, with a visible statement that the state could not be confirmed |
 |---|---|---|
 | State 4 (planted change plus a comment) | refused: the person sees the path | written, exit `0` or `1`; a line says the file could not be confirmed |
 | A legitimate edit made after taking the violation back, before recording | refused (a false refusal); the person records from a work tree where the file equals the correct commit, which the documented procedure gives anyway | written, with the line |
@@ -113,7 +113,7 @@ The owner's order fixes one constraint: the tool must not state or imply that th
 
 A file that cannot be read is treated the same way and for the same reasons: the tool cannot see it, so it cannot say anything about it.
 
-D47 leans clearly to (a), but whether a false refusal is an acceptable cost is a product choice, so it is put to the owner as **Q1**.
+D47 leans clearly to (a), but whether a false refusal is an acceptable cost is a product choice, so it was put to the owner as **Q1**; the owner chose (a) on 2026-12-19.
 
 ### Not checked by the tool: the index and HEAD
 
@@ -196,17 +196,17 @@ A worktree shares `.git` with the main work tree, so the planted commit is reada
 - **Run interrupted before `probe record`:** the planted commit is still checked out in the main work tree (the old loop stopped after step 1): every planted file equals `P`, refused. HEAD is the planted commit, which the tool does not check; the file comparison is enough here.
 - **The planted commit modified the registry** (another rule's text, say): the registry is compared like any file; equal to `P`, refused. D46 still applies to the rule's own statement.
 - **The planted commit edited a linked test or a `depends` file:** compared like any file, and those tests are already *inconclusive: tests differ between the runs*; the refusal comes first.
-- **The correct and the planted commit are far apart** (not parent and child): every differing file is compared, so unrelated work done in between can give third versions or planted versions. Refused under Q1 (a); the procedure plants on the correct commit, so the diff is the violation only.
+- **The correct and the planted commit are far apart** (not parent and child): every differing file is compared, so unrelated work done in between can give third versions or planted versions. Refused; the procedure plants on the correct commit, so the diff is the violation only.
 - **A file the planted commit turned into a symbolic link, or a directory:** `W` or `P` unreadable for the comparison; *cannot be confirmed*, with the reason.
 - **A submodule pointer in the diff:** `readBlob` reads no gitlink, so both versions read as absent and equal; it never blocks. The tool does not enter submodules (a stated limit).
-- **Git filters** (`text=auto` is covered by CRLF → LF; `ident`, smudge filters, LFS pointers): the work tree bytes may differ from the blob; such a file is a third version. Refused under Q1 (a); stated in the docs.
+- **Git filters** (`text=auto` is covered by CRLF → LF; `ident`, smudge filters, LFS pointers): the work tree bytes may differ from the blob; such a file is a third version. Refused; stated in the docs.
 - **Case of file names** on a case-insensitive file system, a path renamed only in case by the planted commit: read through `workTreeState`, which follows the file system; the result may be *allowed* or *planted version* depending on the file system. Stated, not handled.
 - **The record file is absent:** a refusal leaves it absent.
 - **A leftover `.invariants.probes.record.json.tmp`:** unchanged behaviour; the work tree check runs before the temporary file is created, so a refusal does not touch it.
 
 ## 📝 Risks & Impact Review
 
-- **False refusals** under Q1 (a): a legitimate edit after taking the violation back blocks recording. Mitigation: the procedure records from a work tree that is the correct commit. Measure in the next pilot run: count refusals for a third version that were not a planted change.
+- **False refusals** (the accepted cost of Q1): a legitimate edit after taking the violation back blocks recording. Mitigation: the procedure records from a work tree that is the correct commit. Measure in the next pilot run: count refusals for a third version that were not a planted change.
 - **More reading:** `probe record` reads every file in the diff from the work tree and from both commits, each at most 64 MiB. A planted commit is small by design; no count limit is proposed. INV-37's list of files it reads grows (*Rules* below).
 - **False comfort from a passing check:** it says only that no differing file is visible as planted on disk. The index, HEAD, untracked files the planted commit did not track, and files outside the diff are not seen. The output therefore says nothing when the check passes, and the docs list what it does not see.
 - **Output change:** scripts that parse `✔ … entries written` or `nothing written` break; there is no `--json` to point them to. `probe record` is advisory and recent (0.0.21); the CHANGELOG names the change.
@@ -216,7 +216,7 @@ A worktree shares `.git` with the main work tree, so the planted commit is reada
 ### Capability: violation-probe
 
 #### MODIFIED Requirement: Recording a probe
-The system SHALL, before judging any linked test, compare the work tree with the correct and the planted commit for every path whose bytes differ between the two commits (added, deleted or modified; all paths, not only `touches`; except the probe file, the record file and every `patch` path of the probe file), and SHALL write nothing and exit `2`, naming every path, when any file in the work tree is equal to its version in the planted commit (for a file the planted commit deleted: absent), or (Q1 a) is equal to neither version or cannot be read. It SHALL NOT read the index or HEAD for this, and SHALL NOT change, restore or delete any file but the record file and its temporary file. The existing scenarios stay.
+The system SHALL, before judging any linked test, compare the work tree with the correct and the planted commit for every path whose bytes differ between the two commits (added, deleted or modified; all paths, not only `touches`; except the probe file, the record file and every `patch` path of the probe file), and SHALL write nothing and exit `2`, naming every path, when any file in the work tree is equal to its version in the planted commit (for a file the planted commit deleted: absent), or is equal to neither version or cannot be read. It SHALL NOT read the index or HEAD for this, and SHALL NOT change, restore or delete any file but the record file and its temporary file. The existing scenarios stay.
 
 ##### Scenario: Violation only in a separate worktree (state 1)
 - WHEN the main work tree holds the correct commit's version of every planted file and the planted commit was made in another worktree
@@ -240,7 +240,7 @@ The system SHALL, before judging any linked test, compare the work tree with the
 
 ##### Scenario: Third version (state 4)
 - WHEN a planted file in the work tree equals neither commit's version (the planted change with a comment added)
-- THEN no output says or implies that the planted violation is gone, and (Q1 a) nothing is written and the exit code is `2`
+- THEN no output says or implies that the planted violation is gone, nothing is written and the exit code is `2`
 
 ##### Scenario: Added and deleted files
 - WHEN the planted commit added a file and deleted another
@@ -248,7 +248,7 @@ The system SHALL, before judging any linked test, compare the work tree with the
 
 ##### Scenario: Unreadable file
 - WHEN a planted file in the work tree is a symbolic link, not a regular file, larger than 64 MiB, or cannot be read
-- THEN the reason is named, and (Q1 a) nothing is written and the exit code is `2`
+- THEN the reason is named, nothing is written and the exit code is `2`
 
 ##### Scenario: Identical in both commits
 - WHEN a path is in the tree diff only because its mode changed
@@ -278,23 +278,25 @@ The system SHALL end every run of `probe record` with a `Record:` line saying wh
 
 **Rules to propose in the implementation PR** (the owner approves the final text):
 
-- **INV-37 (statement change):** the files `probe record` reads gain *the files that differ between the correct and the planted commit, in the work tree and in both commits*; it still never opens a `patch`. Add: it writes nothing while a file in the work tree equals its version in the planted commit (and, under Q1 a, while one equals neither or cannot be read), and it never changes, restores or deletes a file but the record file and its temporary file.
+- **INV-37 (statement change):** the files `probe record` reads gain *the files that differ between the correct and the planted commit, in the work tree and in both commits*; it still never opens a `patch`. Add: it writes nothing while a file in the work tree equals its version in the planted commit (and while one equals neither or cannot be read), and it never changes, restores or deletes a file but the record file and its temporary file.
 - **INV-38 (statement change):** exit `2` also when the work tree check refuses; every run says on its own line whether the record was written.
 
 ## 📝 Decisions in play
 
-D48 (this change), D46 and D45 (unchanged; the check runs before them), D44 (the probe design), D47 points 4 and 5 (the basis for Q1), D05 and R01 (no repository code run, no product file edited), D13 and R03 (no AI), D42 step -4.
+D48 (this change), D46 and D45 (unchanged; the check runs before them), D44 (the probe design), D47 points 4 and 5 (the basis for the answer to Q1), D05 and R01 (no repository code run, no product file edited), D13 and R03 (no AI), D42 step -4.
 
-## 📝 Open questions
+## 📝 Owner answers (2026-12-19)
 
-| # | Question | Options | Recommendation |
+Both questions were answered by the owner on 2026-12-19, each as recommended. No question is open.
+
+| # | Question | Options | Owner answer (project owner, 2026-12-19) |
 |---|---|---|---|
-| Q1 | When a planted file in the work tree is a third version, or cannot be read, does `probe record` refuse or write? | (a) refuse, exit `2`, nothing written; (b) write, with a line saying that the state of the named files could not be confirmed, exit code by outcome | **(a)**, from D47 points 4 and 5 (*Q1* above). Cost: a false refusal after a legitimate edit. |
-| Q2 | Are the probe file, the record file and the `patch` files exempt from the work tree check? | (a) exempt, by path, never opened; (b) no exemption: every differing path is compared | **(a).** Without it, a probe file written in the planted commit and kept refuses every run, and comparing a `patch` would mean opening it, which INV-37 forbids. These are probe material, not the planted violation. |
+| Q1 | When a planted file in the work tree is a third version, or cannot be read, does `probe record` refuse or write? | (a) refuse, exit `2`, nothing written; (b) write, with a line saying that the state of the named files could not be confirmed, exit code by outcome | **(a).** `probe record` refuses: nothing written, the paths named with the reason, exit `2`. Reasoning: D47 points 4 and 5 (*Q1* above); the accepted cost is a false refusal after a legitimate edit. |
+| Q2 | Are the probe file, the record file and the `patch` files exempt from the work tree check? | (a) exempt, by path, never opened; (b) no exemption: every differing path is compared | **(a).** The probe file, the record file and every `patch` path named in the probe file are exempt, by path only, never opened. Reasoning: a probe file written in the planted commit and kept would otherwise refuse every run, and comparing a `patch` would mean opening it, which INV-37 forbids; these are probe material, not the planted violation. |
 
 ## 📋 Phasing
 
-One implementation PR (`contract-change`), after the owner answers Q1 and Q2.
+One implementation PR (`contract-change`). Q1 and Q2 were answered on 2026-12-19; nothing in the design waits for the owner.
 
 | Phase | What ships | Acceptance probe |
 |---|---|---|
@@ -309,13 +311,13 @@ One implementation PR (`contract-change`), after the owner answers Q1 and Q2.
    - partial revert: one of three planted files left: refused, only that one named;
    - a run interrupted before record (planted commit still checked out): refused;
    - state 3: planted version staged, file on disk correct: written;
-   - state 4: planted change plus a comment: no wording of a taken-back violation; per Q1;
+   - state 4: planted change plus a comment: no wording of a taken-back violation; refused, path named with the reason, exit `2`;
    - a result of *not detected* with a clean work tree: written, exit `1`;
    - an added file and a deleted file, each left planted and each taken back;
-   - an unreadable file (a symbolic link; a directory in place of the file);
+   - an unreadable file (a symbolic link; a directory in place of the file): refused, the reason named, exit `2`;
    - a mode-only change: never refuses;
    - existing record preserved on refusal, byte for byte, and no temporary file left;
-   - the exempt paths (per Q2) do not refuse;
+   - the exempt paths (the probe file, the record file, every `patch` path) do not refuse, and none of them is opened;
    - a grep of every output for the probe spec's *never used* words, and for *reverted*, *restored*, *clean* and *safe*.
 3. **Output.** The `Record:` line on every exit; update the goldens.
 4. **Docs.** `docs/getting-started.md` and `docs/commands.md`: the procedure, the stop conditions, the new output, what the check does not see; CHANGELOG.
