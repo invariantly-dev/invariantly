@@ -1,0 +1,8 @@
+summary: Nested suites with the same inner suite name and the same test title, and an outer suite name used twice.
+issues: []
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "a > inner > [INV-01] t", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: "b > inner > [INV-02] t", rules: [INV-02], runs: true }
+  - { file: test/a.test.ts, name: "a > [INV-03] t", rules: [INV-03], runs: true }
+deviations: []

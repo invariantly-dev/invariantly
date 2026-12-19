@@ -1,0 +1,10 @@
+summary: >-
+  #225. A local helper named like a runner function, called at top level and in a suite's callback, outside any
+  test's callback; it registers nothing.
+issues: [225]
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "s > [INV-01] real", rules: [INV-01], runs: true }
+deviations:
+  - { class: "false", file: test/a.test.ts, name: "[INV-01] top", rule: INV-01, issue: 225 }
+  - { class: "false", file: test/a.test.ts, name: "s > [INV-01] in suite", rule: INV-01, issue: 225 }

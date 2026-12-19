@@ -1,0 +1,11 @@
+summary: >-
+  Locally declared functions named describe and it shadow the runner names: the local describe never calls its
+  body, the local it registers a test with the runner's test.
+issues: [225]
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "[INV-02] registered by the local it", rules: [INV-02], runs: true }
+  - { file: test/a.test.ts, name: "[INV-03] plain", rules: [INV-03], runs: true }
+deviations:
+  # The local describe is a helper named like a runner function, called outside any test callback (#225).
+  - { class: "false", file: test/a.test.ts, name: "disabled group > [INV-01] never registered", rule: INV-01, issue: 225 }

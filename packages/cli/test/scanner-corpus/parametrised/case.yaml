@@ -1,0 +1,23 @@
+summary: >-
+  Parametrised tests: it.each with %i, test.each with $a, it.for, describe.each, a for loop with a template title,
+  a template title with a constant, and a template title without a placeholder.
+issues: []
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "[INV-01] doubles 1", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: "[INV-01] doubles 2", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: "[INV-02] keeps 1", rules: [INV-02], runs: true }
+  - { file: test/a.test.ts, name: "[INV-02] keeps 2", rules: [INV-02], runs: true }
+  - { file: test/a.test.ts, name: "[INV-03] reads x", rules: [INV-03], runs: true }
+  - { file: test/a.test.ts, name: "[INV-03] reads y", rules: [INV-03], runs: true }
+  - { file: test/a.test.ts, name: "region eu > [INV-04] taxes", rules: [INV-04], runs: true }
+  - { file: test/a.test.ts, name: "region us > [INV-04] taxes", rules: [INV-04], runs: true }
+  - { file: test/a.test.ts, name: "[INV-05] loop 1", rules: [INV-05], runs: true }
+  - { file: test/a.test.ts, name: "[INV-05] loop 2", rules: [INV-05], runs: true }
+  - { file: test/a.test.ts, name: "[INV-06] template fixed", rules: [INV-06], runs: true }
+  - { file: test/a.test.ts, name: "[INV-07] plain template", rules: [INV-07], runs: true }
+deviations:
+  - { class: "ambiguous", file: test/a.test.ts, name: "[INV-05] loop 1", rule: INV-05, note: "A title that is not a plain string literal cannot be named (docs/format.md, Test identifiers, vitest); the marker still links the rule." }
+  - { class: "ambiguous", file: test/a.test.ts, name: "[INV-05] loop 2", rule: INV-05, note: "A title that is not a plain string literal cannot be named (docs/format.md, Test identifiers, vitest); the marker still links the rule." }
+  - { class: "ambiguous", file: test/a.test.ts, name: "[INV-06] template fixed", rule: INV-06, note: "A title that is not a plain string literal cannot be named (docs/format.md, Test identifiers, vitest); the marker still links the rule." }
+  - { class: "ambiguous", file: test/a.test.ts, name: "[INV-07] plain template", rule: INV-07, note: "A title that is not a plain string literal cannot be named (docs/format.md, Test identifiers, vitest); the marker still links the rule." }

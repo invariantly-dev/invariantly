@@ -1,0 +1,17 @@
+import { test } from "vitest";
+
+function describe(name: string, body: () => void): void {
+  // A grouping helper that never calls its body.
+}
+
+describe("disabled group", () => {
+  test("[INV-01] never registered", () => {});
+});
+
+function it(name: string, body: () => void): void {
+  test(name, body);
+}
+
+it("[INV-02] registered by the local it", () => {});
+
+test("[INV-03] plain", () => {});

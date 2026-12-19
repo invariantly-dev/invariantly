@@ -1,0 +1,8 @@
+summary: >-
+  A test file with an unterminated template literal, which the runner cannot load (it registers no test from it),
+  beside a valid file.
+issues: []
+runner: vitest
+expected:
+  - { file: test/ok.test.ts, name: "[INV-03] fine", rules: [INV-03], runs: true }
+deviations: []

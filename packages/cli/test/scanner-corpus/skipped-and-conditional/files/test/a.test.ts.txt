@@ -1,0 +1,15 @@
+import { describe, it } from "vitest";
+
+it("[INV-01] runs", () => {});
+it.skip("[INV-02] skipped", () => {});
+it.todo("[INV-03] todo");
+it.skipIf(true)("[INV-04] skipIf true", () => {});
+it.runIf(false)("[INV-05] runIf false", () => {});
+it.skipIf(false)("[INV-06] skipIf false", () => {});
+it.runIf(true)("[INV-07] runIf true", () => {});
+
+describe.skip("off", () => {
+  it("[INV-08] inside a skipped suite", () => {});
+});
+
+it.skipIf(process.env.CORPUS_FLAG === "1")("[INV-09] skipIf decided at run time", () => {});

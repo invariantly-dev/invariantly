@@ -1,0 +1,11 @@
+summary: >-
+  #229. A test registered in a function called at once in a test's arguments; the runner registers it at file
+  level during collection, not under the outer test.
+issues: [229]
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "[INV-01] inner", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: outer, rules: [], runs: true }
+deviations:
+  - { class: "false", file: test/a.test.ts, name: "outer > [INV-01] inner", rule: INV-01, issue: 229 }
+  - { class: "lost", file: test/a.test.ts, name: "[INV-01] inner", rule: INV-01, issue: 229 }

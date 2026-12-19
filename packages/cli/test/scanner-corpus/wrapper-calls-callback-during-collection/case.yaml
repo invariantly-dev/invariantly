@@ -1,0 +1,10 @@
+summary: >-
+  #230. A wrapper in a test's arguments calls its callback during collection, and the callback registers a test;
+  the runner registers it at file level.
+issues: [230]
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "[INV-01] inner", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: outer, rules: [], runs: true }
+deviations:
+  - { class: "lost", file: test/a.test.ts, name: "[INV-01] inner", rule: INV-01, issue: 230 }

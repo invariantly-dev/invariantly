@@ -1,0 +1,12 @@
+/** @jsxRuntime classic */
+/** @jsx h */
+import { it } from "vitest";
+
+function h(type, props, ...children) {
+  return { type, props, children };
+}
+
+it("[INV-03] renders a list", () => {
+  const el = <ul>{[1, 2].map((n) => <li key={n}>{n}</li>)}</ul>;
+  if (!el) throw new Error("el");
+});

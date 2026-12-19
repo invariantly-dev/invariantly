@@ -1,0 +1,12 @@
+import pytest
+
+
+@pytest.mark.invariant("INV-01")
+def test_quick():
+    pass
+
+
+@pytest.mark.slow
+@pytest.mark.invariant("INV-02")
+def test_slow():
+    pass

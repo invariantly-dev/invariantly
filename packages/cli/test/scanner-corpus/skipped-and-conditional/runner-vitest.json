@@ -1,0 +1,72 @@
+{
+  "producedBy": "node packages/cli/test/scanner-corpus/collect-vitest.mjs (vitest run --reporter=json, CI unset)",
+  "runner": "vitest/5.1.2 linux-arm64 node-v22.23.5",
+  "node": "v22.23.5",
+  "files": [
+    {
+      "file": "test/a.test.ts",
+      "status": "passed"
+    },
+    {
+      "file": "test/only.test.ts",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-01] runs",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-02] skipped",
+      "status": "skipped"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-03] todo",
+      "status": "todo"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-04] skipIf true",
+      "status": "skipped"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-05] runIf false",
+      "status": "skipped"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-06] skipIf false",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-07] runIf true",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "off > [INV-08] inside a skipped suite",
+      "status": "skipped"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-09] skipIf decided at run time",
+      "status": "passed"
+    },
+    {
+      "file": "test/only.test.ts",
+      "name": "[INV-10] only",
+      "status": "passed"
+    },
+    {
+      "file": "test/only.test.ts",
+      "name": "[INV-11] beside only",
+      "status": "skipped"
+    }
+  ]
+}

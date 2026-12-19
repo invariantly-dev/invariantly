@@ -1,0 +1,28 @@
+{
+  "producedBy": "node packages/cli/test/scanner-corpus/collect-vitest.mjs (vitest run --reporter=json, CI unset)",
+  "runner": "vitest/5.1.2 linux-arm64 node-v22.23.5",
+  "node": "v22.23.5",
+  "files": [
+    {
+      "file": "test/a.test.ts",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "file": "test/a.test.ts",
+      "name": "cart > [INV-01] keeps the total",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-02] extended twice",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "plain > [INV-03] on the base function",
+      "status": "passed"
+    }
+  ]
+}

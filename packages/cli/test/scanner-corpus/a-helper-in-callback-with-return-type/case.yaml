@@ -1,0 +1,9 @@
+summary: >-
+  Case A, the #228 reproduction. A local helper named like a runner function is called inside a test callback
+  written as a function with a return type; the helper registers nothing.
+issues: [228]
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: unrelated, rules: [], runs: true }
+  - { file: test/a.test.ts, name: "[INV-01] real", rules: [INV-01], runs: true }
+deviations: []

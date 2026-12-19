@@ -1,0 +1,6 @@
+import { it } from "vitest";
+const test = (x: string, y: string) => ({ x, y });
+it("unrelated", function (): 1 extends number ? void : never {
+  test("[INV-03] fake", "ok");
+});
+it("[INV-03] real", () => {});

@@ -1,0 +1,73 @@
+{
+  "producedBy": "node packages/cli/test/scanner-corpus/collect-vitest.mjs (vitest run --reporter=json, CI unset)",
+  "runner": "vitest/5.1.2 linux-arm64 node-v22.23.5",
+  "node": "v22.23.5",
+  "files": [
+    {
+      "file": "test/a.test.ts",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-01] doubles 1",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-01] doubles 2",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-02] keeps 1",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-02] keeps 2",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-03] reads x",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-03] reads y",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "region eu > [INV-04] taxes",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "region us > [INV-04] taxes",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-05] loop 1",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-05] loop 2",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-06] template fixed",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.ts",
+      "name": "[INV-07] plain template",
+      "status": "passed"
+    }
+  ]
+}

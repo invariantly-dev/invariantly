@@ -1,0 +1,19 @@
+/** @jsxRuntime classic */
+/** @jsx h */
+import { describe, it } from "vitest";
+
+function h(type: string, props: unknown, ...children: unknown[]) {
+  return { type, props, children };
+}
+const same = <T,>(x: T): T => x;
+
+describe("view", () => {
+  it("[INV-01] renders a link", () => {
+    const el = <a href="/x">go</a>;
+    if (same(el) !== el) throw new Error("same");
+  });
+  it("[INV-02] renders text with a brace", () => {
+    const el = <p>{"}"} and it("[INV-09] text, not a call") here</p>;
+    if (!el) throw new Error("el");
+  });
+});
