@@ -87,7 +87,7 @@ function refused(out: Output, r: Repository, before: Buffer | undefined, parts: 
   else expect(after!.equals(before)).toBe(true);
   const lines = out.stderr.split("\n");
   for (const test of [CART_TEST, PRICE_TEST]) expect(lines).toContain(reasonLine(test, parts, before !== undefined));
-  expect(out.stderr).toContain(`nothing written: every linked test of INV-01 is inconclusive for planted violation ${PROBE}`);
+  expect(out.stderr).toContain(`\nRecord: not written; invariants.probes.record.json ${before === undefined ? "does not exist" : "is unchanged"}\nPlanted violation ${PROBE}: no linked test of INV-01 could be judged (2 inconclusive)\n`);
   for (const word of NEVER) expect(out.stderr).not.toMatch(word);
 }
 

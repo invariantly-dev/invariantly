@@ -152,31 +152,64 @@ Optional keys: `depends` lists files the tests rely on (a helper, a fixture, the
 
 ### 2. Run the loop
 
+Plant the violation only in a separate worktree. The work tree you commit and merge from never contains it; the planted commit is never pushed and never merged.
+
 ```bash
-# 0. correct code, committed: run the tests and stamp the report
+# 0. Before anything is planted, in the main work tree, on the correct commit:
+npx @invariantly/cli check --json > "$TMP/before.json"
+#    STOP unless probes.tests lists the probe id, its rule and every linked test you expect it to judge.
+git status --porcelain
+#    STOP unless this prints nothing (no change on disk, none staged).
 npx vitest run --reporter=json --outputFile="$TMP/ok.json"
 npx @invariantly/cli stamp "$TMP/ok.json"
 
-# 1. plant the violation by hand, commit it, run the tests again (they are expected to fail)
-git commit -am "probe INV-01-no-clamp (planted, to be taken back)"
+# 1. Plant the violation in a separate worktree, never in the main one.
+git worktree add --detach "$TMP/probe-INV-01" HEAD
+cd "$TMP/probe-INV-01"
+#    apply the violation by hand (or: git apply <patch>), then:
+git commit -am "probe INV-01-no-clamp (planted, never merged)"
 npx vitest run --reporter=json --outputFile="$TMP/planted.json"
 npx @invariantly/cli stamp "$TMP/planted.json" --probe INV-01-no-clamp
+cd -
 
-# 2. take the violation back, record, commit the record
-git revert --no-edit HEAD        # the probe commit need not reach your main branch
+# 2. Record from the main work tree.
+git status --porcelain
+#    STOP unless this prints nothing.
 npx @invariantly/cli probe record INV-01-no-clamp --correct "$TMP/ok.json" --violation "$TMP/planted.json"
+#    STOP on exit 2; read the Record: line.
+git worktree remove --force "$TMP/probe-INV-01"
 git add invariants.probes.record.json && git commit -m "record probe INV-01-no-clamp"
 ```
 
-Keep the reports outside the repository (`$TMP` here): they are not committed, only their hashes go into the record. `probe record` prints one line per linked test and exits `0` when every linked test detected the planted violation:
+Stop when:
+
+1. `check` does not list the probe id, its rule, or the linked tests you expect (a missing or misspelled probe file, a rule id that is not in the registry, a test that is not linked): fix the probe file first. `stamp --probe` checks only the syntax of the id, not that the probe exists.
+2. `git status --porcelain` prints anything before planting or before recording. This is the check for the index and for files `probe record` does not compare.
+3. `probe record` exits `2`: nothing was written; do what the reason says. For a planted file in the work tree, make it equal to the correct commit by hand, or record from a fresh worktree of the correct commit; the tool does neither.
+4. Never push or merge the planted commit. It stays in `.git` by its id (the record names it) until your own `git gc` removes it; `probe record` does not need it afterwards.
+
+A worktree shares `.git` with the main work tree, so `probe record` reads the planted commit from the main one. The old loop in a single work tree (plant, commit, `git revert`) still works; `probe record` (unreleased) refuses when a planted file is visibly left behind in the work tree, but it does not check the index.
+
+Keep the reports outside the repository (`$TMP` here): they are not committed, only their hashes go into the record. `probe record` prints one line per linked test, then a `Record:` line that says whether the record file was written, and a last line that says what the tests detected. It exits `0` when every linked test detected the planted violation:
 
 ```text
 probe INV-01-no-clamp (planted violation of INV-01), correct 5aff454, planted 93c2593:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
   detected      test/price.test.ts::[INV-01] discount never goes below zero (failure not compared; add expect to tell an assertion from a crash)
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 2 of 2 linked tests of INV-01
 ```
+
+**Before it judges any test**, `probe record` compares the work tree with both commits, for every file whose bytes differ between the correct and the planted commit (not only `touches`). A file must equal its version in the correct commit. If one equals its version in the planted commit (for a file the planted commit deleted: if it is absent), equals neither version, or cannot be read, nothing is written, no test is judged, and it exits `2`, naming each file:
+
+```text
+✖ planted violation INV-01-no-clamp is still in the work tree:
+  src/price.ts: equal to its version in the planted commit 93c2593
+Record: not written; invariants.probes.record.json does not exist
+Planted violation INV-01-no-clamp: no test judged; record again when every listed file equals its version in the correct commit 5aff454
+```
+
+The probe file, the record file and every `patch` the probe file names are not compared (and not opened for it). When the comparison passes, it prints nothing of its own: it does **not** see the index (staged changes), which commit HEAD is, untracked files the planted commit did not track, or files outside the diff of the two commits. Git filters (`ident`, smudge filters, LFS) can make an unchanged file look like a third version, and on a case-insensitive file system a rename only in case may compare either way. That is why the procedure keeps its `git status` stop conditions.
 
 A test can also be *inconclusive* (the test files differ between the two runs, the correct run was not green for it, the violation was not applied, it was not executed in the violation run, it failed for another reason than `expect` names, or, since 0.0.22, it ended with a JUnit `<error>` only, such as a pytest fixture failing on setup, and the probe has no `expect` for it). An inconclusive test gets no entry; fix what the reason names and run the loop again.
 

@@ -144,14 +144,17 @@ const HELP_PROBE = `  invariantly probe record <probe-id> --correct <report>... 
                                          result to invariants.probes.record.json beside the
                                          registry, with a fingerprint of each test file and the
                                          probe's depends files; an inconclusive test gets no entry.
-                                         Applies, reverts and runs nothing; reads .git, runs no
-                                         git; no agent, no network; may run in CI
+                                         Writes nothing while a file that differs between the two
+                                         commits is not, in the work tree, its version in the
+                                         correct commit. Applies, reverts and runs nothing; reads
+                                         .git, runs no git; no agent, no network; may run in CI
   invariantly --version`;
 const HELP_PROBE_EXIT = `  probe     0 an entry written for every linked test and each detected the planted
             violation, 1 the record written and at least one linked test not detected or
             inconclusive, 2 usage error, registry, probe file, record file or report unreadable
             or invalid, a report without a matching provenance manifest, the wrong probe or
-            commit, or every linked test inconclusive (nothing written). Failures print nothing
+            commit, a planted file still in the work tree, or every linked test inconclusive
+            (nothing written). Every run ends with a Record: line. Failures print nothing
             to stdout.
 --json documents carry`;
 const HELP_STAMP_EXIT = `  stamp     0 every report stamped, 2 usage error, HEAD unreadable, a directory that cannot

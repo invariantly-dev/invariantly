@@ -39,7 +39,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
   "case 1 after 1+8 (touches)": {
     "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
-      "last": "nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp",
+      "last": "Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)",
       "status": 2,
     },
     "warnings": [],
@@ -47,7 +47,7 @@ exports[`phase 2 gating acceptance probe: cases 1 to 12 through the built CLI an
   "case 1 after 1+9": {
     "line": "Probes: 2 of 2 linked tests confirmed by a planted violation (0 assertion compared, 2 failure not compared); 0 need re-confirmation; 0 not confirmed (1 of 1 rules probed).",
     "record": {
-      "last": "nothing written: every linked test of INV-01 is inconclusive for planted violation INV-01-no-clamp",
+      "last": "Planted violation INV-01-no-clamp: no linked test of INV-01 could be judged (2 inconclusive)",
       "status": 2,
     },
     "warnings": [],
