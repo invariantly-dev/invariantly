@@ -320,23 +320,43 @@ invariantly probe record <probe-id> --correct <report>... --violation <report>..
 
 `check --report` says a rule's linked tests ran. It does not say whether a test would fail if the code violated the rule. A **probe** is one named, deliberate violation of one rule that you plant by hand, run your tests against, and take back. `probe record` reads the stamped reports of the correct run and of the run with the planted violation and records, **per linked test**, whether that test detected it, with a fingerprint of the files the result depends on. A probe shows that a test detected one named violation, never that the test is sufficient: it says nothing about other ways to break the rule.
 
-invariantly applies nothing, reverts nothing and runs nothing. You (or your agent) do the loop; `probe record` only reads and writes one file:
+invariantly applies nothing, reverts nothing and runs nothing. You (or your agent) do the loop; `probe record` only reads and writes one file. Plant the violation only in a separate worktree, so the work tree you commit and merge from never contains it:
 
 ```bash
-# 0. correct code, committed
+# 0. Before anything is planted, in the main work tree, on the correct commit:
+npx @invariantly/cli check --json > "$TMP/before.json"
+#    STOP unless probes.tests lists the probe id, its rule and every linked test you expect it to judge.
+git status --porcelain
+#    STOP unless this prints nothing (no change on disk, none staged).
 pnpm exec vitest run --reporter=json --outputFile="$TMP/ok.json"
 npx @invariantly/cli stamp "$TMP/ok.json"
 
-# 1. plant the violation the probe describes, commit it
-git commit -am "probe INV-01-no-clamp (planted, to be reverted)"
+# 1. Plant the violation in a separate worktree, never in the main one.
+git worktree add --detach "$TMP/probe-INV-01" HEAD
+cd "$TMP/probe-INV-01"
+#    apply the violation by hand (or: git apply <patch>), then:
+git commit -am "probe INV-01-no-clamp (planted, never merged)"
 pnpm exec vitest run --reporter=json --outputFile="$TMP/planted.json"   # expected to fail
 npx @invariantly/cli stamp "$TMP/planted.json" --probe INV-01-no-clamp
+cd -
 
-# 2. take the violation back, record, commit the record
-git revert --no-edit HEAD        # or git reset; the probe commit need not reach the main branch
+# 2. Record from the main work tree.
+git status --porcelain
+#    STOP unless this prints nothing.
 npx @invariantly/cli probe record INV-01-no-clamp --correct "$TMP/ok.json" --violation "$TMP/planted.json"
+#    STOP on exit 2; read the Record: line.
+git worktree remove --force "$TMP/probe-INV-01"
 git add invariants.probes.record.json && git commit -m "record probe INV-01-no-clamp"
 ```
+
+The stop conditions:
+
+1. `check` does not list the probe id, its rule, or the linked tests you expect (a missing or misspelled probe file, a rule id that is not in the registry, a test that is not linked): fix the probe file first. `stamp --probe` checks the syntax of the id only; it opens no probe file.
+2. `git status --porcelain` prints anything before planting or before recording: stop. This is the check for the index and for files `probe record` does not compare.
+3. `probe record` exits `2`: nothing was written; do what the reason says. For a planted file in the work tree, make it equal to the correct commit by hand, or record from a fresh worktree of the correct commit; the tool does neither.
+4. The planted commit is never pushed and never merged. It stays in `.git` by its id (the record names it) until your own `git gc` removes it, which `probe record` does not need afterwards. A pull request that carries only probe material can be guarded by an allowed-paths condition in your own CI (the probe file, the record file, the `patch` files); invariantly ships no such workflow.
+
+A worktree shares `.git` with the main work tree, so `probe record` reads the planted commit from the main one. The old loop in one work tree (plant, commit, `git revert`) still works; `probe record` now refuses when a planted file is visibly left behind in the work tree ([the work tree check](#the-work-tree-check)), but the index is not checked.
 
 ### The probe file: `invariants.probes.yaml`
 
@@ -374,13 +394,46 @@ Paths are relative to the probe file's directory, with `/` separators: no leadin
 
 ### What it reads, and the preconditions
 
-`probe record` reads the registry (`[file]`, default `./invariants.yaml`), the probe file and the record file beside it, the test files `check` scans (to find the linked tests of the rule, exactly as `check` links them), the named reports and their sidecars, the files listed in `depends`, and `.git` (through the same reader as `check --base`, no `git` process) for the linked test files, the `depends` files, the paths that differ between the two recorded commits, and (since 0.0.23) the registry at each of the two recorded commits. It never opens `patch` or a path named inside a report. It starts no process, makes no network or AI call, and reads no environment variable and no credential. It is plain code like `stamp`, so it may run in CI, though the loop is meant to be run by hand.
+`probe record` reads the registry (`[file]`, default `./invariants.yaml`), the probe file and the record file beside it, the test files `check` scans (to find the linked tests of the rule, exactly as `check` links them), the named reports and their sidecars, the files listed in `depends`, and `.git` (through the same reader as `check --base`, no `git` process) for the linked test files, the `depends` files, the paths that differ between the two recorded commits, (since 0.0.23) the registry at each of the two recorded commits, and (unreleased) every file that differs between the two recorded commits, in the work tree and in both commits ([the work tree check](#the-work-tree-check)). It never opens `patch` or a path named inside a report. It starts no process, makes no network or AI call, and reads no environment variable and no credential. It is plain code like `stamp`, so it may run in CI, though the loop is meant to be run by hand.
 
 Each of these exits `2` and writes nothing:
 
 1. **Stamped reports.** Up to 32 reports per side, in the formats `check --report` reads (Vitest/Jest JSON, JUnit XML; `--report-root` as for `check --report`). Every report needs a sidecar from [`stamp`](#stamp-a-runner-report-stamp) whose hash and size match the report, and, for a registry below the repository's root, whose `directory` is the registry's directory or one below it. The commit is taken from the manifest, not compared with HEAD: the planted commit is usually taken back by then.
 2. **The two sides.** All `--correct` reports share one commit and name no probe; all `--violation` reports share one commit and were stamped with `--probe <probe-id>`. The two commits differ, and both are in the repository.
 3. **The probe.** The probe file exists and is valid, the probe is in it, and its rule has at least one active linked test in the work tree.
+4. **The work tree** (unreleased, owner decision D48). Every file that differs between the two commits equals its version in the correct commit in the work tree ([below](#the-work-tree-check)). This is checked after 1 and 2 and before any test is judged.
+
+### The work tree check
+
+After the reports and the two commits are read, and before any test is judged, `probe record` takes every path whose bytes differ between the tree of the correct commit and the tree of the planted commit: added, deleted and modified files, anywhere in the work tree, not only below the registry's directory and not only `touches` (`touches` does not narrow the set; a probe without it is checked the same way). A path that is in the diff only because its mode changed, or a submodule pointer, has equal bytes in both commits and never counts. For each remaining path it compares three versions, each read as a fingerprint reads it (bytes after CRLF → LF, a regular file of at most 64 MiB with no symbolic link in its path, or absent): the correct commit's, the planted commit's and the work tree's.
+
+| The work tree's version is | Result |
+|---|---|
+| equal to the correct commit's (for a file the planted commit added: absent) | allowed |
+| equal to the planted commit's (for a file the planted commit deleted: absent) | *planted violation still in the work tree* |
+| equal to neither (a third version) | *cannot confirm* |
+| unreadable, in the work tree or in either commit (a symbolic link, not a regular file, larger than 64 MiB, a read error) | *cannot confirm*, with the reason |
+
+Not compared, by path only and never opened for it: the probe file and the record file beside the registry, and every `patch` path the probe file names, for any probe. The registry, the linked test files and the `depends` files are compared like any other file.
+
+If any file is not allowed, `probe record` writes nothing (no temporary file is created, an existing record stays byte for byte), judges no test, names every path in path order on stderr, and exits `2`; stdout stays empty:
+
+```text
+✖ planted violation INV-01-no-clamp is still in the work tree:
+  src/price.ts: equal to its version in the planted commit ecdfde6
+  src/util/round.ts: absent, as the planted commit ecdfde6 left it (it is in the correct commit 82b2eab)
+✖ cannot confirm that the work tree no longer holds planted violation INV-01-no-clamp:
+  src/cart.ts: equal neither to the correct commit 82b2eab nor to the planted commit ecdfde6
+  src/fixtures/big.bin: cannot be read (larger than 64 MiB)
+Record: not written; invariants.probes.record.json is unchanged
+Planted violation INV-01-no-clamp: no test judged; record again when every listed file equals its version in the correct commit 82b2eab
+```
+
+A legitimate edit made after the violation was taken back, before recording, is refused too (a third version): record from a work tree where every listed file equals the correct commit, as the procedure above does.
+
+When the check passes it prints nothing of its own. **What it does not see:** the index (staged changes: a planted version staged with the correct file on disk is written), which commit HEAD is, untracked files the planted commit did not track, and files outside the diff of the two commits; it does not enter submodules. Git filters (`ident`, smudge filters, LFS pointers) can make an unchanged file read as a third version, and on a case-insensitive file system a path renamed only in case may compare either way. The `git status` stop conditions of the procedure cover the index and the rest of the work tree.
+
+It never resets, checks out, stashes, deletes or edits a file of yours, starts no `git` process and reads neither the index nor HEAD.
 
 ### Outcomes, per linked test
 
@@ -464,15 +517,22 @@ Only `invariants.probes.record.json`: one exclusive create of `.invariants.probe
 probe INV-01-no-clamp (planted violation of INV-01), correct 82b2eab, planted ecdfde6:
   detected      test/cart.test.ts::[INV-01] cart total stays non-negative (failure not compared; add expect to tell an assertion from a crash)
   not detected  test/price.test.ts::[INV-01] discount never goes below zero: it passed with the planted violation; either it does not detect this violation, or the change did not reach the code it runs
-✔ invariants.probes.record.json: 2 entries written
+Record: written; invariants.probes.record.json, 2 entries
 Planted violation INV-01-no-clamp: detected by 1 of 2 linked tests of INV-01
 ```
 
 An inconclusive test reads `inconclusive  <test>: <reason>`, followed by `; its earlier entry is kept` when the record has one. When every linked test passed with the planted violation, the last line is `Planted violation <id>: not detected by any linked test of <rule>`.
 
+(Unreleased) Every run ends with a `Record:` line, apart from the line about what the tests detected:
+
+- `Record: written; <file>, <n> entries`, with `; no entry for 1 inconclusive test (its earlier entry, if any, is kept)` when some test was inconclusive;
+- `Record: not written; <file> is unchanged`, or `… does not exist` when there is no record file. It ends every exit `2` from a registry, probe file, record file, report or provenance error onward, on stderr with the reason; a usage error found while reading the command line has no `Record:` line.
+
+The line after it says only what the tests showed, or that none was judged and why: `Planted violation <id>: detected by 1 of 2 linked tests of INV-01; 1 inconclusive`, `Planted violation <id>: no linked test of INV-01 could be judged (2 inconclusive)`, or, after a refusal of the work tree check, `Planted violation <id>: no test judged; …`. It never says whether the record was written. This replaces 0.0.24's `✔ <file>: 2 entries written` and the separate `nothing written` line.
+
 - `0`: an entry was written for every linked test, and each one detected the planted violation.
 - `1`: the record was written, and at least one linked test did not detect it or is inconclusive.
-- `2`: usage error; the registry, the probe file, the record file or a report missing, unreadable or invalid; a report without a matching sidecar, on the wrong side or of another probe; the two sides on one commit; an `expect` key naming no linked test; the rule without an active linked test; or every linked test inconclusive (nothing written, each reason printed). On exit `2` nothing is printed on stdout.
+- `2`: usage error; the registry, the probe file, the record file or a report missing, unreadable or invalid; a report without a matching sidecar, on the wrong side or of another probe; the two sides on one commit; (unreleased) a refusal of the work tree check; an `expect` key naming no linked test; the rule without an active linked test; or every linked test inconclusive (nothing written, each reason printed). On exit `2` nothing is printed on stdout.
 
 No `--json` in this release.
 

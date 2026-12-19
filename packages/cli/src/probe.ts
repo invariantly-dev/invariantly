@@ -1,5 +1,5 @@
 import {
-  constants, open as realOpen, readFile as realReadFile, realpath, rename as realRename, unlink as realUnlink,
+  constants, lstat, open as realOpen, readFile as realReadFile, realpath, rename as realRename, unlink as realUnlink,
 } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseDocument } from "yaml";
@@ -27,10 +27,16 @@ export * from "./probe-read.js";
 // create of `.invariants.probes.record.json.tmp` and a `rename`, only while the record is still the file it read.
 //
 // It reads the registry, the probe file, the record file, the test files `check` scans, the named reports and their
-// sidecars, the files the probe lists in `depends`, and `.git` through git.ts (no `git` process). It never opens a
-// probe's `patch` or a path named inside a report, starts no process, opens no network connection, reads no
-// environment variable and no credential, and makes no AI call. A probe shows detection of one named violation,
-// never that a test is sufficient.
+// sidecars, the files the probe lists in `depends`, the files that differ between the correct and the planted commit
+// (in the work tree and in both commits: the work tree check, owner decision D48), and `.git` through git.ts (no
+// `git` process). It never opens a probe's `patch` or a path named inside a report, starts no process, opens no
+// network connection, reads no environment variable and no credential, and makes no AI call. A probe shows detection
+// of one named violation, never that a test is sufficient.
+//
+// The work tree check (.ai/specs/2026-12-19-probe-record-work-tree-guard.md, D48): before any test is judged, every
+// file whose bytes differ between the two commits must equal its version in the correct commit in the work tree;
+// otherwise nothing is written and the paths are named. It reads neither the index nor HEAD, and changes, restores or
+// deletes no file of the user's.
 //
 // The reader of both files, the set of linked tests, the fingerprinted files and the fingerprint are shared with
 // `check` (phase 1c: `probeStates` in check.ts), so the state `check` shows and the fingerprint written here cannot
@@ -235,6 +241,68 @@ export function outcomeLine(test: string, judgement: Judgement, probe: string, r
 }
 
 // ---------------------------------------------------------------------------------------------
+// The work tree check (owner decision D48)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What the work tree holds for one file that differs between the correct and the planted commit: `planted`, its
+ * version in the planted commit (for a file the planted commit deleted: absent); `third`, neither version; `unreadable`,
+ * one of the three versions cannot be read (`where`: which). A file equal to its version in the correct commit is not
+ * listed.
+ */
+export type WorkTreeFinding =
+  | { path: string; kind: "planted"; absent: boolean }
+  | { path: string; kind: "third" }
+  | { path: string; kind: "unreadable"; where: "work tree" | "correct" | "planted"; why: string };
+
+/**
+ * One file of the work tree check, from its three versions: the correct commit's `c`, the planted commit's `p` and
+ * the work tree's `work`. Undefined when the file does not count (equal in both commits) or is allowed (`w` equals `c`).
+ * A version that cannot be read makes the file unreadable, whatever the others are. Pure.
+ */
+export function workTreeFinding(path: string, c: FileState, p: FileState, work: FileState): WorkTreeFinding | undefined {
+  if (c.kind === "unreadable") return { path, kind: "unreadable", where: "correct", why: c.why };
+  if (p.kind === "unreadable") return { path, kind: "unreadable", where: "planted", why: p.why };
+  if (sameState(c, p)) return undefined;
+  if (work.kind === "unreadable") return { path, kind: "unreadable", where: "work tree", why: work.why };
+  if (sameState(work, c)) return undefined;
+  if (sameState(work, p)) return { path, kind: "planted", absent: work.kind === "absent" };
+  return { path, kind: "third" };
+}
+
+/** The refusal of the work tree check, as `probe record` prints it on stderr (before the `Record:` line). Pure. */
+export function workTreeRefusal(findings: readonly WorkTreeFinding[], probe: string, commits: { correct: string; planted: string }): string[] {
+  const c = short(commits.correct);
+  const p = short(commits.planted);
+  const sorted = [...findings].sort((a, b) => compare(a.path, b.path));
+  const planted = sorted.filter((f) => f.kind === "planted");
+  const unsure = sorted.filter((f) => f.kind !== "planted");
+  const lines: string[] = [];
+  if (planted.length) {
+    lines.push(`✖ planted violation ${probe} is still in the work tree:`);
+    for (const f of planted) {
+      lines.push(f.kind === "planted" && f.absent
+        ? `  ${f.path}: absent, as the planted commit ${p} left it (it is in the correct commit ${c})`
+        : `  ${f.path}: equal to its version in the planted commit ${p}`);
+    }
+  }
+  if (unsure.length) {
+    lines.push(`✖ cannot confirm that the work tree no longer holds planted violation ${probe}:`);
+    for (const f of unsure) {
+      if (f.kind === "third") lines.push(`  ${f.path}: equal neither to the correct commit ${c} nor to the planted commit ${p}`);
+      else if (f.kind === "unreadable") {
+        // `workTreeState` says "cannot inspect (EACCES)" or "cannot read (EIO)" itself; other reasons are wrapped.
+        const why = /^cannot /.test(f.why) ? f.why : `cannot be read (${f.why})`;
+        lines.push(f.where === "work tree"
+          ? `  ${f.path}: ${why}`
+          : `  ${f.path}: cannot be read in the ${f.where} commit ${f.where === "correct" ? c : p} (${f.why})`);
+      }
+    }
+  }
+  return lines;
+}
+
+// ---------------------------------------------------------------------------------------------
 // `invariantly probe record`
 // ---------------------------------------------------------------------------------------------
 
@@ -341,16 +409,23 @@ function testRun(linked: Linked, scan: TestScan | undefined, reports: readonly R
 /**
  * `invariantly probe record <id> --correct <report>... --violation <report>... [--report-root <dir>]... [file]`.
  * Exit 0: an entry written for every linked test, each detected; 1: the record written and at least one linked test
- * not detected or inconclusive; 2: a usage, file, report or provenance error, or every linked test inconclusive
- * (nothing written). On exit 2 nothing is printed on stdout.
+ * not detected or inconclusive; 2: a usage, file, report or provenance error, a refusal of the work tree check, or
+ * every linked test inconclusive (nothing written). On exit 2 nothing is printed on stdout. Every run ends with the
+ * `Record:` line (written or not), apart from the line about what the linked tests detected.
  */
 export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs): Promise<RecordResult> {
-  const failed = (lines: string[]): RecordResult => ({ exitCode: 2, stdout: [], stderr: lines });
   const { file, probe: id } = options;
   const directory = dirname(file);
   const probePath = join(directory, PROBE_FILE);
   const recordPath = join(directory, RECORD_FILE);
   const tempPath = join(directory, RECORD_TEMP);
+  // Every exit 2 ends with the `Record:` line (D48 4), then, when tests were concerned, the line about them. Whether
+  // the record file exists is looked up with `lstat` only, as it is when the run ends.
+  const failed = async (lines: string[], tests?: string): Promise<RecordResult> => {
+    const absent = await lstat(recordPath).then(() => false, (error: unknown) => codeOf(error) === "ENOENT" || codeOf(error) === "ENOTDIR");
+    const record = `Record: not written; ${recordPath} ${absent ? "does not exist" : "is unchanged"}`;
+    return { exitCode: 2, stdout: [], stderr: [...lines, record, ...(tests === undefined ? [] : [tests])] };
+  };
 
   // The registry.
   let text: string;
@@ -374,8 +449,8 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
 
   // The record file as read now: what is written must replace exactly these bytes.
   const recordRead = await readRecordFile(recordPath);
-  if (recordRead.kind === "unreadable") return failed([`${recordPath}: ${recordRead.problem}; nothing written`]);
-  if (recordRead.kind === "invalid") return failed([`${recordPath}: ${recordRead.problem}; nothing written (fix or remove it by hand)`]);
+  if (recordRead.kind === "unreadable") return failed([`${recordPath}: ${recordRead.problem}`]);
+  if (recordRead.kind === "invalid") return failed([`${recordPath}: ${recordRead.problem} (fix or remove it by hand)`]);
   const oldEntries: RecordEntry[] = recordRead.kind === "record" ? recordRead.record.entries : [];
 
   // The repository and the registry's directory in it.
@@ -459,7 +534,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   if (correct && violation && correct.commit === violation.commit) {
     problems.push(`--correct and --violation: both were stamped on commit ${short(correct.commit)}; the planted violation must be its own commit`);
   }
-  if (problems.length || !correct || !violation) return failed([...problems, "nothing written"]);
+  if (problems.length || !correct || !violation) return failed(problems);
 
   // Both commits, from .git.
   let trees: { correct: string; violation: string };
@@ -468,8 +543,37 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     trees = { correct: (await readCommit(repo, correct.commit)).tree, violation: (await readCommit(repo, violation.commit)).tree };
     diff = await diffTrees(repo, trees.correct, trees.violation);
   } catch (error) {
-    if (error instanceof GitError) return failed([`cannot read the stamped commits: ${error.message}`, "nothing written"]);
+    if (error instanceof GitError) return failed([`cannot read the stamped commits: ${error.message}`]);
     throw error;
+  }
+
+  // The work tree check (D48), before any test is judged: every path whose bytes differ between the two commits,
+  // compared with the work tree. The probe file, the record file and every `patch` path of the probe file are exempt
+  // by path and never opened; `touches` does not narrow the set. The index and HEAD are not read.
+  const exempt = new Set([PROBE_FILE, RECORD_FILE, ...probeRead.file.probes.flatMap((p) => (p.patch === undefined ? [] : [p.patch]))]
+    .map((path) => workTreePath(prefix, path)).filter((path): path is string => path !== undefined));
+  const findings: WorkTreeFinding[] = [];
+  for (const path of diff) {
+    if (exempt.has(path)) continue;
+    const at = async (tree: string): Promise<FileState> => {
+      try {
+        return await commitState(repo, tree, path);
+      } catch (error) {
+        if (!(error instanceof GitError)) throw error;
+        return { kind: "unreadable", why: error.message };
+      }
+    };
+    const c = await at(trees.correct);
+    const p = await at(trees.violation);
+    if (c.kind !== "unreadable" && p.kind !== "unreadable" && sameState(c, p)) continue;
+    const found = workTreeFinding(path, c, p, await workTreeState(repo.root, path));
+    if (found) findings.push(found);
+  }
+  if (findings.length) {
+    return failed(
+      workTreeRefusal(findings, id, { correct: correct.commit, planted: violation.commit }),
+      `Planted violation ${id}: no test judged; record again when every listed file equals its version in the correct commit ${short(correct.commit)}`,
+    );
   }
 
   // D46: the rule's statement in the registry at both stamped commits, compared with the statement now, as the
@@ -506,9 +610,9 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
     scans = { correct: first.scan, violation: second.scan };
     links = first.result.links;
   } catch (error) {
-    if (error instanceof UnmappedReportError) return failed([error.message, "nothing written"]);
+    if (error instanceof UnmappedReportError) return failed([error.message]);
     const err = error as NodeJS.ErrnoException;
-    return failed([`Cannot read ${err.path ?? file}: ${err.message}`, "nothing written"]);
+    return failed([`Cannot read ${err.path ?? file}: ${err.message}`]);
   }
   const linked = linkedTests(links, probe.rule);
   if (!linked.length) return failed([`${probe.rule} has no active linked test in the work tree; nothing to record`]);
@@ -517,7 +621,6 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   if (unknown.length) {
     return failed([
       `✖ ${probePath}: probe ${id}: expect names ${unknown.length === 1 ? "a test that is" : "tests that are"} not an active linked test of ${probe.rule}: ${unknown.join(", ")}`,
-      "nothing written",
     ]);
   }
 
@@ -585,7 +688,9 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   const lines = results.map((r) => outcomeLine(r.name, r.judgement, id, earlier.get(entryKey(id, r.name))));
   const added = results.flatMap((r) => (r.entry ? [r.entry] : []));
   const inconclusive = results.length - added.length;
-  if (!added.length) return failed([header, ...lines, `nothing written: every linked test of ${probe.rule} is inconclusive for planted violation ${id}`]);
+  if (!added.length) {
+    return failed([header, ...lines], `Planted violation ${id}: no linked test of ${probe.rule} could be judged (${inconclusive} inconclusive)`);
+  }
 
   // The write: one exclusive create of the temporary file, the record re-read, one rename.
   const bytes = Buffer.from(serializeRecord(mergeRecord(oldEntries, added).entries), "utf8");
@@ -595,7 +700,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   } catch (error) {
     return failed([codeOf(error) === "EEXIST"
       ? `${tempPath}: a leftover temporary file is in the way; remove it, then record again`
-      : `${tempPath}: cannot create (${codeOf(error)})`, "nothing written"]);
+      : `${tempPath}: cannot create (${codeOf(error)})`]);
   }
   const discard = () => fs.unlink(tempPath).catch(() => {});
   try {
@@ -610,7 +715,7 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   } catch (error) {
     await handle.close().catch(() => {});
     await discard();
-    return failed([`${tempPath}: cannot write (${codeOf(error)})`, "nothing written"]);
+    return failed([`${tempPath}: cannot write (${codeOf(error)})`]);
   }
   let now: Buffer | undefined;
   try {
@@ -622,13 +727,13 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   const unchanged = recordRead.kind === "record" ? now !== undefined && now.equals(recordRead.bytes) : now === undefined;
   if (!unchanged) {
     await discard();
-    return failed([`${recordPath}: changed while probe record ran; nothing written (record again)`]);
+    return failed([`${recordPath}: changed while probe record ran (record again)`]);
   }
   try {
     await fs.rename(tempPath, recordPath);
   } catch (error) {
     await discard();
-    return failed([`${recordPath}: cannot replace (${codeOf(error)}); nothing written`]);
+    return failed([`${recordPath}: cannot replace (${codeOf(error)})`]);
   }
 
   const detected = results.filter((r) => r.judgement.outcome === "detected").length;
@@ -636,6 +741,10 @@ export async function recordProbe(options: RecordOptions, fs: RecordFs = realFs)
   const summary = detected === 0 && inconclusive === 0
     ? `Planted violation ${id}: not detected by any linked test of ${probe.rule}`
     : `Planted violation ${id}: detected by ${detected} of ${total} linked ${total === 1 ? "test" : "tests"} of ${probe.rule}${inconclusive ? `; ${inconclusive} inconclusive` : ""}`;
-  const stdout = [header, ...lines, `✔ ${recordPath}: ${added.length} ${added.length === 1 ? "entry" : "entries"} written`, summary];
+  const skipped = inconclusive === 0 ? ""
+    : inconclusive === 1 ? "; no entry for 1 inconclusive test (its earlier entry, if any, is kept)"
+    : `; no entry for ${inconclusive} inconclusive tests (their earlier entries, if any, are kept)`;
+  const written = `Record: written; ${recordPath}, ${added.length} ${added.length === 1 ? "entry" : "entries"}${skipped}`;
+  const stdout = [header, ...lines, written, summary];
   return { exitCode: detected === total ? 0 : 1, stdout, stderr: [] };
 }
