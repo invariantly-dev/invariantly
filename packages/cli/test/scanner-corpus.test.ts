@@ -17,7 +17,7 @@ import {
 const corpus = fileURLToPath(new URL("./scanner-corpus/", import.meta.url));
 const repoRoot = join(corpus, "..", "..", "..", "..");
 const note = join(repoRoot, ".ai", "specs", "research", "2026-12-19-scanner-comparison-set.md");
-const schema = JSON.parse(readFileSync(new URL("../schema/invariants.v0.schema.json", import.meta.url), "utf8")) as object;
+const schema = JSON.parse(readFileSync(new URL("../../../schema/invariants.v0.schema.json", import.meta.url), "utf8")) as object;
 
 /**
  * The current scanner, as plain `check` runs it: the case's files in a throwaway work tree with a registry
@@ -56,7 +56,7 @@ async function run(scanner: Scanner): Promise<Map<string, Result[]>> {
 describe("scanner comparison set (D47 point 3)", () => {
   it("holds the cases the brief names and stores every source so that plain check and vitest never read it", () => {
     expect(cases.length).toBeGreaterThanOrEqual(16);
-    for (const issue of [225, 228, 229, 230, 232]) expect(cases.some((c) => c.issues.includes(issue)), `#${issue}`).toBe(true);
+    for (const issue of [225, 228, 229, 230, 232, 237]) expect(cases.some((c) => c.issues.includes(issue)), `#${issue}`).toBe(true);
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
       return statSync(path).isDirectory() ? walk(path) : [path];
@@ -92,7 +92,7 @@ describe("scanner comparison set (D47 point 3)", () => {
   it("prints the summary, and the research note holds the same numbers", async () => {
     const results = await run(currentScanner);
     const text = summaryText(summarize(cases, results), cases.length);
-    console.log(`Scanner comparison set, current scanner:\n${text}`);
+    process.stdout.write(`\nScanner comparison set, current scanner:\n${text}\n\n`);
     expect(readFileSync(note, "utf8"), `update ${relative(repoRoot, note)} with the summary printed above`).toContain(text);
   });
 });

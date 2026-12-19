@@ -1,6 +1,6 @@
 # D47 point 3: scanner comparison set, current scanner
 
-[DATA] 2026-12-19. The current scanner (`check` of `main` after #233, CLI 0.0.23 plus unreleased fixes) over the comparison set in `packages/cli/test/scanner-corpus/`. Numbers only. Every case is the corpus's own minimal code. Classes and counting rules are defined in `packages/cli/test/scanner-corpus/README.md`; the unit is one (test file, test name, rule) triple.
+[DATA] 2026-12-19. The current scanner (`check` of `main` at 382b7b3, after #233 and #238) over the comparison set in `packages/cli/test/scanner-corpus/`. Numbers only. Every case is the corpus's own minimal code. Classes and counting rules are defined in `packages/cli/test/scanner-corpus/README.md`; the unit is one (test file, test name, rule) triple.
 
 Reproduce: `pnpm --filter @invariantly/cli exec vitest run test/scanner-corpus.test.ts` (also part of `pnpm test`; no build needed). The test prints the block below and fails when it differs from this note.
 
@@ -32,11 +32,6 @@ Known deviations: 17
 - #237 vitest-describe-and-extend: lost INV-03 test/a.test.ts::plain > [INV-03] on the base function
 - #230 wrapper-calls-callback-during-collection: lost INV-01 test/a.test.ts::[INV-01] inner
 
-     95|     console.log(`Scanner comparison set, current scanner:\n${text}`);
-     96|     expect(readFileSync(note, "utf8"), `update ${relative(repoRoot, no…
-       |                                                                                                             ^
-     97|   });
-     98| });
 ```
 
 Case A (#228 reproduction, `a-helper-in-callback-with-return-type`): correct since #233, no deviation. #237 was filed from this set (aliased runner import, lost link).

@@ -14,14 +14,14 @@
   ],
   "tests": [
     {
-      "file": "packages/b/test/x.test.ts",
-      "name": "[INV-01] keeps order",
-      "status": "skipped"
-    },
-    {
       "file": "packages/a/test/x.test.ts",
       "name": "[INV-01] keeps order",
       "status": "passed"
+    },
+    {
+      "file": "packages/b/test/x.test.ts",
+      "name": "[INV-01] keeps order",
+      "status": "skipped"
     }
   ]
 }

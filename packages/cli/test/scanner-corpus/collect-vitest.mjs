@@ -62,7 +62,7 @@ for (const id of cases) {
       file: rel(f.name),
       name: [...a.ancestorTitles, a.title].join(" > "),
       status: a.status,
-    })));
+    }))).sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0)); // stable: in-file order is kept
     const data = {
       producedBy: "node packages/cli/test/scanner-corpus/collect-vitest.mjs (vitest run --reporter=json, CI unset)",
       runner: version,
