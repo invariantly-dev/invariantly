@@ -1,0 +1,79 @@
+{
+  "producedBy": "node packages/cli/test/scanner-corpus/collect-vitest.mjs (vitest run --reporter=json, CI unset)",
+  "runner": "vitest/5.1.2 linux-arm64 node-v22.23.5",
+  "node": "v22.23.5",
+  "files": [
+    {
+      "file": "test/asserts.test.ts",
+      "status": "passed"
+    },
+    {
+      "file": "test/called-at-once.test.ts",
+      "status": "passed"
+    },
+    {
+      "file": "test/conditional.test.ts",
+      "status": "passed"
+    },
+    {
+      "file": "test/predicate.test.ts",
+      "status": "passed"
+    },
+    {
+      "file": "test/template.test.ts",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "file": "test/asserts.test.ts",
+      "name": "unrelated",
+      "status": "passed"
+    },
+    {
+      "file": "test/asserts.test.ts",
+      "name": "[INV-02] real",
+      "status": "passed"
+    },
+    {
+      "file": "test/called-at-once.test.ts",
+      "name": "[INV-05] inner",
+      "status": "passed"
+    },
+    {
+      "file": "test/called-at-once.test.ts",
+      "name": "outer",
+      "status": "passed"
+    },
+    {
+      "file": "test/conditional.test.ts",
+      "name": "unrelated",
+      "status": "passed"
+    },
+    {
+      "file": "test/conditional.test.ts",
+      "name": "[INV-03] real",
+      "status": "passed"
+    },
+    {
+      "file": "test/predicate.test.ts",
+      "name": "unrelated",
+      "status": "passed"
+    },
+    {
+      "file": "test/predicate.test.ts",
+      "name": "[INV-01] real",
+      "status": "passed"
+    },
+    {
+      "file": "test/template.test.ts",
+      "name": "unrelated",
+      "status": "passed"
+    },
+    {
+      "file": "test/template.test.ts",
+      "name": "[INV-04] real",
+      "status": "passed"
+    }
+  ]
+}

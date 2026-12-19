@@ -1,0 +1,20 @@
+import { describe, it, test } from "vitest";
+
+it.each([1, 2])("[INV-01] doubles %i", (n) => {});
+
+test.each([{ a: 1 }, { a: 2 }])("[INV-02] keeps $a", ({ a }) => {});
+
+it.for(["x", "y"])("[INV-03] reads %s", (v) => {});
+
+describe.each(["eu", "us"])("region %s", (r) => {
+  it("[INV-04] taxes", () => {});
+});
+
+for (const n of [1, 2]) {
+  it(`[INV-05] loop ${n}`, () => {});
+}
+
+const NAME = "fixed";
+it(`[INV-06] template ${NAME}`, () => {});
+
+it(`[INV-07] plain template`, () => {});

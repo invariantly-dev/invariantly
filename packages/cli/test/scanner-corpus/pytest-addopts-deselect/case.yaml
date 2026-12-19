@@ -1,0 +1,10 @@
+summary: pytest.ini sets addopts -m "not slow"; the slow test is deselected and never runs.
+issues: []
+runner: not collected
+runnerNote: >-
+  pytest is not installed here and not a dependency of this repository, and the brief allows no new runner; the
+  expected result follows pytest's -m deselection.
+expected:
+  - { file: tests/test_speed.py, name: test_quick, rules: [INV-01], runs: true }
+  - { file: tests/test_speed.py, name: test_slow, rules: [INV-02], runs: false }
+deviations: []

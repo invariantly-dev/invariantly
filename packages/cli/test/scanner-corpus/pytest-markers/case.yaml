@@ -1,0 +1,17 @@
+summary: >-
+  pytest invariant markers on a function, a class and the module (pytestmark), a parametrised test, a skipped
+  test and a module function that is not a test. Names are node ids after `<file>::`.
+issues: []
+runner: not collected
+runnerNote: >-
+  pytest is not installed here and not a dependency of this repository, and the brief allows no new runner; the
+  expected node ids follow pytest's default collection (test_* functions, Test* classes, one id per parameter).
+expected:
+  - { file: tests/test_orders.py, name: test_module_level, rules: [INV-01], runs: true }
+  - { file: tests/test_orders.py, name: test_function_mark, rules: [INV-01, INV-02], runs: true }
+  - { file: tests/test_orders.py, name: "TestRefunds::test_full", rules: [INV-01, INV-03], runs: true }
+  - { file: tests/test_orders.py, name: "TestRefunds::test_partial", rules: [INV-01, INV-03, INV-04], runs: true }
+  - { file: tests/test_orders.py, name: "test_amounts[1]", rules: [INV-01, INV-05], runs: true }
+  - { file: tests/test_orders.py, name: "test_amounts[2]", rules: [INV-01, INV-05], runs: true }
+  - { file: tests/test_orders.py, name: test_skipped, rules: [INV-01, INV-06], runs: false }
+deviations: []

@@ -1,0 +1,5 @@
+import { test } from "vitest";
+test("outer", function (): () => void {
+  test("[INV-05] inner", () => {});
+  return () => {};
+}());

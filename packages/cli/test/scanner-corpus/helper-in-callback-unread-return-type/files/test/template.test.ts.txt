@@ -1,0 +1,7 @@
+import { it } from "vitest";
+const test = (x: string, y: string) => ({ x, y });
+it("unrelated", function (): `t${string}` {
+  test("[INV-04] fake", "ok");
+  return "t1";
+});
+it("[INV-04] real", () => {});

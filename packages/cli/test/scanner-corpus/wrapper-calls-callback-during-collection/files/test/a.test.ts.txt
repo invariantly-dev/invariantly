@@ -1,0 +1,5 @@
+import { test } from "vitest";
+function factory(f) { f(); return () => {}; }
+test("outer", factory(() => {
+  test("[INV-01] inner", () => {});
+}));

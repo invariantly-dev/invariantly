@@ -1,0 +1,7 @@
+import { describe, it } from "vitest";
+const test = (t: string, state: string) => ({ t, state });
+const rows = [test("[INV-01] top", "x")];
+describe("s", () => {
+  const more = [test("[INV-01] in suite", "y")];
+  it("[INV-01] real", () => {});
+});

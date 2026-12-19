@@ -1,0 +1,7 @@
+summary: The same test name in two packages of one work tree; in the second package the test is skipped.
+issues: []
+runner: vitest
+expected:
+  - { file: packages/a/test/x.test.ts, name: "[INV-01] keeps order", rules: [INV-01], runs: true }
+  - { file: packages/b/test/x.test.ts, name: "[INV-01] keeps order", rules: [INV-01], runs: false }
+deviations: []

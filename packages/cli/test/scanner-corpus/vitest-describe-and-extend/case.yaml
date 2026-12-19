@@ -1,0 +1,11 @@
+summary: >-
+  vitest test.describe, a test function derived with base.extend, one derived again and bound to the name `it`,
+  and the base function in base.describe.
+issues: [237]
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "cart > [INV-01] keeps the total", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: "[INV-02] extended twice", rules: [INV-02], runs: true }
+  - { file: test/a.test.ts, name: "plain > [INV-03] on the base function", rules: [INV-03], runs: true }
+deviations:
+  - { class: "lost", file: test/a.test.ts, name: "plain > [INV-03] on the base function", rule: INV-03, issue: 237 }

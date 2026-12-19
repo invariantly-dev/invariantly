@@ -1,0 +1,28 @@
+summary: >-
+  skip, todo, skipIf(true), runIf(false), skipIf(false), runIf(true), a skipped suite, a skipIf decided at run
+  time, and only beside a plain test.
+issues: []
+runner: vitest
+expected:
+  - { file: test/a.test.ts, name: "[INV-01] runs", rules: [INV-01], runs: true }
+  - { file: test/a.test.ts, name: "[INV-02] skipped", rules: [INV-02], runs: false }
+  - { file: test/a.test.ts, name: "[INV-03] todo", rules: [INV-03], runs: false }
+  - { file: test/a.test.ts, name: "[INV-04] skipIf true", rules: [INV-04], runs: false }
+  - { file: test/a.test.ts, name: "[INV-05] runIf false", rules: [INV-05], runs: false }
+  - { file: test/a.test.ts, name: "[INV-06] skipIf false", rules: [INV-06], runs: true }
+  - { file: test/a.test.ts, name: "[INV-07] runIf true", rules: [INV-07], runs: true }
+  - { file: test/a.test.ts, name: "off > [INV-08] inside a skipped suite", rules: [INV-08], runs: false }
+uncertain:
+  - file: test/a.test.ts
+    rule: INV-09
+    names: ["[INV-09] skipIf decided at run time"]
+    reason: Whether it runs depends on an environment variable read at run time, so no static answer holds everywhere.
+  - file: test/only.test.ts
+    rule: INV-10
+    names: ["[INV-10] only"]
+    reason: It runs outside CI, but in CI vitest refuses the .only modifier and fails the run, so it depends on how the run starts.
+  - file: test/only.test.ts
+    rule: INV-11
+    names: ["[INV-11] beside only"]
+    reason: Outside CI vitest skips it because the file has a .only test, and in CI the run fails, so it depends on how the run starts.
+deviations: []

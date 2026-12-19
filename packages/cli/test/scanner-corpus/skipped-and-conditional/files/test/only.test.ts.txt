@@ -1,0 +1,4 @@
+import { it } from "vitest";
+
+it.only("[INV-10] only", () => {});
+it("[INV-11] beside only", () => {});

@@ -1,0 +1,10 @@
+summary: >-
+  JSX in a .tsx and a .jsx test file, with a generic arrow function, a brace in an expression container and text
+  that looks like a test call.
+issues: []
+runner: vitest
+expected:
+  - { file: test/a.test.tsx, name: "view > [INV-01] renders a link", rules: [INV-01], runs: true }
+  - { file: test/a.test.tsx, name: "view > [INV-02] renders text with a brace", rules: [INV-02], runs: true }
+  - { file: test/b.test.jsx, name: "[INV-03] renders a list", rules: [INV-03], runs: true }
+deviations: []

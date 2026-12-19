@@ -1,0 +1,23 @@
+summary: >-
+  The #232 return types on a test callback written as a function (type predicate, asserts, conditional type,
+  template literal type), each with a local helper named like a runner function inside; and a function with a
+  function return type called at once in a test's arguments, which registers its inner test during collection.
+issues: [232]
+runner: vitest
+expected:
+  - { file: test/predicate.test.ts, name: unrelated, rules: [], runs: true }
+  - { file: test/predicate.test.ts, name: "[INV-01] real", rules: [INV-01], runs: true }
+  - { file: test/asserts.test.ts, name: unrelated, rules: [], runs: true }
+  - { file: test/asserts.test.ts, name: "[INV-02] real", rules: [INV-02], runs: true }
+  - { file: test/conditional.test.ts, name: unrelated, rules: [], runs: true }
+  - { file: test/conditional.test.ts, name: "[INV-03] real", rules: [INV-03], runs: true }
+  - { file: test/template.test.ts, name: unrelated, rules: [], runs: true }
+  - { file: test/template.test.ts, name: "[INV-04] real", rules: [INV-04], runs: true }
+  - { file: test/called-at-once.test.ts, name: "[INV-05] inner", rules: [INV-05], runs: true }
+  - { file: test/called-at-once.test.ts, name: outer, rules: [], runs: true }
+deviations:
+  - { class: "false", file: test/predicate.test.ts, name: "unrelated > [INV-01] fake", rule: INV-01, issue: 232 }
+  - { class: "false", file: test/asserts.test.ts, name: "unrelated > [INV-02] fake", rule: INV-02, issue: 232 }
+  - { class: "false", file: test/conditional.test.ts, name: "unrelated > [INV-03] fake", rule: INV-03, issue: 232 }
+  - { class: "false", file: test/template.test.ts, name: "unrelated > [INV-04] fake", rule: INV-04, issue: 232 }
+  - { class: "lost", file: test/called-at-once.test.ts, name: "[INV-05] inner", rule: INV-05, issue: 232 }

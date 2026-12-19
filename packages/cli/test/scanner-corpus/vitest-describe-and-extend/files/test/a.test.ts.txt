@@ -1,0 +1,27 @@
+import { test as base } from "vitest";
+
+const test = base.extend<{ total: number }>({
+  total: async ({}, use) => {
+    await use(3);
+  },
+});
+
+test.describe("cart", () => {
+  test("[INV-01] keeps the total", ({ total }) => {
+    if (total !== 3) throw new Error("total");
+  });
+});
+
+const it = test.extend<{ extra: number }>({
+  extra: async ({}, use) => {
+    await use(1);
+  },
+});
+
+it("[INV-02] extended twice", ({ total, extra }) => {
+  if (total + extra !== 4) throw new Error("sum");
+});
+
+base.describe("plain", () => {
+  base("[INV-03] on the base function", () => {});
+});

@@ -1,0 +1,32 @@
+{
+  "producedBy": "node packages/cli/test/scanner-corpus/collect-vitest.mjs (vitest run --reporter=json, CI unset)",
+  "runner": "vitest/5.1.2 linux-arm64 node-v22.23.5",
+  "node": "v22.23.5",
+  "files": [
+    {
+      "file": "test/a.test.tsx",
+      "status": "passed"
+    },
+    {
+      "file": "test/b.test.jsx",
+      "status": "passed"
+    }
+  ],
+  "tests": [
+    {
+      "file": "test/a.test.tsx",
+      "name": "view > [INV-01] renders a link",
+      "status": "passed"
+    },
+    {
+      "file": "test/a.test.tsx",
+      "name": "view > [INV-02] renders text with a brace",
+      "status": "passed"
+    },
+    {
+      "file": "test/b.test.jsx",
+      "name": "[INV-03] renders a list",
+      "status": "passed"
+    }
+  ]
+}

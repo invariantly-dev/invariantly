@@ -1,0 +1,21 @@
+summary: >-
+  Playwright test.describe, test.step and a test function derived with base.extend, plus the base function
+  itself. Names use ` > ` between titles, as for vitest.
+issues: [237]
+runner: not collected
+runnerNote: >-
+  Playwright is not a dependency of this repository and the brief allows no new runner; the expected names
+  follow Playwright's collection (describe titles, then the test title; a step is not a test).
+expected:
+  - { file: tests/cart.spec.ts, name: "cart > [INV-01] keeps the total", rules: [INV-01], runs: true }
+  - { file: tests/cart.spec.ts, name: "[INV-03] at top level", rules: [INV-03], runs: true }
+  - { file: tests/cart.spec.ts, name: "[INV-04] on the base function", rules: [INV-04], runs: true }
+uncertain:
+  - file: tests/cart.spec.ts
+    rule: INV-02
+    names: ["cart > [INV-01] keeps the total > [INV-02] recount", "cart > [INV-01] keeps the total"]
+    reason: >-
+      Playwright reports a step inside its test, not as a test, so whether a marker in a step title should link
+      the rule to the step, to the enclosing test or to nothing is open.
+deviations:
+  - { class: "lost", file: tests/cart.spec.ts, name: "[INV-04] on the base function", rule: INV-04, issue: 237 }

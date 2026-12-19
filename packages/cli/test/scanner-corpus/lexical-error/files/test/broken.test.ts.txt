@@ -1,0 +1,7 @@
+import { it } from "vitest";
+
+it("[INV-01] before the fault", () => {});
+
+const s = `unterminated;
+
+it("[INV-02] after the fault", () => {});
