@@ -32,7 +32,7 @@ function filesUnder(dir: string): string[] {
 const lines = (origin: string, text: string) => text.split("\n").map((line, i) => ({ origin: `${origin}:${i + 1}`, line }));
 
 function scannedTexts() {
-  const docs = [join(repoRoot, "README.md"), join(repoRoot, "SECURITY.md"), ...filesUnder(join(repoRoot, "docs"))];
+  const docs = [join(repoRoot, "README.md"), join(repoRoot, "SECURITY.md"), ...filesUnder(join(repoRoot, "docs")), ...filesUnder(join(repoRoot, "skills"))];
   const help = spawnSync(process.execPath, [join(pkgDir, "dist", "index.js"), "--help"], { encoding: "utf8" });
   expect(help.status).toBe(0);
   const description = (JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { description: string }).description;
