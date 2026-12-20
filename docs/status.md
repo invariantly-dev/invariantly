@@ -58,6 +58,7 @@ invariantly is not validated for this use yet, and does not claim to meet any re
 - [How agent commands run `claude`](agent-runner.md), including what leaves your machine
 - [Run it in GitHub Actions](github-action.md)
 - [Linking existing tests to your rules with a coding agent](linking-tests-with-an-agent.md)
+- [An agent skill for working with invariantly](linking-tests-with-an-agent.md#an-agent-skill-for-working-with-invariantly) (unreleased): `skills/invariantly/SKILL.md`, what `check` means and what a coding agent may do about it
 - [Security policy and threat model](../SECURITY.md) · [Backward compatibility](../BACKWARD_COMPATIBILITY.md) · [Changelog](../CHANGELOG.md)
 
 ## License and trademarks

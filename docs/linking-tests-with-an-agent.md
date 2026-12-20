@@ -72,6 +72,20 @@ Link the rules in invariants.yaml to the existing tests that prove them.
    result.
 ```
 
+## An agent skill for working with invariantly
+
+The prompt above is a one-off task. For everyday work, this repository has an agent skill at [`skills/invariantly/SKILL.md`](../skills/invariantly/SKILL.md): one Markdown file that tells a coding agent what the lines of `check` mean, which of them change the exit code, what it may do about a rule without a test, a removed or skipped linked test, a report that does not match the commit, a probe that needs re-confirmation, or a change to what a rule promises, and what only you, the owner, may decide. It also states what the agent must never do on its own, such as changing a rule's statement or running a command that sends repository content to a model.
+
+To use it, copy the folder into the folder your coding agent reads skills from in your repository, keeping the folder name, for example:
+
+```bash
+SKILLS_DIR=path/to/your/agent/skills
+mkdir -p "$SKILLS_DIR"
+cp -r skills/invariantly "$SKILLS_DIR/invariantly"
+```
+
+The skill is plain text and is not part of the npm package; take it from this repository at the version you use. Its links point to the documentation on `main`.
+
 ## Review before you merge
 
 A wrong link is worse than a missing one. A missing link makes `check` fail and tells you a rule has no test; a wrong link makes `check` pass and reports coverage that does not exist. Read the diff: for each marker, open the test and ask whether it would fail if the rule were broken. Confirm that the diff adds only markers, the pytest marker registration and `import pytest` lines, and nothing else.
