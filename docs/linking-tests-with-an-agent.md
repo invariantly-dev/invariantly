@@ -79,8 +79,9 @@ The prompt above is a one-off task. For everyday work, this repository has an ag
 To use it, copy the folder into the folder your coding agent reads skills from in your repository, keeping the folder name, for example:
 
 ```bash
-mkdir -p <your-agent-skills-folder>
-cp -r skills/invariantly <your-agent-skills-folder>/invariantly
+SKILLS_DIR=path/to/your/agent/skills
+mkdir -p "$SKILLS_DIR"
+cp -r skills/invariantly "$SKILLS_DIR/invariantly"
 ```
 
 The skill is plain text and is not part of the npm package; take it from this repository at the version you use. Its links point to the documentation on `main`.
