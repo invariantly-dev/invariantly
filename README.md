@@ -9,7 +9,7 @@ Invariantly links the promises your product must keep (`invariants.yaml`) to the
 
 ## Commands
 
-Requires [Node.js 22+](https://nodejs.org/en/download). Run commands in the project root.
+The CLI commands below require [Node.js 22+](https://nodejs.org/en/download). Run them in the project root.
 
 | Command | Result |
 |---|---|
