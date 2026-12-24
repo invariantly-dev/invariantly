@@ -63,6 +63,6 @@ Large repository? `--scope packages/a` (since 0.0.19) limits `init`, `propose`, 
 
 4. Run `npx @invariantly/cli check` in the terminal from that folder.
 
-**Result:** `✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))`. Invariantly found a test for the rule. `check` reads the files; it does not run the tests.
+**Result:** `✔ invariants.yaml: 1 rule(s), each with an active test (1 test file(s))`. Invariantly found a test for the rule. `check` reads the files to verify the rule-to-test link. Run the tests separately.
 
 [Getting started](https://github.com/invariantly-dev/invariantly/blob/main/docs/getting-started.md) · [Commands](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md) · [Rule format](https://github.com/invariantly-dev/invariantly/blob/main/docs/format.md) · [GitHub Actions](https://github.com/invariantly-dev/invariantly/blob/main/docs/github-action.md) · [AI commands](https://github.com/invariantly-dev/invariantly/blob/main/docs/agent-runner.md) · [What a green check means](https://github.com/invariantly-dev/invariantly/blob/main/docs/green-check.md) · [License](https://github.com/invariantly-dev/invariantly/blob/main/LICENSE)
