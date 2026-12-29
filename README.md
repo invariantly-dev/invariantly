@@ -16,7 +16,7 @@ The CLI commands below require [Node.js 22+](https://nodejs.org/en/download). Ru
 | `npx @invariantly/cli init` | Creates `invariants.yaml` with proposed rules and test links, in one step. Uses AI. |
 | `npx @invariantly/cli check` | Checks each rule for an active test. |
 | `npx @invariantly/cli validate` | Checks the format of `invariants.yaml`. |
-| `npx @invariantly/cli check --report results.xml` | Uses a test report to check which tests ran. |
+| `npx @invariantly/cli check --report results.xml` | Reads the test report to see which tests ran. It does not run tests. |
 | `npx @invariantly/cli stamp results.xml` | Records which commit and CI run a test report belongs to, for `check --report`. |
 | `npx @invariantly/cli check --report results.xml --require-provenance` | Refuses a test report not stamped for this commit (and, in CI, this run). [Local run vs. CI](https://github.com/invariantly-dev/invariantly/blob/main/docs/commands.md#require-provenance---require-provenance). |
 | `npx @invariantly/cli check --report vitest.json --report pytest.xml --require-provenance --require-execution` | Also fails when a linked rule has no test that ran in the supplied reports. |
