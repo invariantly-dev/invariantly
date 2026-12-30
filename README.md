@@ -14,7 +14,7 @@ The CLI commands below require [Node.js 22+](https://nodejs.org/en/download). Ru
 | Command | Result |
 |---|---|
 | `npx @invariantly/cli init` | Creates `invariants.yaml` with proposed rules and test links, in one step. Uses AI. |
-| `npx @invariantly/cli check` | Checks each rule for an active test. |
+| `npx @invariantly/cli check` | Validates the registry, then checks each rule for an active test. |
 | `npx @invariantly/cli validate` | Checks the format of `invariants.yaml`. |
 | `npx @invariantly/cli check --report results.xml` | Reads the test report to see which tests ran. It does not run tests. |
 | `npx @invariantly/cli stamp results.xml` | Records which commit and CI run a test report belongs to, for `check --report`. |
