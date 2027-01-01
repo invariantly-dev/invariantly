@@ -1,5 +1,11 @@
 # Backlogs
 
+## D49 · Native evidence · 2027-01-01
+
+[Decision](product-brief.md#decision-summary) · [Migration plan](2027-01-01-d49-native-evidence.md) · [Issue map](2027-01-01-d49-issue-map.md)
+
+Start with M1. Keep the 19 historical entries below for traceability. Use GitHub for live status.
+
 ## .ai/specs/product-brief.md
 Backlog source: .ai/specs/product-brief.md
 Last filed: 2026-12-10
