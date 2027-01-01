@@ -45,6 +45,19 @@ Report all gaps even if another check fails. For the proposed strict path, a req
 
 The owner selected native evidence. D49 supersedes D47. Preserve D42 and D48. Keep the scanner available for compatibility. Mark old parser cases as comparison inputs in planning only. Do not schedule implementation work. Track planning updates separately from implementation.
 
+### Acceptance probes for [D42](product-brief.md#definition-of-success)
+
+| Stage | D42 step | User problem | Acceptance probe |
+|---|---|---|---|
+| M1 | -6 | The owner cannot tell what a promise covers. | For each promise, have the owner state the consequence of a breach and classify allowed, forbidden and borderline examples. |
+| M2 | -5 | A stale Vitest result can hide a missing check. | Start with a valid report. Change the commit, package, job or attempt one at a time. Reject each mismatch. |
+| M3 | -5 | A pytest result can be credited to the wrong case. | Run two cases with the same name in different modules. Omit one result. Require UNKNOWN for the missing case. |
+| M4 | -4, -3 | A weakened test can retain an earlier confirmation. | Confirm a clean pass and the expected assertion failure on a planted violation. Remove the assertion. Require fresh confirmation. |
+| M5 | -2 | A reviewer cannot explain a changed verdict. | Ask an external reviewer to distinguish a fault, a missing report, a weakened test, a safe refactor and an intentional rule change. |
+| M6 | -1 | An external developer may still depend on the scanner or the author. | Before retirement, observe an external developer use the native path unaided in a normal PR. |
+
+Record step 0 separately. It requires a real regression of a previously approved promise caught before merge by an unaided external developer through Invariantly while existing CI was green. Keep the reproduction and evidence of the merged fix. Internal comparisons and planted violations cannot satisfy step 0.
+
 ### M1 · Establish the contract and baseline — next
 
 - Product owner and maintainer review the [39 approved rules](https://github.com/invariantly-dev/invariantly/blob/7f4d009/invariants.yaml). The registry has no explicit tests lists. Capture marker links, including inherited suite markers. Use existing CI artifacts when available. Record missing artifacts as gaps.
